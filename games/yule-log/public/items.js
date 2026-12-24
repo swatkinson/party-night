@@ -127,7 +127,8 @@
     for (let y = -70; y < 100; y += 18) line(g, [-72, y, 72, y], 'rgba(80,120,200,.25)', 1.5);
     line(g, [-58, -100, -58, 102], 'rgba(220,80,80,.35)', 1.5);
     g.fillStyle = '#2B3A6B'; g.font = '19px YuleHand, "Comic Sans MS", cursive'; g.textAlign = 'left'; g.textBaseline = 'alphabetic';
-    g.fillText('Dear Santa,', -52, -78);
+    // Players often start with their own greeting
+    if (!/^\s*dear\b/i.test(extra.text || '')) g.fillText('Dear Santa,', -52, -78);
     const words = String(extra.text || 'I would like...').split(/\s+/);
     let row = '', y = -56; g.font = '17px YuleHand, "Comic Sans MS", cursive';
     for (const w of words) {
