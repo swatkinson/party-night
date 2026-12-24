@@ -4,11 +4,12 @@
 const express = require('express');
 const path = require('path');
 const { qrRoute } = require('../../lib/qr');
+const { jevFor } = require('../../lib/jev');
 const { createEngine } = require('./lib/engine');
 const { createJudge } = require('./lib/judge');
 const cfg = require('./lib/config');
 
-const judge = createJudge({ log: (...a) => console.log('[sweatshop]', ...a) }); // shared, so the daily cap covers every room
+const judge = createJudge({ jev: jevFor('sweatshop', { cap: 3000 }) });
 
 function setup(ctx) {
   const { router, io } = ctx;

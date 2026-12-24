@@ -7,7 +7,7 @@ description: Make a new Party Night game (TV + phones) end to end: pin down the 
 
 Follow **CLAUDE.md → "Making a new game, step by step"** exactly. In short:
 
-1. **Idea.** Confirm the core loop, the TV and phone roles, scoring, player count, length and tone. Ask only what's unclear, one short question at a time, each with your recommended answer. Check `games/*/game.json` so the new game isn't a near-copy of an existing one, and keep it original (genres and mechanics are fine; names, characters, art and text from existing games are not).
+1. **Idea.** Confirm the core loop, the TV and phone roles, scoring, player count, length and tone. Ask only what's unclear, one short question at a time, each with your recommended answer. If the game needs to judge what players type by meaning, it can use Jev (CLAUDE.md → "Jev"). Check `games/*/game.json` so the new game isn't a near-copy of an existing one, and keep it original (genres and mechanics are fine; names, characters, art and text from existing games are not).
 2. **Scaffold.** `git switch -c game/<slug>`, then `npm run new-game -- <slug> "<Title>" "<Requester's name>"`.
 3. **Build** inside `games/<slug>/` only: game.json, real cover art (600×900 SVG), server logic, TV page, phone page, README, tests. Follow the contract's rules (relative URLs, server authority, reconnects, the VIP, self-contained assets).
 4. **Play it** with `npm run dev` (TV tab + 2–3 phone tabs), and screenshot it if you have a browser.

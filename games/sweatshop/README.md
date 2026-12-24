@@ -32,7 +32,7 @@ A co-op game for 3–8 elves, about 25 minutes. Kids order ridiculous toys. Each
 ## For whoever changes this next
 - **Never leak a toy's name during a shift.** The painter and wrapper can see the TV, so the TV gets no toy names or real drawings until the gallery, and complaints at the counter never hint at the toy. `test/game.test.js` listens for leaks.
 - `lib/engine.js` holds all the rules, with no sockets and a clock you pass in. `lib/config.js` has every timing. After changing one, run `node games/sweatshop/design/simulate.js`, which plays pretend teams of every size and prints how many kids get coal.
-- `lib/judge.js` rates tags with an outside decision model when `OPENROUTER_API_KEY` is set (see `docs/adr/0006`), and by matching words otherwise. Tests and local development don't need the key.
+- `lib/judge.js` rates tags with Jev, through the shared `lib/jev.js` (see `docs/adr/0006` and `0007`), and by matching words when Jev can't answer. Tests and local development don't need the key.
 - Drawings are lists of strokes and fills on a 1000×800 sheet (`public/art.js`), checked by `lib/art.js`. If you change the palette's length, change it in both.
 - The TV is one canvas. `public/paper.js` draws the cut-paper shapes and the cast; `public/voice.js` does speech, babble, effects and music. Speech uses the TV browser's own voices and falls back to babble if there are none.
 - `SWEATSHOP_SPEED=4 npm run dev` runs the clock four times faster.
