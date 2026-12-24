@@ -3,7 +3,7 @@
 (() => {
   const app = document.getElementById('app');
   const esc = (t) => String(t ?? '').replace(/[&<>"']/g, (ch) => '&#' + ch.charCodeAt(0) + ';');
-  const KEY = 'frostbite-player';
+  const KEY = 'frostbite-player-' + PARTY.room; // per room, so an old room's id is never sent
   const socket = PARTY.socket();
   let myId = null;
   try { myId = localStorage.getItem(KEY); } catch { /* private mode: rejoin by name instead */ }
@@ -23,7 +23,17 @@
     errorTimer = setTimeout(() => { error = ''; const e2 = document.getElementById('err'); if (e2) e2.classList.remove('show'); }, 2200);
   }
 
-  socket.on('connect', () => { if (myId) send('join', { id: myId }); });
+  socket.on('connect', () => {
+    if (!myId) return;
+    socket.emit('join', { id: myId }, (r) => {
+      if (r && r.id) return;
+      myId = null;
+      try { localStorage.removeItem(KEY); } catch { /* ignore */ }
+      S = null;
+      built = null;
+      render();
+    });
+  });
   socket.on('config', (cfg) => { C = cfg; render(); });
   let lastPhase = null;
   socket.on('state', (s) => {

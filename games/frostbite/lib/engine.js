@@ -39,6 +39,7 @@ function createEngine({ rand = Math.random } = {}) {
     hpMul: 1,
     aval: { meter: 0, holdT: 0 },
     cocoaUntil: 0,
+    cocoaSaved: 0, // cocoa left over when a wave ends, restored when the next one starts
     result: null,
     nextId: 1,
   };
@@ -58,7 +59,9 @@ function createEngine({ rand = Math.random } = {}) {
     if (!name) return { error: 'Type your name' };
     if (g.phase === 'over') return { error: 'The game is just ending. Join in a moment.' };
     if (g.players.length >= cfg.MAX_PLAYERS) return { error: 'The fort is full' };
-    if (g.players.some((p) => p.name.toLowerCase() === name.toLowerCase())) return { error: 'Someone already has that name' };
+    const same = g.players.find((p) => p.name.toLowerCase() === name.toLowerCase());
+    if (same && !same.connected) { same.connected = true; ensureVip(); return { id: same.id }; } // back after losing their saved id
+    if (same) return { error: 'Someone already has that name' };
     const used = new Set(g.players.map((p) => p.color));
     const p = {
       id: Math.random().toString(36).slice(2, 12), name, connected: true,
@@ -77,6 +80,11 @@ function createEngine({ rand = Math.random } = {}) {
     p.holding = false;
     if (g.phase === 'lobby') g.players = g.players.filter((x) => x !== p);
     ensureVip();
+    checkReady();
+  }
+  function checkReady() {
+    const on = here();
+    if (g.phase === 'break' && on.length && on.every((x) => x.ready)) startWave();
   }
 
   // ---------- game flow ----------
@@ -85,13 +93,16 @@ function createEngine({ rand = Math.random } = {}) {
     if (!here().length) return { error: 'Someone needs to join first' };
     Object.assign(g, {
       wave: 0, igloo: { hp: RULES.iglooHp, max: RULES.iglooHp }, towers: SLOTS.map(() => null),
-      enemies: [], spawns: [], hits: [], aval: { meter: 0, holdT: 0 }, cocoaUntil: 0, result: null,
+      enemies: [], spawns: [], hits: [], aval: { meter: 0, holdT: 0 }, cocoaUntil: 0, cocoaSaved: 0, result: null,
     });
     for (const p of g.players) Object.assign(p, { fish: RULES.startFish, arm: 0, nextThrow: 0, ready: false, holding: false, stats: freshStats() });
     toBreak(RULES.firstBreak);
     return { ok: true };
   }
   function toBreak(secs) {
+    g.cocoaSaved = Math.max(0, g.cocoaUntil - g.time);
+    g.cocoaUntil = 0;
+    g.hits = [];
     g.phase = 'break';
     g.breakEnds = g.time + secs;
     for (const p of g.players) p.ready = false;
@@ -104,6 +115,8 @@ function createEngine({ rand = Math.random } = {}) {
     for (const [type, count, gap, at] of w.groups) for (let i = 0; i < count; i++) g.spawns.push({ at: g.time + at + i * gap, type });
     g.spawns.sort((a, b) => a.at - b.at);
     g.phase = 'wave';
+    g.cocoaUntil = g.cocoaSaved ? g.time + g.cocoaSaved : 0;
+    g.cocoaSaved = 0;
     for (const p of g.players) p.ready = false;
     fx.push({ k: 'wave', wave: g.wave });
   }
@@ -116,8 +129,7 @@ function createEngine({ rand = Math.random } = {}) {
     const p = player(id);
     if (!p || g.phase !== 'break') return { error: 'Not now' };
     p.ready = !!ready;
-    const on = here();
-    if (on.length && on.every((x) => x.ready)) startWave();
+    checkReady();
     return { ok: true };
   }
   function finish(won) {
@@ -139,7 +151,7 @@ function createEngine({ rand = Math.random } = {}) {
   }
   function setDifficulty(d) {
     if (g.phase !== 'lobby') return { error: 'Only in the lobby' };
-    if (!DIFFICULTY[d]) return { error: 'Unknown difficulty' };
+    if (!Object.hasOwn(DIFFICULTY, d)) return { error: 'Unknown difficulty' };
     g.difficulty = d;
     return { ok: true };
   }
@@ -178,7 +190,7 @@ function createEngine({ rand = Math.random } = {}) {
   function build(id, slot, type) {
     const p = player(id);
     if (!p || !isPlaying()) return { error: 'Not now' };
-    if (!slotOk(slot) || !TOWERS[type]) return { error: 'Pick a pad and a tower' };
+    if (!slotOk(slot) || !Object.hasOwn(TOWERS, type)) return { error: 'Pick a pad and a tower' };
     if (g.towers[slot]) return { error: 'Something is already built there' };
     const cost = TOWERS[type].levels[0].cost;
     if (!pay(p, cost)) return { error: `Needs ${cost} fish` };

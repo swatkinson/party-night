@@ -193,3 +193,37 @@ test('frostbite: Cocoa Rush speeds up every tower during a wave, stacks, and has
   E.step(cfg.TICK);
   assert.ok(Math.abs(E.g.towers[0].cd - (1 - cfg.TICK * cfg.RULES.cocoa.boost)) < 1e-9);
 });
+
+test('frostbite: review fixes: rejoin by name, cocoa survives the break, inherited keys, leaving completes Ready', () => {
+  // someone who lost their saved id types their name again mid-game and gets their player back
+  const { E, ids: [a, b] } = game(2);
+  E.start();
+  E.build(b, 2, 'snowballer');
+  E.leave(b);
+  assert.strictEqual(E.join(null, 'p1').id, b);
+  assert.strictEqual(E.g.towers[2].owner, b);
+  assert.match(E.join(null, 'P1').error, /already/, 'but not while they are still connected');
+
+  // inherited keys are not difficulties or towers
+  assert.match(E.build(a, 0, 'toString').error, /pad/);
+  const { E: L } = game(1);
+  assert.match(L.setDifficulty('constructor').error, /Unknown/);
+
+  // if the last unready player leaves, the wave starts
+  E.setReady(a, true);
+  E.leave(b);
+  assert.strictEqual(E.g.phase, 'wave');
+
+  // cocoa bought at the end of a wave is kept for the next one, and shots in the air are dropped
+  E.player(a).fish = 1000;
+  E.cocoa(a);
+  E.g.enemies = [];
+  E.g.spawns = [];
+  E.g.hits.push({ at: E.g.time + 5, kind: 'throw', x: 0, y: 0, dmg: 1, splash: 1, owner: a });
+  E.step(cfg.TICK);
+  assert.strictEqual(E.g.phase, 'break');
+  assert.strictEqual(E.g.hits.length, 0);
+  run(E, cfg.RULES.breakTime + 0.1);
+  assert.strictEqual(E.g.phase, 'wave');
+  assert.ok(E.cocoaLeft() > cfg.RULES.cocoa.secs - 0.2, 'the paid-for cocoa is all still there');
+});

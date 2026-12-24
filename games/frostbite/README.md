@@ -35,7 +35,7 @@ It's co-op, so there's one result: win or lose, and on a win 1–3 stars for the
 **TV keys:** Space or Enter starts, skips the break, and goes back to the lobby at the end. F is fullscreen, M turns the music on or off. Clicking or pressing any key turns the sound on.
 
 ## Real life
-- A phone that reloads or drops out comes back as the same player with the same fish and towers (its id is kept in localStorage under `frostbite-player`).
+- A phone that reloads or drops out comes back as the same player with the same fish and towers (its id is kept in localStorage under `frostbite-player-<ROOM>`). Someone who lost that id can type the same name again to get their player back. A phone that dropped out in the lobby goes back to the join form.
 - People can join in the middle of a game. They get fish to catch up (150 + 45 per wave already played).
 - The game pauses while the TV is disconnected, and carries on when it comes back.
 - Nothing waits on a single player: breaks have a timer, and the avalanche needs three quarters of the team, not everyone.
