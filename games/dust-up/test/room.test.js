@@ -151,3 +151,9 @@ test('dust-up: two rooms play separately', async (t) => {
   await tv.next('state', (x) => x.phase === 'draft');
   assert.equal((await c.next('state')).phase, 'lobby');
 });
+
+test('dust-up: every script the pages load parses', () => {
+  const fs = require('fs'), path = require('path'), vm = require('vm');
+  const pub = path.join(__dirname, '../public');
+  for (const dir of [pub, path.join(pub, 'sim')]) for (const f of fs.readdirSync(dir).filter((x) => x.endsWith('.js'))) new vm.Script(fs.readFileSync(path.join(dir, f), 'utf8'), { filename: f });
+});
