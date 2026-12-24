@@ -149,6 +149,8 @@ function setup(ctx) {
     game.order = shuffle([...deck]).slice(0, Math.min(game.rounds, deck.length));
     game.rounds = game.order.length;
     game.round = 0;
+    // Phones that dropped out of the lobby are kept until now so they can rejoin; the game starts without them
+    game.players = game.players.filter((p) => p.connected);
     for (const p of game.players) Object.assign(p, { score: 0, streak: 0, bestStreak: 0, rightCount: 0 });
     nextRound();
   }
@@ -215,6 +217,7 @@ function setup(ctx) {
     on('join', ({ id, name }) => {
       const back = typeof id === 'string' && player(id);
       if (back) { back.connected = true; socket.data.playerId = back.id; return { id: back.id }; }
+      if (me()) return { id: me().id }; // this socket already has a player: never make a second one
       name = String(name || '').replace(/\s+/g, ' ').trim().slice(0, NAME_MAX);
       if (!name) return { error: 'Type your name' };
       if (game.players.length >= MAX_PLAYERS) return { error: 'The game is full' };
@@ -253,8 +256,10 @@ function setup(ctx) {
     });
 
     // VIP or TV: skip the splash or the reveal
-    on('next', () => {
+    // `from` names the phase the sender saw, so a double tap can't also skip the next round's splash
+    on('next', ({ from }) => {
       if (!isVip()) return { error: 'Only the VIP can do that' };
+      if (from !== undefined && from !== game.phase) return { error: 'Not now' };
       if (game.phase === 'intro') startGuess();
       else if (game.phase === 'reveal') nextRound();
       else return { error: 'Not now' };
@@ -275,7 +280,6 @@ function setup(ctx) {
       const still = p && [...io.sockets.values()].some((s) => s !== socket && s.data.playerId === p.id);
       if (p && !still) {
         p.connected = false;
-        if (game.phase === 'lobby') game.players = game.players.filter((x) => x !== p);
         checkAllIn();
         broadcast();
       }

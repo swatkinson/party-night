@@ -32,6 +32,7 @@ A five-minute Christmas anime quiz. The TV shows a tight crop of a Santa hat tak
 ## For future agents
 
 - The pictures live in `deck/` (outside `public/`) and are listed in `deck/deck.json`: `{ file, anime, character, w, h, hat: { x, y, r }, source }`. `hat.x` and `hat.y` are the centre of the Santa hat as fractions of the width and height; `hat.r` is its rough radius as a fraction of the width. The TV starts with a square peephole in which the hat fills the height, then widens the peephole to the whole frame while zooming out to the full picture (`zoomAt` in `public/tv.js`). Title logos and subtitles were cropped out of the pictures so the zoom-out never spells out the answer.
+- Like every Party Night game, the server trusts any socket that says `tv:hello`, so a determined player with devtools could pose as a TV and see the picture early. Nobody at a party does this; a per-room TV secret would fix it for all games at once.
 - The TV fetches the current picture from `pic/<token>`, a random token per round, so neither the URL nor the TV state names the anime before the reveal. Phones never receive the picture or the answer while guessing.
 - `anime` must be unique across the deck; wrong choices come from the other deck titles plus the `DECOYS` list in `server.js`.
 - To add pictures: re-encode to a JPEG of at most 1280×900 and under 400 KB, add an entry to `deck.json`, and run the tests (they check every entry).

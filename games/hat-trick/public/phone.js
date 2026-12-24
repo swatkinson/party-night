@@ -23,7 +23,16 @@
     res(r);
   }));
 
-  socket.on('connect', () => { if (myId) send('join', { id: myId }); });
+  // Rejoin with the stored id; an id from an older room is just forgotten, without an error on screen
+  socket.on('connect', () => {
+    if (!myId) return;
+    socket.emit('join', { id: myId }, (r) => {
+      if (r && r.id) return;
+      myId = null;
+      try { localStorage.removeItem(KEY); } catch { /* ignore */ }
+      render();
+    });
+  });
   socket.on('state', (s) => {
     const pk = s.phase + ':' + s.round;
     if (pk !== phaseKey) { phaseKey = pk; phaseStart = performance.now() - (s.elapsed || 0); error = ''; if (navigator.vibrate && s.phase === 'guess') navigator.vibrate(40); }
@@ -100,7 +109,7 @@
 
   function bindNext() {
     const n = document.getElementById('next');
-    if (n) n.onclick = () => send('next');
+    if (n) n.onclick = () => send('next', { from: state.phase });
   }
 
   // The time bar and the points ticker run locally between server updates
@@ -112,7 +121,8 @@
     const bar = document.getElementById('ptime');
     if (bar) { bar.style.width = left * 100 + '%'; bar.style.background = left < 0.3 ? 'var(--red)' : ''; }
     const pts = document.getElementById('pts');
-    if (pts) pts.textContent = Math.round((100 + 900 * left) / 10) * 10 * (state.final ? 2 : 1);
+    const bonus = state.me && state.me.streak >= 2 ? 150 : 0; // the third right answer in a row earns the streak bonus
+    if (pts) pts.textContent = (Math.round((100 + 900 * left) / 10) * 10 + bonus) * (state.final ? 2 : 1);
   }
   requestAnimationFrame(tick);
   render();

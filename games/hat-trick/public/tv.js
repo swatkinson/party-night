@@ -32,7 +32,7 @@
       e.preventDefault();
       if (!state) return;
       if (state.phase === 'lobby' || state.phase === 'podium') socket.emit('start', {}, () => {});
-      else socket.emit('next', {}, () => {});
+      else socket.emit('next', { from: state.phase }, () => {});
     } else if (e.key === 'Escape' && state && state.phase === 'podium') socket.emit('backToLobby', {}, () => {});
   });
 

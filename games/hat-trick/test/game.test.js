@@ -54,7 +54,9 @@ test('deck: every card has a picture, a title and a hat position', () => {
 
 test('hat-trick: a full game with speed scoring, streaks and a double final round', async (t) => {
   const { hub, room, tv, phones: [ana, ben] } = await setupRoom(t, ['Ana', 'Ben']);
-  assert.match((await ben.call('join', { name: 'ana' })).error || '', /already/);
+  const dup = await connect(hub, SLUG, room);
+  t.after(() => dup.close());
+  assert.match((await dup.call('join', { name: 'ana' })).error || '', /already/);
   assert.ok((await ben.call('start')).error, 'only the VIP can start');
   assert.ok((await ben.call('rounds', { rounds: 6 })).error, 'only the VIP picks rounds');
   assert.ok((await ana.call('rounds', { rounds: 7 })).error, 'rounds must be an offered option');
@@ -171,4 +173,33 @@ test('hat-trick: late joiners jump in, and two rooms are independent', async (t)
   assert.ok((await late.call('join', { name: 'Cal' })).id, 'late joiner gets in');
   const s = await tv.next('state', (x) => x.players.length === 2);
   assert.strictEqual(s.players.find((p) => p.name === 'Cal').score, 0);
+});
+
+test('hat-trick: lobby drop-outs can rejoin, one player per phone, a double "next" skips nothing', async (t) => {
+  const { hub, room, tv, phones: [ana, ben] } = await setupRoom(t, ['Ana', 'Ben']);
+  // A second join on the same phone returns the same player instead of a ghost
+  assert.strictEqual((await ben.call('join', { name: 'Benny' })).id, ben.id);
+  // Ana's phone locks in the lobby: she stays listed and comes back as the VIP with the same id
+  ana.close();
+  await tv.next('state', (s) => s.players.find((p) => p.name === 'Ana')?.connected === false);
+  const ana2 = await connect(hub, SLUG, room);
+  t.after(() => ana2.close());
+  assert.strictEqual((await ana2.call('join', { id: ana.id })).id, ana.id);
+  const lobby = await tv.next('state', (s) => s.players.every((p) => p.connected));
+  assert.strictEqual(lobby.players.length, 2);
+  // Someone who drops in the lobby and never returns is left out when the game starts
+  ben.close();
+  await tv.next('state', (s) => s.players.find((p) => p.name === 'Ben')?.connected === false);
+  await ana2.call('start');
+  const intro = await tv.next('state', (s) => s.phase === 'intro');
+  assert.deepStrictEqual(intro.players.map((p) => p.name), ['Ana']);
+
+  await ana2.call('next', { from: 'intro' });
+  await tv.next('state', (s) => s.phase === 'guess');
+  await ana2.call('answer', { choice: 0 });
+  await tv.next('state', (s) => s.phase === 'reveal');
+  assert.ok(!(await ana2.call('next', { from: 'reveal' })).error);
+  assert.ok((await ana2.call('next', { from: 'reveal' })).error, 'the second tap is ignored');
+  const r2 = await tv.next('state', (s) => s.round === 2);
+  assert.strictEqual(r2.phase, 'intro', 'round 2 still shows its splash');
 });
