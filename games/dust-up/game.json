@@ -1,0 +1,14 @@
+{
+  "title": "Dust-Up",
+  "by": "Spencer",
+  "tagline": "Dust bunnies brawl with household junk. Last one out of the vacuum wins.",
+  "description": "A fast platform brawl for controllers and phones. One hit knocks you out. Draft a new gadget between rounds, from exploding popcorn to scissors that cut the floor in half, level up your favourites, and don't fall: the vacuum is hungry.",
+  "players": [1, 8],
+  "minutes": 12,
+  "accent": "#F2A65A",
+  "tags": ["action", "versus"],
+  "controllers": true,
+  "added": "2026-12-24",
+  "tv": "tv",
+  "phone": ""
+}
