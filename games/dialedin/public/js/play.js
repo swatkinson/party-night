@@ -60,7 +60,7 @@
   function pick() {
     if (!joined || !st || !me()) return joinView();
     const ph = st.phase, t = st.turn;
-    if (ph === 'lobby') return ui.writing ? writeView() : isVip() ? vipLobbyView() : lobbyView();
+    if (ph === 'lobby') return ui.writing ? writeView() : st.tutorial ? tutorialView() : isVip() ? vipLobbyView() : lobbyView();
     if (ph === 'intro') return introView();
     if (ph === 'twist') return twistView();
     if (ph === 'clue') {
@@ -135,6 +135,7 @@
           ${Object.keys(POWER_INFO).map((k) => chip(s.powerups[k], POWER_INFO[k].name, `data-pw="${k}"`)).join('')}
         </div></div>
         <div class="foot sticky">
+          <button class="btn teal block" id="howto">▶ How to play (on the TV)</button>
           <button class="btn ghost block" id="write">✎ Write a card${st.myCardCount ? ` (${st.myCardCount} written)` : ''}</button>
           <button class="btn block" id="start" ${st.canStart ? '' : 'disabled'}>Start game (${n} player${n === 1 ? '' : 's'})</button>
           ${reason ? `<div class="hint">${reason}</div>` : ''}
@@ -146,6 +147,7 @@
         main.querySelectorAll('[data-tog]').forEach((b) => b.onclick = () => emit('settings', { [b.dataset.tog]: !s[b.dataset.tog] }));
         main.querySelectorAll('[data-step]').forEach((b) => b.onclick = () => emit('settings', { [b.dataset.step]: s[b.dataset.step] + +b.dataset.d }));
         $('write').onclick = () => { ui.writing = true; render(); };
+        $('howto').onclick = () => { emit('tutorial', { action: 'start' }); vib(30); };
         $('start').onclick = () => { emit('start'); vib(40); };
         $('leave').onclick = leave;
         if ($('manage')) $('manage').onclick = manageCards;
@@ -176,6 +178,45 @@
         </div>
         <div class="foot"><button class="linkbtn center" id="leave" style="color:var(--muted)">Leave game</button></div>`,
       mount: () => { $('write').onclick = () => { ui.writing = true; render(); }; $('leave').onclick = leave; },
+    };
+  }
+
+  // ---------- how to play ----------
+  function tutorialView() {
+    const steps = TUTORIAL.steps(st.settings), i = Math.min(st.tutorial.step, steps.length - 1), step = steps[i];
+    const vip = isVip(), last = i === steps.length - 1;
+    const TARGET = 72; // matches the TV's example: "Coffee" between Cold and Hot
+    let d, aim = 50, locked = false;
+    return {
+      key: `tut-${i}-${vip}-${steps.length}`, dynamic: true, cls: 'tut',
+      html: () => `<span class="tag">How to play · ${i + 1} of ${steps.length}</span><h1>${esc(step.title)}</h1>
+        <div class="sub">${esc(step.phone)}</div>
+        ${step.practice ? `<div class="clueline" style="margin-top:14px"><span class="q">“</span>Coffee<span class="q">”</span></div>
+          <div class="dialbox"><svg id="tDial"></svg></div><div class="ends"><span>← Cold</span><span>Hot →</span></div>
+          <div class="hint" id="tHint">Drag the needle, then lock in</div><button class="btn block" id="tLock">Lock in</button>` : `${TV_SVG}<div class="hint">Eyes on the TV</div>`}
+        <div class="foot">${vip
+          ? `<div class="row"><button class="btn ghost" id="tPrev" style="flex:1" ${i ? '' : 'disabled'}>◂ Back</button><button class="btn" id="tNext" style="flex:2">${last ? 'Done ✓' : 'Next ▸'}</button></div>
+             <button class="linkbtn center" id="tStop">Skip the tutorial</button>`
+          : '<div class="hint">The VIP can skip ahead or stop the tutorial</div>'}</div>`,
+      mount: () => {
+        if (vip) {
+          $('tPrev').onclick = () => emit('tutorial', { action: 'prev' });
+          $('tNext').onclick = () => emit('tutorial', { action: 'next' });
+          $('tStop').onclick = () => emit('tutorial', { action: 'stop' });
+        }
+        if (!step.practice) return;
+        d = new Dial($('tDial'), 'phone');
+        d.setMine(aim, me().color);
+        d.enableDrag((v) => { if (!locked) { aim = v; d.moveMine(v); } });
+        $('tLock').onclick = () => {
+          if (locked) { locked = false; d.locked = false; d.setTarget(null); $('tLock').textContent = 'Lock in'; $('tHint').textContent = 'Drag the needle, then lock in'; return; }
+          locked = true; d.locked = true; vib(35);
+          d.setTarget(TARGET, 3.6);
+          const dist = Math.abs(aim - TARGET), pts = dist <= 1.8 ? 4 : dist <= 5.4 ? 3 : dist <= 9 ? 2 : 0;
+          $('tHint').innerHTML = pts ? `<span class="lockedmsg">Nice! That would score <b>${pts}</b> ✓</span>` : 'So close… that would score 0. Have another go!';
+          $('tLock').textContent = 'Try again';
+        };
+      },
     };
   }
 
@@ -250,9 +291,9 @@
       oneword: `Type <span class="t">one word</span> that lands in the ${zoneWord(t)}`,
       emoji: `Pick up to 3 <span class="t">emoji</span> that land in the ${zoneWord(t)}`,
       sketch: `<span class="t">Draw</span> a clue for the ${zoneWord(t)} — no letters!`,
-      rush: `Quick! Say a clue for the <span class="t">${zoneWord(t)}</span>`,
-      sniper: `Sniper! Tiny target. Say a clue for the <span class="t">8</span>`,
-    }[tw] || `Say a clue out loud that lands in the <span class="t">4</span>`;
+      rush: `Rush! Type a clue for the <span class="t">${zoneWord(t)}</span>. The clock starts when you send it`,
+      sniper: `Sniper! Tiny target. Type a clue for the <span class="t">8</span>`,
+    }[tw] || `Type a clue that lands in the <span class="t">4</span>`;
     let drawSlots = () => {}, d, pad, emo = [], stroke = null, buf = [], flushT = null, lastTarget = null;
     const flush = () => {
       flushT = null;
@@ -269,7 +310,8 @@
         ${tw === 'emoji' ? `<div class="emo slots" id="slots" style="justify-content:center;margin-top:12px"></div><div class="emogrid" id="emogrid">${EMOJI.map((e) => `<button>${e}</button>`).join('')}</div>` : ''}
         ${tw === 'sketch' ? '<div class="sk-pad"><canvas id="pad"></canvas></div><div class="sk-tools"><button class="btn ghost small" id="undo">↶ Undo</button><button class="btn ghost small" id="clear">Clear</button></div>' : ''}
         ${tw === 'oneword' ? '<div class="row" style="margin-top:14px"><input type="text" id="clueIn" maxlength="24" placeholder="One word" autocomplete="off" enterkeyhint="send"><button class="btn teal" id="clueSend">Send</button></div><div class="err" id="clueErr"></div>' : ''}
-        ${!tw || tw === 'rush' || tw === 'sniper' ? '<div class="row" style="margin-top:14px"><input type="text" id="clueIn" maxlength="60" placeholder="Type it for the TV (optional)" autocomplete="off" enterkeyhint="send"><button class="btn teal" id="clueSend">Show</button></div><div class="err" id="clueErr"></div>' : ''}
+        ${!tw || tw === 'rush' || tw === 'sniper' ? '<div class="row" style="margin-top:14px"><input type="text" id="clueIn" maxlength="60" placeholder="Type your clue" autocomplete="off" enterkeyhint="send"><button class="btn teal" id="clueSend">Send</button></div><div class="err" id="clueErr"></div>' : ''}
+        <div class="hint" id="clueState"></div>
         ${tw === 'rush' ? '<div class="timerbar"><i id="tb"></i></div><div class="timerlbl" id="tl"></div>' : ''}
         <div class="foot"><div class="pips" id="pips"></div><button class="btn ghost block" id="newCard">⟳ New card</button></div>`,
       mount: () => {
@@ -277,10 +319,11 @@
         d = new Dial($('pDial'), 'phone');
         $('newCard').onclick = () => emit('newCard');
         if ($('clueSend')) {
+          $('clueIn').value = t.clue.text || '';
           const send = async () => {
             const r = await emit('clueText', { text: $('clueIn').value });
             $('clueErr').textContent = r.error || '';
-            if (!r.error) { toast('On the TV!'); $('clueIn').blur(); }
+            if (!r.error) { toast('On the TV!'); $('clueIn').blur(); vib(30); }
           };
           $('clueSend').onclick = send;
           $('clueIn').onkeydown = (e) => { if (e.key === 'Enter') send(); };
@@ -323,8 +366,11 @@
           if ($('clueIn') && !t2.clue.text && document.activeElement !== $('clueIn')) $('clueIn').value = '';
         }
         $('pips').innerHTML = Array.from({ length: t2.guesserCount }, (_, i) => `<i class="${i < t2.lockedCount ? 'on' : ''}"></i>`).join('') + `<span>${t2.lockedCount} of ${t2.guesserCount} locked in</span>`;
-        $('newCard').disabled = t2.lockedCount > 0;
-        $('newCard').textContent = t2.lockedCount > 0 ? 'Guesses are coming in…' : '⟳ New card';
+        $('newCard').classList.toggle('hidden', t2.clueReady);
+        $('clueState').innerHTML = !t2.clueReady
+          ? (tw === 'emoji' ? 'Everyone is waiting for your emoji' : tw === 'sketch' ? 'Everyone is waiting for your drawing' : 'Everyone is waiting for your clue')
+          : t2.lockedCount ? 'Guesses are coming in…' : (tw === 'emoji' || tw === 'sketch') ? 'They can see it — guesses unlock now' : 'Sent ✓ You can still fix it until someone locks in';
+        if ($('clueSend')) { $('clueSend').disabled = t2.lockedCount > 0; $('clueIn').disabled = t2.lockedCount > 0; }
         rushBar(t2);
       },
       unmount: () => { clearTimeout(flushT); stopRush(); },
@@ -381,7 +427,7 @@
       html: () => `<div class="kicker">${fin ? esc(nm(t.psychicId)) + "'s clue" : 'Your turn to guess'}</div>
         <div id="clueBox"></div>
         <div class="dialbox"><svg id="gDial"></svg></div>
-        <div class="ends"><span>← ${esc(t.card.left)}</span><span>${esc(t.card.right)} →</span></div>
+        <div class="ends" id="gEnds"></div>
         ${t.rushEndsAt ? '<div class="timerbar"><i id="tb"></i></div><div class="timerlbl" id="tl"></div>' : ''}
         <div class="foot">
           <div class="hint" id="gHint">Drag the needle, then lock in</div>
@@ -409,6 +455,9 @@
       update: () => {
         const t2 = st.turn, locked = t2.myGuess != null;
         renderClueBox(t2);
+        // the clue-giver can swap the card before giving the clue: keep the ends in step
+        const ends = `<span>← ${esc(t2.card.left)}</span><span>${esc(t2.card.right)} →</span>`;
+        if ($('gEnds').dataset.html !== ends) { $('gEnds').dataset.html = ends; $('gEnds').innerHTML = ends; }
         if (locked && Math.abs(t2.myGuess - aim) > 0.05 && mode !== 'eraser') { aim = t2.myGuess; d.moveMine(aim); }
         d.locked = locked && mode !== 'eraser';
         // my eraser zone
@@ -433,12 +482,15 @@
           };
           return;
         }
-        hint.innerHTML = locked ? `<span class="lockedmsg">Locked in ✓ ${t2.lockedCount} of ${t2.guesserCount}</span>` : t2.myPower ? `${POWER_INFO[t2.myPower.type].name} active ✓ — drag the needle, then lock in` : 'Drag the needle, then lock in';
-        const btn = locked ? '<button class="btn ghost block" id="gUnlock">Change guess</button>' : '<button class="btn block" id="gLock">Lock in</button>';
-        if ($('gBtns').dataset.s !== String(locked) || !$('gBtns').firstElementChild || $('gBtns').querySelector('.row')) {
-          $('gBtns').dataset.s = String(locked); $('gBtns').innerHTML = btn;
+        hint.innerHTML = locked ? `<span class="lockedmsg">Locked in ✓ ${t2.lockedCount} of ${t2.guesserCount}</span>` : t2.myPower ? `${POWER_INFO[t2.myPower.type].name} active ✓ — drag the needle, then lock in` : t2.clueReady ? 'Drag the needle, then lock in' : 'Line up your needle while the clue comes in';
+        const ready = t2.clueReady;
+        const btn = locked ? '<button class="btn ghost block" id="gUnlock">Change guess</button>'
+          : ready ? '<button class="btn block" id="gLock">Lock in</button>' : '<button class="btn block" id="gLock" disabled>Waiting for the clue…</button>';
+        const bs = locked + '|' + ready;
+        if ($('gBtns').dataset.s !== bs || !$('gBtns').firstElementChild || $('gBtns').querySelector('.row')) {
+          $('gBtns').dataset.s = bs; $('gBtns').innerHTML = btn;
           if (locked) $('gUnlock').onclick = () => emit('unlock');
-          else $('gLock').onclick = () => { emit('lock', { value: aim }); vib(35); };
+          else if (ready) $('gLock').onclick = async () => { vib(35); const r = await emit('lock', { value: aim }); if (r.error) toast(r.error); };
         }
         rushBar(t2);
       },
@@ -481,7 +533,7 @@
     else if (t.twist === 'emoji') html = (t.clue.emoji || []).length ? `<div class="emo">${t.clue.emoji.map((e) => `<span>${esc(e)}</span>`).join('')}</div>` : `<h1>${who} is picking <span class="o">emoji</span>…</h1>`;
     else if (t.twist === 'sketch') html = `<div class="sk-mirror"><canvas id="mirror"></canvas></div><h1><span class="o">${who}</span> is drawing the clue</h1><div class="sub">Guess from the doodle</div><div style="clear:both"></div>`;
     else if (t.clue.text) html = `<div class="clueline"><span class="q">“</span>${esc(t.clue.text)}<span class="q">”</span></div><div class="sub">— ${who}${t.twist === 'oneword' ? ' (one word)' : ''}</div>`;
-    else html = `<h1>Listen to <span class="o">${who}'s</span> ${t.twist === 'oneword' ? 'one word' : 'clue'}</h1>${t.twist === 'sniper' ? '<div class="sub">◎ Sniper: tiny target, double points</div>' : t.twist === 'rush' ? '<div class="sub">⏱ Rush: first correct lock-in gets +1</div>' : ''}`;
+    else html = `<h1><span class="o">${who}</span> is typing ${t.twist === 'oneword' ? 'one word' : 'a clue'}<span class="dots3"><i></i><i></i><i></i></span></h1>${t.twist === 'sniper' ? '<div class="sub">◎ Sniper: tiny target, double points</div>' : t.twist === 'rush' ? '<div class="sub">⏱ Rush: first correct lock-in gets +1</div>' : ''}`;
     if (box.dataset.html !== html) {
       box.dataset.html = html; box.innerHTML = html;
       if ($('mirror')) { mirror = new SketchView($('mirror')); requestAnimationFrame(() => { mirror.fit(); mirror.set(st.turn.clue.sketch || []); }); }

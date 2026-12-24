@@ -51,7 +51,7 @@
       svg.setAttribute('viewBox', `0 ${-top} 1000 ${H}`);
       svg.innerHTML = '';
       const defs = mk('defs', {}, svg);
-      const cp = mk('clipPath', { id: this.id + 'c' }, defs); mk('rect', { x: -40, y: -60, width: 1080, height: CY + 61 }, cp);
+      const cp = mk('clipPath', { id: this.id + 'c' }, defs); mk('path', { d: `M${CX - R - 5} ${CY + 1}A${R + 5} ${R + 5} 0 0 1 ${CX + R + 5} ${CY + 1}Z` }, cp); // the cover never leaves the dial
       this.layers = {};
       if (phone) {
         for (let i = 0; i <= 40; i++) {
@@ -97,66 +97,117 @@
       });
     }
 
+    // The cover is an upper half-disc that swings clockwise around the hub when it opens, so it wipes
+    // off the dial from left to right. Everything on it stays in the upper half: the clip is the dial's
+    // own semicircle, so anything drawn below the hub would swing into view.
     setCover(on) {
       const g = this.layers.coverClip; g.innerHTML = '';
+      this.cover?.getAnimations?.().forEach((a) => a.cancel());
       this.cover = null;
       if (!on) return;
       const c = mk('g', {}, g);
       Object.assign(c.style, { transformBox: 'view-box', transformOrigin: `${CX}px ${CY}px` });
-      mk('circle', { cx: CX, cy: CY, r: R + 4, fill: T }, c);
-      mk('circle', { cx: CX, cy: CY, r: R - 52, fill: 'none', stroke: '#156867', 'stroke-width': 4 }, c);
-      mk('circle', { cx: CX, cy: CY, r: 150, fill: '#156867', opacity: 0.45 }, c);
-      for (let i = 0; i < 24; i++) {
-        const a = i * Math.PI / 12, co = Math.cos(a), s = Math.sin(a);
-        mk('line', { x1: CX + co * (R - 34), y1: CY + s * (R - 34), x2: CX + co * (R - 12), y2: CY + s * (R - 12), stroke: PAPER, 'stroke-width': 4, 'stroke-linecap': 'round', opacity: 0.45 }, c);
+      const half = (r) => `M${CX - r} ${CY}A${r} ${r} 0 0 1 ${CX + r} ${CY}Z`;
+      mk('path', { d: half(R + 4), fill: T }, c);
+      mk('path', { d: `M${CX - R + 52} ${CY}A${R - 52} ${R - 52} 0 0 1 ${CX + R - 52} ${CY}`, fill: 'none', stroke: '#156867', 'stroke-width': 4 }, c);
+      mk('path', { d: half(150), fill: '#156867', opacity: 0.45 }, c);
+      for (let i = 1; i < 12; i++) {
+        const v = i * 100 / 12, [x1, y1] = pt(v, R - 34), [x2, y2] = pt(v, R - 12);
+        mk('line', { x1, y1, x2, y2, stroke: PAPER, 'stroke-width': 4, 'stroke-linecap': 'round', opacity: 0.45 }, c);
       }
       [[50, 255, 70, M, 1], [18, 300, 24, PAPER, 0.85], [82, 300, 24, PAPER, 0.85], [34, 190, 14, O, 1], [66, 190, 14, O, 1]].forEach(([v, r, s, f, o]) => {
         const [x, y] = pt(v, r); mk('path', { d: STAR, transform: `translate(${x} ${y}) scale(${s})`, fill: f, opacity: o }, c);
       });
+      // a seam along the leading (left) edge, so the swing reads as a lid opening
+      mk('line', { x1: CX - R - 4, y1: CY - 3, x2: CX - 30, y2: CY - 3, stroke: '#156867', 'stroke-width': 6, 'stroke-linecap': 'round' }, c);
       this.cover = c;
     }
 
     openCover() {
       if (!this.cover) return Promise.resolve();
       const a = this.cover.animate([
-        { transform: 'translateX(0px) rotate(0deg)', opacity: 1 },
-        { transform: 'translateX(0px) rotate(-140deg)', opacity: 1, offset: 0.45 },
-        { transform: 'translateX(1000px) rotate(-320deg)', opacity: 0 }], { duration: 1400, easing: 'cubic-bezier(.55,0,.45,1)', fill: 'forwards' });
+        { transform: 'rotate(0deg)' },
+        { transform: 'rotate(-7deg)', offset: 0.18 },
+        { transform: 'rotate(180deg)' }], { duration: 1500, easing: 'cubic-bezier(.6,0,.3,1)', fill: 'forwards' });
       return a.finished.catch(() => {});
     }
 
-    // needles: [{id, value, color, label}]
+    // Name labels sit just outside the rim. Labels that would overlap are spread out along the arc
+    // (sorted by value, pushed apart, each cluster re-centred on its needles) with a leader line back
+    // to the needle tip, so a tight cluster of guesses never stacks up into the clue text.
+    layoutLabels(items, r, reserve) {
+      const H = 46, PAD = 6, perUnit = r * Math.PI / 100; // arc length of one dial unit
+      const L = items.map((n) => ({ ...n, w: n.label.length * 12 + 34 + reserve, pos: n.value })).sort((a, b) => a.value - b.value);
+      // Two pills side by side along the arc stop overlapping once they clear each other either
+      // horizontally (their widths) or vertically (their height): whichever comes first.
+      const gap = (a, b) => {
+        const th = Math.PI * (1 - ((a.pos + b.pos) / 2) / 100);
+        const sx = Math.abs(Math.sin(th)), sy = Math.abs(Math.cos(th));
+        return (Math.min(sx > 0.01 ? ((a.w + b.w) / 2) / sx : 1e9, sy > 0.01 ? H / sy : 1e9) + PAD) / perUnit;
+      };
+      for (let iter = 0; iter < 30; iter++) {
+        const clusters = [];
+        for (const n of L) {
+          const last = clusters[clusters.length - 1];
+          if (last && n.pos - last[last.length - 1].pos < gap(last[last.length - 1], n) - 0.05) last.push(n); else clusters.push([n]);
+        }
+        if (clusters.every((c) => c.length === 1)) break;
+        for (const cl of clusters) { // spread the cluster and centre it on its needles
+          const offs = [0];
+          for (let i = 1; i < cl.length; i++) offs.push(offs[i - 1] + gap(cl[i - 1], cl[i]));
+          const mean = cl.reduce((s, n) => s + n.value, 0) / cl.length - offs.reduce((s, o) => s + o, 0) / offs.length;
+          cl.forEach((n, i) => { n.pos = mean + offs[i]; });
+        }
+      }
+      // guarantee: no overlaps, and nothing pushed far past either end of the dial
+      for (let i = 1; i < L.length; i++) L[i].pos = Math.max(L[i].pos, L[i - 1].pos + gap(L[i - 1], L[i]));
+      if (L.length && L[L.length - 1].pos > 104) {
+        L[L.length - 1].pos = 104;
+        for (let i = L.length - 2; i >= 0; i--) L[i].pos = Math.min(L[i].pos, L[i + 1].pos - gap(L[i], L[i + 1]));
+      }
+      return L;
+    }
+
+    // needles: [{id, value, color, label}]. opts.reserve: room on each label for a points badge.
     setNeedles(list, opts = {}) {
       const gN = this.layers.needles, gL = this.layers.labels; gN.innerHTML = ''; gL.innerHTML = '';
       const phone = this.variant === 'phone';
-      const placed = [];
+      const reserve = opts.reserve || 0;
+      const r = phone ? 455 : 470;
+      this.labelAt = {};
+      const pos = new Map(this.layoutLabels(list.filter((n) => n.label), r, reserve).map((n) => [n.id + '|' + n.value, n]));
       const anims = [];
+      const gLead = mk('g', {}, gL); // leader lines sit under every label
       list.forEach((n, i) => {
         const g = mk('g', {}, gN);
         Object.assign(g.style, { transformBox: 'view-box', transformOrigin: `${CX}px ${CY}px`, transform: `rotate(${rot(n.value)}deg)` });
         mk('line', { x1: CX, y1: CY, x2: CX, y2: CY - R + 4, stroke: n.color, 'stroke-width': phone ? 8 : 9, 'stroke-linecap': 'round', opacity: n.faded ? 0.45 : 1 }, g);
         mk('circle', { cx: CX, cy: CY - R + 4, r: phone ? 13 : 11, fill: n.color, stroke: PAPER, 'stroke-width': 3, opacity: n.faded ? 0.5 : 1 }, g);
-        let lab = null;
-        if (n.label) {
-          // stagger labels that would overlap
-          let r = phone ? 455 : 468;
-          while (placed.some((p) => Math.abs(p.v - n.value) < 7 && Math.abs(p.r - r) < 30)) r += 38;
-          placed.push({ v: n.value, r });
-          const w = n.label.length * 12 + 34;
-          lab = mk('g', { transform: `translate(${pt(n.value, r).join(' ')})` }, gL);
-          mk('rect', { x: -w / 2, y: -18, width: w, height: 36, rx: 18, fill: n.color }, lab);
-          tx(lab, n.label, { x: 0, y: 1, 'font-size': 20, 'font-weight': 600, fill: '#fff' });
+        let lab = null, lead = null;
+        const L = n.label && pos.get(n.id + '|' + n.value);
+        if (L) {
+          lab = mk('g', {}, gL);
+          const [lx, ly] = pt(L.pos, r);
+          if (Math.abs(L.pos - n.value) > 1.5) { // leader line from the needle tip to the moved label
+            const [ax, ay] = pt(n.value, R + 8), [bx, by] = pt(L.pos, r - 16);
+            lead = mk('line', { x1: ax, y1: ay, x2: bx, y2: by, stroke: n.color, 'stroke-width': 3, 'stroke-linecap': 'round', opacity: 0.8 }, gLead);
+          }
+          const w = L.w - reserve, left = lx - L.w / 2;
+          const pill = mk('g', { transform: `translate(${left + w / 2} ${ly})` }, lab);
+          mk('rect', { x: -w / 2, y: -18, width: w, height: 36, rx: 18, fill: n.color }, pill);
+          tx(pill, n.label, { x: 0, y: 1, 'font-size': 20, 'font-weight': 600, fill: '#fff' });
+          if (n.id) this.labelAt[n.id] = { x: left + w + reserve / 2 - 4, y: ly, color: n.color };
         }
         if (opts.animate) {
           const d = (opts.delay || 0) + i * (opts.stagger ?? 650);
-          anims.push({ at: d, el: g, lab, value: n.value });
-          g.style.opacity = 0; if (lab) lab.style.opacity = 0;
+          anims.push({ at: d, el: g, lab: lab && [lab, lead].filter(Boolean), value: n.value });
+          g.style.opacity = 0; if (lab) lab.style.opacity = 0; if (lead) lead.style.opacity = 0;
         }
       });
       return anims.map(({ at, el, lab, value }) => new Promise((res) => setTimeout(() => {
         el.style.opacity = 1;
         el.animate([{ transform: 'rotate(-90deg)', opacity: 0 }, { transform: `rotate(${rot(value)}deg)`, opacity: 1 }], { duration: 850, easing: 'cubic-bezier(.3,1.4,.55,1)' });
-        if (lab) setTimeout(() => { lab.style.opacity = 1; lab.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 300 }); }, 550);
+        if (lab) setTimeout(() => lab.forEach((x) => { x.style.opacity = x.tagName === 'line' ? 0.8 : 1; x.animate([{ opacity: 0 }, { opacity: x.style.opacity }], { duration: 300 }); }), 550);
         opts.onEach?.();
         res();
       }, at)));
@@ -210,28 +261,33 @@
       }
     }
 
-    // +points beads: [{value, text, color, good}]
+    // +points badges, pinned to the end of each player's name label: [{id, text, good}]
     pop(list, delayStep = 180) {
       const g = this.layers.pops; g.innerHTML = '';
       list.forEach((p, i) => {
-        const wrap = mk('g', { transform: `translate(${pt(p.value, p.r || 300).join(' ')})` }, g);
+        const at = this.labelAt?.[p.id];
+        if (!at) return;
+        const wrap = mk('g', { transform: `translate(${at.x} ${at.y})` }, g);
         const el = mk('g', {}, wrap);
         Object.assign(el.style, { transformBox: 'fill-box', transformOrigin: 'center', opacity: 0 });
-        const w = Math.max(60, String(p.text).length * 17 + 26);
-        mk('rect', { x: -w / 2, y: -30, width: w, height: 60, rx: 30, fill: PAPER, stroke: p.good ? p.color : '#CDBFA4', 'stroke-width': 5 }, el);
-        tx(el, p.text, { x: 0, y: 1, 'font-size': 26, 'font-weight': 700, fill: p.good ? INK : '#8C806C' });
-        setTimeout(() => {
+        const w = Math.max(50, String(p.text).length * 15 + 22);
+        mk('rect', { x: -w / 2, y: -22, width: w, height: 44, rx: 22, fill: p.good ? PAPER : '#EFE6D3', stroke: p.good ? at.color : '#CDBFA4', 'stroke-width': 4 }, el);
+        tx(el, p.text, { x: 0, y: 1, 'font-size': 22, 'font-weight': 700, fill: p.good ? INK : '#8C806C' });
+        const show = () => {
           el.style.opacity = 1;
-          el.animate([{ transform: 'scale(0)', opacity: 0 }, { transform: 'scale(1.25)', opacity: 1, offset: 0.6 }, { transform: 'scale(1)', opacity: 1 }], { duration: 500, easing: 'ease-out' });
-        }, i * delayStep);
+          el.animate([{ transform: 'scale(0)', opacity: 0 }, { transform: 'scale(1.3)', opacity: 1, offset: 0.6 }, { transform: 'scale(1)', opacity: 1 }], { duration: 500, easing: 'ease-out' });
+        };
+        if (delayStep) setTimeout(show, i * delayStep); else el.style.opacity = 1;
       });
     }
 
-    burst(value) {
-      const g = mk('g', { transform: `translate(${pt(value, 300).join(' ')})` }, this.layers.pops);
+    burst(id) {
+      const at = this.labelAt?.[id];
+      if (!at) return;
+      const g = mk('g', { transform: `translate(${at.x} ${at.y})` }, this.layers.pops);
       const fl = mk('g', {}, g);
       Object.assign(fl.style, { transformBox: 'fill-box', transformOrigin: 'center' });
-      for (let k = 0; k < 8; k++) { const a = k * Math.PI / 4; mk('line', { x1: Math.cos(a) * 42, y1: Math.sin(a) * 42, x2: Math.cos(a) * 64, y2: Math.sin(a) * 64, stroke: M, 'stroke-width': 6, 'stroke-linecap': 'round' }, fl); }
+      for (let k = 0; k < 8; k++) { const a = k * Math.PI / 4; mk('line', { x1: Math.cos(a) * 34, y1: Math.sin(a) * 34, x2: Math.cos(a) * 54, y2: Math.sin(a) * 54, stroke: M, 'stroke-width': 6, 'stroke-linecap': 'round' }, fl); }
       fl.animate([{ transform: 'scale(.5)', opacity: 0 }, { transform: 'scale(1)', opacity: 1, offset: 0.3 }, { transform: 'scale(1.9)', opacity: 0 }], { duration: 900, easing: 'ease-out', fill: 'forwards' });
     }
 

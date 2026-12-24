@@ -41,7 +41,10 @@
     const ph = st?.phase;
     b.push(`<button data-a="mute">${Sound.muted ? '🔇 Sound off' : '🔊 Sound on'}</button>`);
     b.push('<button data-a="fs">⛶ Fullscreen</button>');
-    if (ph === 'lobby' && st.canStart) b.push('<button class="primary" data-a="start">Start game</button>');
+    b.push(`<button data-a="voice">${Voice.on ? '🗣 Voice on' : '🤐 Voice off'}</button>`);
+    if (ph === 'lobby' && st.tutorial) b.push('<button data-a="tprev">◂ Back</button><button class="primary" data-a="tnext">Next ▸</button><button data-a="tstop">Exit tutorial</button>');
+    else if (ph === 'lobby') b.push('<button data-a="howto">How to play</button>');
+    if (ph === 'lobby' && st.canStart && !st.tutorial) b.push('<button class="primary" data-a="start">Start game</button>');
     if (ph === 'clue' || ph === 'twist') b.push('<button data-a="reveal">Reveal now</button><button data-a="next">Skip turn</button>');
     if (ph === 'finaleWrite') b.push('<button data-a="next">End writing</button>');
     if (ph === 'reveal') b.push('<button class="primary" data-a="next">Next ▸</button>');
@@ -53,7 +56,12 @@
   $('controls').addEventListener('click', (e) => {
     const a = e.target.closest('button')?.dataset.a;
     if (!a) return;
-    if (a === 'mute') { Sound.setMuted(!Sound.muted); renderControls(); }
+    if (a === 'mute') { Sound.setMuted(!Sound.muted); if (Sound.muted) Voice.stop(); renderControls(); }
+    if (a === 'voice') { Voice.set(!Voice.on); renderControls(); }
+    if (a === 'howto') emit('tutorial', { action: 'start' });
+    if (a === 'tprev') emit('tutorial', { action: 'prev' });
+    if (a === 'tnext') emit('tutorial', { action: 'next' });
+    if (a === 'tstop') emit('tutorial', { action: 'stop' });
     if (a === 'fs') fullscreen();
     if (a === 'start') emit('start');
     if (a === 'reveal') emit('forceReveal');
@@ -62,7 +70,17 @@
   });
   addEventListener('keydown', (e) => {
     if (e.key === 'f' || e.key === 'F') fullscreen();
-    if (e.key === 'm' || e.key === 'M') { Sound.setMuted(!Sound.muted); renderControls(); }
+    if (e.key === 'm' || e.key === 'M') { Sound.setMuted(!Sound.muted); if (Sound.muted) Voice.stop(); renderControls(); }
+    if (e.key === 'v' || e.key === 'V') { Voice.set(!Voice.on); renderControls(); }
+    if (st?.phase === 'lobby' && st.tutorial) {
+      const last = st.tutorial.step >= st.tutorial.count - 1;
+      if ((e.key === ' ' || e.key === 'Enter') && last && st.canStart) { e.preventDefault(); emit('start'); return; }
+      if (e.key === ' ' || e.key === 'Enter' || e.key === 'ArrowRight') { e.preventDefault(); emit('tutorial', { action: 'next' }); }
+      if (e.key === 'ArrowLeft') emit('tutorial', { action: 'prev' });
+      if (e.key === 'Escape') emit('tutorial', { action: 'stop' });
+      return;
+    }
+    if ((e.key === 'h' || e.key === 'H') && st?.phase === 'lobby') emit('tutorial', { action: 'start' });
     if (e.key === ' ' || e.key === 'Enter') {
       e.preventDefault();
       if (st?.phase === 'lobby' && st.canStart) emit('start');
@@ -102,7 +120,9 @@
     renderHeader();
     renderControls();
     music();
-    if (ph === 'lobby') { show('lobby'); renderLobby(); }
+    if (ph !== 'lobby' || !st.tutorial) stopTutorial();
+    if (ph === 'lobby' && st.tutorial) { show('tutorial'); renderTutorial(); }
+    else if (ph === 'lobby') { show('lobby'); renderLobby(); }
     else if (ph === 'intro') { show('intro'); renderIntro(); }
     else if (ph === 'twist') { show('twist'); renderTwist(); }
     else if (ph === 'clue' || ph === 'reveal') { show('play'); renderPlay(); }
@@ -159,6 +179,168 @@
         : `${esc(vip?.name || 'The VIP')} is setting up the game…`;
   }
 
+  // ---------- how to play ----------
+  // The TV narrates each step sentence by sentence (highlighting it in the caption and cueing the
+  // matching animation), then asks the server to move on. The server only accepts that 'auto' step if
+  // it still names the current step, so the VIP pressing Next mid-sentence simply wins.
+  const tdial = new Dial($('tutDial'), 'tv');
+  const EX = { target: 72, band: 3.6, guesses: [{ id: 'a', name: 'Zoe', color: '#3D6CD6', value: 66 }, { id: 'b', name: 'Max', color: '#8A55C9', value: 71.4 }, { id: 'c', name: 'Nana', color: '#3C9A5A', value: 76 }] };
+  const exPoints = (v) => { const d = Math.abs(v - EX.target); return d <= EX.band / 2 ? 4 : d <= EX.band * 1.5 ? 3 : d <= EX.band * 2.5 ? 2 : 0; };
+  const exNeedles = () => EX.guesses.map((g) => ({ id: g.id, value: g.value, color: g.color, label: g.name }));
+  let tutSeq = null, sweepRaf = null, tutTimers = [];
+  const tutLater = (ms, fn) => tutTimers.push(setTimeout(fn, ms));
+
+  function stopTutorial() {
+    if (tutSeq === null) return;
+    tutSeq = null;
+    Voice.stop();
+    cancelAnimationFrame(sweepRaf);
+    tutTimers.forEach(clearTimeout); tutTimers = [];
+  }
+
+  function renderTutorial() {
+    const tu = st.tutorial;
+    if (tutSeq === tu.seq) return;
+    stopTutorial();
+    tutSeq = tu.seq;
+    const steps = TUTORIAL.steps(st.settings), i = Math.min(tu.step, steps.length - 1), step = steps[i];
+    $('tutStep').textContent = `How to play · ${i + 1} of ${steps.length}`;
+    $('tutTitle').textContent = step.title;
+    $('tutTitle').style.animation = 'none'; void $('tutTitle').offsetWidth; $('tutTitle').style.animation = '';
+    $('tutDots').innerHTML = steps.map((_, k) => `<i class="${k < i ? 'done' : k === i ? 'on' : ''}"></i>`).join('');
+    $('tutCaption').innerHTML = step.say.map((t) => `<p>${esc(t)}</p>`).join('');
+    $('tutBanner').classList.add('hidden');
+    const cue = setupTutorialStep(step);
+    narrate(step, cue, tu.seq, tu.step);
+  }
+
+  async function narrate(step, cue, seq, idx) {
+    const ps = [...$('tutCaption').children];
+    await sleep(500);
+    for (let k = 0; k < step.say.length; k++) {
+      if (tutSeq !== seq) return;
+      ps.forEach((p, j) => { p.className = j < k ? 'done' : j === k ? 'now' : ''; });
+      cue(k);
+      await Voice.say(step.say[k]);
+      await sleep(250);
+    }
+    if (tutSeq !== seq) return;
+    ps.forEach((p) => (p.className = 'done'));
+    await sleep(step.practice ? 7000 : step.id === 'ready' ? 4000 : 1400); // time to try the dial on the practice step
+    if (tutSeq === seq && step.id !== 'ready') emit('tutorial', { action: 'auto', step: idx, seq });
+  }
+
+  // Lays out one step's visual; returns cue(k), called as sentence k starts.
+  function setupTutorialStep(step) {
+    const panel = $('tutPanel'), wrap = $('tutDialWrap'), clue = $('tutClue');
+    const usePanel = (html) => { wrap.classList.add('hidden'); clue.innerHTML = ''; panel.classList.remove('hidden'); panel.innerHTML = html; };
+    panel.classList.add('hidden'); wrap.classList.remove('hidden'); $('tutSecret').classList.add('hidden');
+    clue.innerHTML = '';
+    tdial.clear('needles', 'labels', 'avg', 'pops', 'erasers', 'ghosts');
+    tdial.setAvg(null);
+    tdial.setTarget(null);
+    tdial.setCover(false);
+    const showClue = () => { clue.innerHTML = '<span class="typed"><span class="q">“</span>Coffee<span class="q">”</span></span>'; };
+    const sweep = () => { // a needle drifting back and forth across the scale
+      const t0 = performance.now();
+      tdial.setNeedles([{ id: 's', value: 50, color: '#EE6A3A' }]);
+      const g = tdial.layers.needles.firstElementChild;
+      (function loop() {
+        const v = 50 + 44 * Math.sin((performance.now() - t0) / 900);
+        if (g) g.style.transform = `rotate(${(v - 50) * 1.8}deg)`;
+        sweepRaf = requestAnimationFrame(loop);
+      })();
+    };
+    switch (step.id) {
+      case 'welcome': {
+        tdial.setCover(true);
+        return () => {};
+      }
+      case 'spectrum':
+        return (k) => { if (k === 1) sweep(); };
+      case 'target':
+        tdial.setCover(true);
+        return (k) => {
+          if (k === 1) { tdial.setTarget(EX.target, EX.band); sfx('reveal'); tdial.openCover(); $('tutSecret').classList.remove('hidden'); }
+        };
+      case 'clue':
+        tdial.setTarget(EX.target, EX.band);
+        $('tutSecret').classList.remove('hidden');
+        return (k) => { if (k === 1) tutLater(2600, () => { showClue(); sfx('submit'); }); };
+      case 'guess':
+        tdial.setCover(true); showClue();
+        return (k) => { if (k === 0) tdial.setNeedles(exNeedles(), { reserve: 62, animate: true, delay: 1200, stagger: 900, onEach: () => sfx('tick') }); };
+      case 'reveal':
+        tdial.setCover(true); showClue();
+        tdial.setNeedles(exNeedles(), { reserve: 62 });
+        return (k) => {
+          if (k === 0) { tdial.setTarget(EX.target, EX.band); sfx('reveal'); tdial.openCover(); }
+          if (k === 1) { tdial.pop(EX.guesses.map((g) => ({ id: g.id, text: '+' + exPoints(g.value), good: true }))); sfx('points'); }
+          if (k === 2) { tdial.burst('b'); sfx('bullseye'); }
+        };
+      case 'giver': {
+        showClue();
+        tdial.setTarget(EX.target, EX.band);
+        tdial.setNeedles(exNeedles(), { reserve: 62 });
+        tdial.pop(EX.guesses.map((g) => ({ id: g.id, text: '+' + exPoints(g.value), good: true })), 0);
+        const avg = +(EX.guesses.reduce((a, g) => a + g.value, 0) / EX.guesses.length).toFixed(1);
+        return (k) => {
+          if (k === 0) { sfx('whoosh'); tdial.setAvg(avg, true); }
+          if (k === 1) { sfx('mindmeld'); const b = $('tutBanner'); b.className = 'banner mm'; b.innerHTML = '<div class="b-in"><div class="b-t">Mind Meld!</div><div class="b-s">Everyone scored: +2 for the clue-giver</div></div>'; }
+        };
+      }
+      case 'turns': {
+        const ps = st.players.filter((p) => p.connected);
+        const people = ps.length >= 2 ? ps : [{ id: 'x', name: 'You', color: '#EE6A3A' }, { id: 'y', name: 'Your friends', color: '#3D6CD6' }];
+        usePanel(`<div class="tut-people">${people.map((p) => `<span class="chip" data-id="${p.id}"><span class="dot" style="--c:${p.color}"></span>${esc(p.name)}<span class="mic"></span></span>`).join('')}</div>`);
+        let n = 0;
+        const hop = () => {
+          panel.querySelectorAll('.chip').forEach((c, j) => { const on = j === n % people.length; c.classList.toggle('now', on); c.querySelector('.mic').textContent = on ? '🎤' : ''; });
+          n++; tutLater(1300, hop);
+        };
+        hop();
+        return () => {};
+      }
+      case 'rounds': {
+        const s = st.settings, items = [];
+        for (let k = 0; k < s.normalRounds; k++) items.push('<div class="tut-round"><b>Round ' + (items.length + 1) + '</b><span>Normal</span></div>');
+        for (let k = 0; k < s.doubleRounds; k++) items.push('<div class="tut-round x2"><b>Round ' + (items.length + 1) + '</b><span>2× points</span></div>');
+        if (s.finale) items.push('<div class="tut-round fin"><b>Finale</b><span>Everyone writes · 2×</span></div>');
+        usePanel(`<div class="tut-rounds">${items.map((h, k) => h.replace('class="tut-round', `style="animation-delay:${k * 0.15}s" class="tut-round`)).join('<span class="tut-arrow">›</span>')}</div>`);
+        return () => {};
+      }
+      case 'twists': {
+        usePanel(`<svg class="tut-wheel" viewBox="-260 -260 520 520" id="tutWheel"></svg>
+          <div style="display:flex;flex-wrap:wrap;gap:16px;justify-content:center;width:100%">${TUTORIAL.TWISTS.map(([k, n]) => `<div class="tut-card card" data-k="${k}" style="width:180px;padding:14px 16px;flex-direction:row;align-items:center;gap:10px"><span class="ic" style="width:46px;height:46px;font-size:24px">${TWIST_INFO[k].icon}</span><b style="font-size:21px;white-space:nowrap">${n}</b></div>`).join('')}</div>`);
+        drawWheel($('tutWheel'), 'tutWheelSpin');
+        let angle = 0;
+        return (k) => {
+          const tw = TUTORIAL.TWISTS[k - 1];
+          panel.querySelectorAll('.tut-card').forEach((c) => c.classList.toggle('now', !!tw && c.dataset.k === tw[0]));
+          if (!tw) return;
+          const seg = 360 / WHEEL.length, idx = WHEEL.indexOf(tw[0]);
+          angle = Math.ceil(angle / 360) * 360 + 360 - idx * seg;
+          $('tutWheelSpin').style.transform = `rotate(${angle}deg)`;
+          sfx('wheelLand');
+        };
+      }
+      case 'powers': {
+        usePanel(step.powers.map((k) => `<div class="tut-card card" data-k="${k}"><span class="ic">${POWER_ICON[k]}</span><b>${POWER_INFO[k].name}</b><span>${esc(POWER_INFO[k].desc)}</span></div>`).join(''));
+        return (k) => {
+          const pw = step.powers[k - 1];
+          panel.querySelectorAll('.tut-card').forEach((c) => c.classList.toggle('now', c.dataset.k === pw));
+          if (pw) sfx('powerup');
+        };
+      }
+      case 'ready': {
+        const vip = P(st.vipId);
+        usePanel(`<div class="tut-ready"><div class="big">Ready?</div><div class="sub">${vip ? `${esc(vip.name)} starts the game from their phone` : 'Start the game from the VIP\'s phone'} · or press Space</div></div>`);
+        return (k) => { if (k === 1) sfx('fanfare'); };
+      }
+    }
+    return () => {};
+  }
+
   // ---------- round intro ----------
   function renderIntro() {
     const r = st.round;
@@ -185,6 +367,7 @@
     const sorted = [...st.players].filter((p) => p.connected || p.score).sort((a, b) => b.score - a.score);
     $('introStandings').innerHTML = r.idx === 0 ? '' : '<span class="label">Standings</span>' + sorted.slice(0, 6).map((p, i) =>
       `<span class="chip${i === 0 && p.score > 0 ? ' lead' : ''}"><span class="dot" style="--c:${p.color}"></span>${esc(p.name)}<b>${p.score}</b></span>`).join('');
+    Voice.say(r.kind === 'finale' ? 'The Finale! Everyone writes a clue, for double points.' : r.kind === 'double' ? `${r.label}. Double points!` : r.idx === 0 ? `${r.label}. Let's get Dialed In!` : r.label, { interrupt: true });
     // retrigger CSS animations
     $('s-intro').querySelectorAll('.burst-star,.intro-kicker,.intro-title,.intro-sub,.standings').forEach((el) => { el.style.animation = 'none'; void el.offsetWidth; el.style.animation = ''; });
   }
@@ -195,7 +378,7 @@
   const WHEEL_INK = { sketch: '#FFF8EA', sniper: '#FFF8EA', rush: '#6E6455', oneword: '#FFF8EA', emoji: '#6E6455' };
   const WHEEL_LABEL = { sketch: 'SKETCH', sniper: 'SNIPER', rush: 'RUSH', oneword: 'ONE WORD', emoji: 'EMOJI' };
   let wheelAngle = 0;
-  function drawWheel() {
+  function drawWheel(svg = $('wheel'), spinId = 'wheelSpin') {
     const R = 236, seg = 360 / WHEEL.length;
     let h = '<g class="rim">';
     for (let i = 0; i < 48; i++) {
@@ -203,7 +386,7 @@
       h += `<line x1="${Math.sin(a) * r1}" y1="${-Math.cos(a) * r1}" x2="${Math.sin(a) * r2}" y2="${-Math.cos(a) * r2}" stroke="#F2B33D" stroke-width="${big ? 5 : 3}" stroke-linecap="round"/>`;
       if (big) h += `<circle cx="${Math.sin(a) * (R + 34)}" cy="${-Math.cos(a) * (R + 34)}" r="5" fill="#1E8584"/>`;
     }
-    h += '</g><g class="spin" id="wheelSpin">';
+    h += `</g><g class="spin" id="${spinId}">`;
     WHEEL.forEach((k, i) => {
       const a0 = (i * seg - seg / 2) * Math.PI / 180, a1 = (i * seg + seg / 2) * Math.PI / 180;
       const p = (a, r) => `${Math.sin(a) * r} ${-Math.cos(a) * r}`;
@@ -212,7 +395,7 @@
         + `<text x="0" y="${-R + 120}" text-anchor="middle" dominant-baseline="central" font-size="54" fill="${WHEEL_INK[k]}" font-family="Jost">${TWIST_INFO[k].icon}</text></g>`;
     });
     h += `</g><circle r="${R}" fill="none" stroke="#1E8584" stroke-width="10"/><circle r="44" fill="#1E8584" stroke="#FFF8EA" stroke-width="7"/><circle r="15" fill="#F2B33D"/>`;
-    $('wheel').innerHTML = h;
+    svg.innerHTML = h;
   }
   drawWheel();
 
@@ -232,6 +415,7 @@
       $('twistName').textContent = info.name; $('twistName').classList.add('show');
       $('twistLine').classList.add('show');
       sfx('wheelLand');
+      Voice.say(`Twist! ${info.name}. ${info.line(nm(t.psychicId))}`, { interrupt: true });
     };
     if (remaining < 2500) { // joined late: no spin
       spinEl.style.transition = 'none'; spinEl.style.transform = `rotate(${target}deg)`; wheelAngle = target; land(); return;
@@ -287,6 +471,7 @@
     $('sketchCard').classList.toggle('hidden', !sk);
     if (sk) { if (newTurn || !sketch.c.width) sketch.fit(); sketch.set(t.clue.sketch || []); }
     renderClue(t);
+    speakTurn(t);
     renderTimer(t);
     if (st.phase === 'clue') {
       if (t.powerCount > lastPowerCount && !newTurn) toast('⚡ Someone just played a <b>power-up</b>…');
@@ -297,6 +482,29 @@
       const late = lastPhase !== 'clue' || newTurn;
       runReveal(t, late);
     } else if (st.phase === 'reveal' && revealDone) renderScores('final');
+  }
+
+  // Read the scale out when a turn starts (and again if the clue-giver swaps the card), then the clue
+  // when it arrives. Emoji and sketches are left to the eyes.
+  let spokenCard = null, spokenClue = null;
+  function speakTurn(t) {
+    if (st.phase !== 'clue') return;
+    const cardKey = `${t.no}|${t.card.left}|${t.card.right}`;
+    const fin = t.kind === 'finale';
+    if (cardKey !== spokenCard) {
+      const first = !spokenCard || !spokenCard.startsWith(t.no + '|');
+      spokenCard = cardKey;
+      const who = nm(t.psychicId);
+      const intro = fin ? `${who}'s clue.` : first ? `${who} is giving the clue.` : 'New card!';
+      Voice.say([intro, `${t.card.left}.`, `To.`, `${t.card.right}.`], { interrupt: true });
+    }
+    const text = t.clue.text && (fin || !t.twist || ['rush', 'sniper', 'oneword'].includes(t.twist)) ? t.clue.text : '';
+    const clueKey = `${t.no}|${text}`;
+    if (text && clueKey !== spokenClue) {
+      const again = spokenClue && spokenClue.startsWith(t.no + '|');
+      spokenClue = clueKey;
+      Voice.say([again ? 'Changed it. The clue is:' : 'The clue is:', `${text}.`]);
+    }
   }
 
   function renderClue(t) {
@@ -311,7 +519,7 @@
     } else if (t.twist === 'sketch') html = st.phase === 'clue' ? `<div class="clue-hint">${who} is drawing…</div>` : '<div class="clue-hint">The masterpiece ✎</div>';
     else if (t.clue.text) html = `<div class="clue-text typed"><span class="q">“</span>${esc(t.clue.text)}<span class="q">”</span></div>`;
     else if (t.twist === 'oneword') html = `<span class="wave" style="--c:${col(t.psychicId)}"><i></i><i></i><i></i><i></i></span><div class="clue-hint">${who} gets ONE word…</div>`;
-    else if (st.phase === 'clue') html = `<span class="wave" style="--c:${col(t.psychicId)}"><i></i><i></i><i></i><i></i></span><div class="clue-hint">Listen for ${who}'s clue!</div>`;
+    else if (st.phase === 'clue') html = `<span class="wave" style="--c:${col(t.psychicId)}"><i></i><i></i><i></i><i></i></span><div class="clue-hint">${who} is typing a clue…</div>`;
     else html = '<div class="clue-hint">&nbsp;</div>';
     if (a.dataset.html !== html) { a.dataset.html = html; a.innerHTML = html; }
   }
@@ -420,18 +628,10 @@
     const guesses = [...res.guesses].sort((a, b) => a.value - b.value);
     const needles = guesses.map((g) => ({ id: g.id, value: g.value, color: col(g.id), label: nm(g.id) }));
     const erasers = res.powers.filter((p) => p.type === 'eraser').map((p) => ({ value: p.value, width: t.eraserWidth, color: col(p.by), label: `${nm(p.by).toUpperCase()}'S ERASER` }));
-    const pops = () => {
-      const placed = [];
-      return guesses.map((g) => {
-        let r = 300;
-        while (placed.some((p) => Math.abs(p.v - g.value) < 9 && p.r === r)) r -= 64;
-        placed.push({ v: g.value, r });
-        return { value: g.value, r, text: g.final > 0 ? '+' + g.final : g.final < 0 ? String(g.final) : '0', color: col(g.id), good: g.final > 0 };
-      });
-    };
+    const pops = () => guesses.map((g) => ({ id: g.id, text: g.final > 0 ? '+' + g.final : String(g.final), good: g.final > 0 }));
     if (late) {
       dial.setTarget(t.target, t.band, { sniper }); dial.setCover(false);
-      dial.setNeedles(needles); dial.setAvg(res.avg); dial.setErasers(erasers); dial.pop(pops(), 0);
+      dial.setNeedles(needles, { reserve: 62 }); dial.setAvg(res.avg); dial.setErasers(erasers); dial.pop(pops(), 0);
       revealDone = true; renderScores('final'); renderControls();
       socket.emit('tv:revealShown', { no }, () => {});
       return;
@@ -441,7 +641,7 @@
     await sleep(500);
     // 1. needles swing in
     if (needles.length) {
-      const ps = dial.setNeedles(needles, { animate: true, stagger: Math.max(320, Math.min(650, 2600 / needles.length)), onEach: () => sfx('tick') });
+      const ps = dial.setNeedles(needles, { reserve: 62, animate: true, stagger: Math.max(320, Math.min(650, 2600 / needles.length)), onEach: () => sfx('tick') });
       await Promise.all(ps); await sleep(800);
     }
     if (!alive()) return;
@@ -464,7 +664,7 @@
     const top = 4 * (sniper ? 2 : 1);
     const bulls = guesses.filter((g) => g.base >= top);
     if (bulls.length) {
-      bulls.forEach((g) => dial.burst(g.value));
+      bulls.forEach((g) => dial.burst(g.id));
       sfx('bullseye');
       await banner('Bullseye!', bulls.map((g) => esc(nm(g.id))).join(' & ') + (bulls.some((g) => g.erasedBy) ? ' … but erased!' : ''));
     } else if (guesses.length && guesses.every((g) => g.base === 0)) {

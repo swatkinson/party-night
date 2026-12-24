@@ -80,6 +80,7 @@ function setup(ctx) {
     on('writeCard', (d) => (me() ? game.writeCard(me(), d) : { error: 'Join first' }));
     on('deleteCard', (d) => { if (canControl(socket)) game.deleteCard(d.id); });
     on('start', () => { if (canControl(socket)) game.start(); });
+    on('tutorial', (d) => { if (canControl(socket)) game.tutorialAction(String(d.action || ''), d); });
 
     // turn
     on('newCard', () => game.newCard(me()));

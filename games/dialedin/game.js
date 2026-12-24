@@ -3,6 +3,8 @@ const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 
+const TUTORIAL = require('./public/js/tutorial');
+
 const PACKS = {
   default: { label: 'Default', cards: require('./cards/default') },
   christmas: { label: 'Christmas', cards: require('./cards/christmas') },
@@ -118,6 +120,7 @@ class Game {
     this.finale = null;
     this.awards = null;
     this.history = [];
+    this.tutorial = null;
     for (const p of this.players.values()) {
       p.score = 0;
       p.inventory = {};
@@ -201,6 +204,7 @@ class Game {
       packs: { ...this.settings.packs, ...(s.packs || {}) },
       powerups: { ...this.settings.powerups, ...(s.powerups || {}) } });
     writeJson(this.files.settings, this.settings);
+    if (this.tutorial) this.tutorial.step = Math.min(this.tutorial.step, this.tutorialCount() - 1);
   }
 
   writeCard(id, { left, right }) {
@@ -217,6 +221,27 @@ class Game {
   deleteCard(cardId) {
     this.playerCards = this.playerCards.filter((c) => c.id !== cardId);
     writeJson(this.files.cards, this.playerCards);
+  }
+
+  // The "How to play" walkthrough runs in the lobby. The TV narrates each step and moves on by itself
+  // ('auto', naming the step it finished, so a late or doubled message can't skip one); the TV and the
+  // VIP can also step through it by hand or close it.
+  tutorialCount() { return TUTORIAL.steps(this.settings).length; }
+  tutorialAction(action, data = {}) {
+    if (this.phase !== 'lobby') return;
+    const n = this.tutorialCount();
+    if (action === 'start') { this.tutorial = { step: 0, seq: (this.tutorial?.seq || 0) + 1 }; return; }
+    const tu = this.tutorial;
+    if (!tu) return;
+    if (action === 'stop') { this.tutorial = null; return; }
+    let step = tu.step;
+    if (action === 'next') step++;
+    else if (action === 'prev') step = Math.max(0, step - 1);
+    else if (action === 'auto') { if (data.step !== tu.step || data.seq !== tu.seq) return; step++; }
+    else return;
+    if (step >= n) { this.tutorial = null; return; }
+    tu.step = step;
+    tu.seq++;
   }
 
   freshInventory() {
@@ -336,19 +361,33 @@ class Game {
 
   enterClue() {
     this.phase = 'clue';
+    this.startRushIfReady();
+  }
+
+  // The clue is required: a typed clue, at least one emoji, or some of a sketch. Nobody can lock in
+  // before it's there (they can still move their needle).
+  clueReady(t = this.turn) {
+    if (!t) return false;
+    if (t.kind === 'finale') return true;
+    if (t.twist === 'emoji') return t.clue.emoji.length > 0;
+    if (t.twist === 'sketch') return t.clue.sketch.some((s) => s.length);
+    return !!t.clue.text;
+  }
+
+  // Rush's 30 seconds start once the clue is up, so typing it doesn't eat the guessers' time
+  startRushIfReady() {
     const t = this.turn;
-    if (t.twist === 'rush') {
-      t.rushEndsAt = Date.now() + RUSH_MS;
-      const no = t.no;
-      this.later(RUSH_MS, () => {
-        if (this.phase !== 'clue' || this.turnNo !== no) return;
-        for (const p of this.guessers()) {
-          if (t.guesses[p.id] === undefined && t.aims[p.id] !== undefined) t.guesses[p.id] = t.aims[p.id];
-        }
-        this.hooks.sfx('timeUp');
-        this.reveal();
-      });
-    }
+    if (this.phase !== 'clue' || t.twist !== 'rush' || t.rushEndsAt || !this.clueReady()) return;
+    t.rushEndsAt = Date.now() + RUSH_MS;
+    const no = t.no;
+    this.later(RUSH_MS, () => {
+      if (this.phase !== 'clue' || this.turnNo !== no) return;
+      for (const p of this.guessers()) {
+        if (t.guesses[p.id] === undefined && t.aims[p.id] !== undefined) t.guesses[p.id] = t.aims[p.id];
+      }
+      this.hooks.sfx('timeUp');
+      this.reveal();
+    });
   }
 
   guessers() { return this.connected().filter((p) => p.id !== this.turn?.psychicId); }
@@ -365,7 +404,7 @@ class Game {
   newCard(id) {
     const t = this.turn;
     if (this.phase !== 'clue' || !this.isPsychic(id) || t.kind === 'finale') return;
-    if (Object.keys(t.guesses).length) return;
+    if (Object.keys(t.guesses).length || this.clueReady()) return;
     t.card = this.drawCard();
     t.target = this.newTarget(t.band);
     t.clue = { text: '', emoji: [], sketch: [] };
@@ -376,25 +415,37 @@ class Game {
   setClueText(id, text) {
     const t = this.turn;
     if (this.phase !== 'clue' || !this.isPsychic(id) || t.kind === 'finale') return { error: 'Not now' };
+    if (t.twist === 'emoji' || t.twist === 'sketch') return { error: 'Not this turn' };
+    if (Object.keys(t.guesses).length) return { error: 'Guesses are already in' };
     text = String(text || '').replace(/\s+/g, ' ').trim();
+    if (!text) return { error: 'Type a clue first' };
     if (t.twist === 'oneword') {
       if (!text) return { error: 'Type your word' };
       if (/\s/.test(text)) return { error: 'One word only!' };
       text = text.slice(0, 24);
     } else text = text.slice(0, 60);
     t.clue.text = text;
+    this.hooks.sfx('submit');
+    this.startRushIfReady();
     return { ok: true };
   }
 
   setClueEmoji(id, list) {
     const t = this.turn;
     if (this.phase !== 'clue' || !this.isPsychic(id) || t.twist !== 'emoji') return;
+    if (Object.keys(t.guesses).length) return;
     t.clue.emoji = (Array.isArray(list) ? list : []).map((e) => String(e).slice(0, 16)).slice(0, 3);
   }
 
   sketch(id, msg) {
     const t = this.turn;
     if (this.phase !== 'clue' || !this.isPsychic(id) || t.twist !== 'sketch') return;
+    const was = this.clueReady();
+    this.sketchStroke(t, msg);
+    if (this.clueReady() !== was) this.hooks.update(); // guessers can lock in once there's a drawing
+  }
+
+  sketchStroke(t, msg) {
     if (msg?.clear) { t.clue.sketch = []; this.hooks.sketch({ clear: true }); return; }
     if (msg?.undo) { t.clue.sketch.pop(); this.hooks.sketch({ undo: true }); return; }
     const pts = (Array.isArray(msg?.pts) ? msg.pts : [])
@@ -441,6 +492,7 @@ class Game {
   lock(id, value) {
     const t = this.turn;
     if (this.phase !== 'clue' || this.isPsychic(id) || !this.players.get(id)?.connected) return;
+    if (!this.clueReady()) return { error: 'Wait for the clue' };
     const v = Number(value);
     if (!Number.isFinite(v)) return;
     if (t.guesses[id] === undefined) t.lockOrder.push(id);
@@ -716,6 +768,7 @@ class Game {
       twistEndsAt: this.twistEndsAt,
       inventory: me ? me.inventory : null,
       awards: this.awards,
+      tutorial: this.tutorial ? { ...this.tutorial, count: this.tutorialCount() } : null,
     };
     if (forId === this.vipId) v.playerCards = this.playerCards.map((c) => ({ id: c.id, left: c.left, right: c.right, author: c.author }));
     if (t) {
@@ -725,6 +778,7 @@ class Game {
         no: t.no, kind: t.kind, mult: t.mult, psychicId: t.psychicId, card: t.card, twist: t.twist, band: t.band,
         target: revealed || isPsy ? t.target : null,
         clue: t.clue,
+        clueReady: this.clueReady(t),
         lockedCount: Object.keys(t.guesses).length,
         guesserCount: this.guessers().length,
         myGuess: forId ? t.guesses[forId] ?? null : null,
