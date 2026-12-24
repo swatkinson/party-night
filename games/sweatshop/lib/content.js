@@ -153,7 +153,405 @@ A trash can with a halo
 A pretzel bicycle
 A bird with human legs
 A banana with a peg leg
-A nutcracker with a baguette`.split('\n');
+A nutcracker with a baguette
+A shark on a skateboard
+A pigeon in a tuxedo
+A potato with a jetpack
+A cactus in a wedding dress
+A goat on a trampoline
+A camel with a disco ball
+A crocodile in high heels
+A bagel with arms
+A penguin with a flamethrower
+A snail with a rocket
+A grumpy strawberry
+A moose on a surfboard
+A teapot with a top hat
+A frog with a guitar
+A chicken driving a tank
+A hippo in a bikini
+A candle with a beard
+A dinosaur on roller skates
+A cupcake with fangs
+A broom with a saddle
+A bear in a bathtub
+A ghost with a balloon
+A carrot with sunglasses
+A hammer with a smile
+An octopus with boxing gloves
+A turtle with a satellite dish
+A cat in a cannon
+A sausage with a cape
+A dragon with an ice cream cone
+A bus with wings
+A sheep in pajamas
+A spider with roller skates
+A banana in a hammock
+A rabbit with a chainsaw
+A bucket with eyes
+A snowman on a surfboard
+A horse in a hot air balloon
+An avocado with muscles
+A spoon with a ponytail
+A duck in a race car
+A pizza with a parachute
+A walrus in a tutu
+A cheese castle
+A guitar with legs
+A bee with a crown
+A cow with a jetpack
+A dog with a mohawk
+A pickle in a cape
+A monkey with a trumpet
+A mailbox with teeth
+A robot with a mustache
+A cloud with rain boots
+A squirrel with a bazooka
+A ladybug on a motorcycle
+A seahorse with a saddle
+A cactus with a balloon
+A pirate cat
+A pirate snowman
+A pirate toaster
+A ninja penguin
+A ninja banana
+A ninja snail
+A cowboy frog
+A cowboy cactus
+A cowboy shark
+A vampire bunny
+A vampire carrot
+A zombie duck
+A zombie snowman
+A zombie banana
+A superhero potato
+A superhero snail
+A wizard frog
+A wizard hot dog
+A viking hamster
+A viking cupcake
+An astronaut pig
+An astronaut cat
+An astronaut chicken
+A mermaid with a shark head
+A mermaid dog
+A unicorn with a peg leg
+A unicorn on a scooter
+A unicorn made of cheese
+A robot chicken
+A robot spider with a hat
+A robot snowman
+A two-headed dog
+A two-headed chicken
+A two-headed snake with bow ties
+A three-eyed cat
+A one-eyed teddy bear
+A fire-breathing hamster
+A fire-breathing teapot
+An upside-down house
+A house in a shoe
+A car shaped like a hot dog
+A car shaped like a shoe
+A plane shaped like a fish
+A boat with wheels
+A boat with chicken legs
+A bathtub boat
+A piano boat
+A toilet rocket
+A toilet boat
+A bed with wings
+A bed with monster feet
+A couch with teeth
+A chair made of candy canes
+A table with sneakers
+A tent with eyes
+A slide shaped like a tongue
+A swing for a hippo
+A pool full of spaghetti
+A treehouse in a cactus
+A sandcastle with a cannon
+A castle on wheels
+A lighthouse with a scarf
+A windmill with a face
+A phone shaped like a fish
+A television with antlers
+A television with a mustache
+A computer with a baby bottle
+A robot arm with a fork
+A vacuum cleaner with a snake hose
+A washing machine with a fish inside
+A fridge with arms
+A blender with a shark in it
+A fork with a bow tie
+A knife with a peg leg
+A teacup on a skateboard
+A cake with a cannon
+A cake with legs
+A birthday cake on fire
+A pie with a hand coming out
+An ice cream cone with a sword
+An ice cream truck with tentacles
+A popsicle with a scarf
+A lollipop with arms
+A gingerbread house on wheels
+A gingerbread man on a skateboard
+A gingerbread man missing his head
+A pancake with a crown
+A waffle with arms
+A stack of pancakes wearing a hat
+A hot dog in a hot dog costume
+A taco with a sombrero
+A burrito with a bow tie
+A sushi roll with eyes
+A slice of pizza on a surfboard
+A baguette with a cape
+A sandwich on roller skates
+A broken egg with a bandage
+An onion that's crying
+A garlic with a halo
+A pepper on fire
+A corn cob with a mohawk
+A mushroom with a door
+A pineapple with sunglasses
+A pineapple on roller skates
+A cherry with a bomb fuse
+A lemon with a frown
+A pear with a tie
+A strawberry with fangs
+A banana sword
+A banana canoe
+A sunflower with sunglasses
+A rose with boxing gloves
+A Christmas tree on wheels
+A Christmas tree with legs
+A Christmas stocking with teeth
+A present with an eyeball
+A wreath with fangs
+A bell with a mustache
+A sled with a cannon
+A sled pulled by a chicken
+A reindeer with a light bulb nose
+A reindeer with an eyepatch
+A reindeer in a bathtub
+A snowman with a chainsaw
+A snowman holding his own head
+A snowman in a bikini
+A scarf with eyes
+A hat with a propeller
+A hat full of snakes
+A boot full of fish
+Underwear with a cape
+Underwear on a flagpole
+An umbrella with a face
+An umbrella with holes in it
+A balloon with a knife
+A balloon shaped like a poop
+A poop with sunglasses
+A butt with a hat
+A nose with legs
+An eyeball with wings
+An eyeball on a leash
+A tongue on a skateboard
+A brain in a jar
+A skeleton with a balloon
+A skeleton on a bicycle
+A skeleton dog
+A skull with a candle on top
+A tombstone with a bow
+A coffin with wheels
+A mummy with roller skates
+A ghost with a mustache
+A ghost in sneakers
+An alien with a hot dog
+A UFO stealing a cow
+A UFO with a propeller
+A planet with a hat
+A sun with a frown
+A rainbow with teeth
+A volcano with a party hat
+A rock with a bow
+A bomb with a party hat
+A bomb with legs
+A cannon that shoots flowers
+A sword with a flower on it
+A trophy with a face
+A basketball with a mohawk
+A bowling pin with a cape
+A trumpet with a flower in it
+A pencil with a broken heart
+A crayon with fangs
+A book with legs
+A pair of scissors with eyes
+A key with wings
+A ladder made of snakes
+A bridge made of bacon
+A saw with a smile
+A paintbrush with a mustache
+A light bulb with a fish inside
+A fishbowl on a cat's head
+A fish smoking a pipe
+A fish riding a bicycle
+A jellyfish with a bow
+A jellyfish lamp
+A starfish with sunglasses
+A lobster with a top hat
+A crab with a party hat
+A crab playing the drums
+A dolphin with a sword
+A shark with an umbrella
+A swordfish with a marshmallow
+A penguin in a bow tie
+A penguin with a surfboard
+A penguin with a hot dog
+A flamingo on a skateboard
+A flamingo in rain boots
+A parrot with a pirate hat
+An owl with glasses
+An owl with a coffee cup
+A pigeon with a machine gun
+A turkey on a surfboard
+A chicken with an axe
+A chicken with a peg leg
+A rooster with a megaphone
+A duck with a chef hat
+A goose with a knife
+A goose with a crown
+A swan in a cowboy hat
+An ostrich in sneakers
+A peacock with forks for feathers
+A bat with an umbrella
+A bat hanging in a scarf
+A mouse driving a cheese car
+A rat with a jetpack
+A hamster in a monster truck
+A hamster with a cape
+A beaver with a gold tooth
+A hedgehog in a balloon
+A porcupine with marshmallows
+A skunk with a perfume bottle
+A raccoon in a trash can
+A raccoon with a crown
+A fox with a balloon
+A wolf in a sweater
+A panda with a sword
+A koala with a chainsaw
+A kangaroo with a baby shark in its pouch
+A kangaroo with boxing gloves
+A lion with curlers in its mane
+A lion with a bow
+A tiger in a tutu
+An elephant in a tiny car
+An elephant with a top hat
+An elephant on roller skates
+A rhino with a donut on its horn
+A hippo with wings
+A giraffe with a bow tie
+A giraffe with a tiny umbrella
+A zebra with polka dots
+A donkey with a jetpack
+A horse on roller skates
+A horse with a unicycle
+A cow with sunglasses
+A cow with wings
+A pig in a bathtub
+A pig with a mohawk
+A goat with a beard and glasses
+A sheep with a chainsaw
+A llama with a top hat
+A cat in a bee costume
+A cat riding a vacuum
+A cat with a birthday cake
+A dog driving a car
+A dog with a bone helmet
+A dog in a hot dog bun
+A poodle with a sword
+A bunny on a motorcycle
+A bunny with six ears
+A frog in a teacup
+A frog with a jetpack
+A frog on a unicycle
+A crocodile with a toothbrush
+A turtle with a rocket
+A turtle with a house on its back
+A snake with legs
+A snake with a party hat
+A snake in a sweater
+A worm with muscles
+A worm driving an apple
+A snail with a castle for a shell
+A snail in a cowboy hat
+A caterpillar with sneakers
+A bee in a bow tie
+An ant lifting a donut
+A spider with a yo-yo
+A spider with eight tiny hats
+A scorpion with a flower tail
+A dragon with braces
+A dragon with a marshmallow on a stick
+A dragon in a bathtub
+A dinosaur with tiny umbrellas
+A dinosaur in a tutu
+A dinosaur eating a car
+A yeti in a bikini
+A yeti with an ice cream cone
+A sea monster with a bow tie
+A cyclops with a monocle
+A clown with a chainsaw
+A clown shoe with wheels
+A jack-in-the-box with a fist
+A jack-in-the-box with a pie
+A teddy bear with a peg leg
+A doll with a spider body
+A rubber duck with fangs
+A rubber duck with a mohawk
+A rocking horse with wheels
+A rocking horse on fire
+A yo-yo with a face
+A kite with teeth
+A tricycle with a cannon
+A unicycle for an elephant
+A scooter with a mustache
+A train made of sausages
+A tractor with butterfly wings
+A fire truck on fire
+An ambulance with a bandage
+A cactus chair
+A cactus hat
+A spaghetti wig
+A bacon scarf
+A pickle rocket
+A sausage bicycle
+A cheese phone
+A fish lamp
+A shark backpack
+A shark slipper
+A shark bathtub
+A snake jump rope
+A spider umbrella
+A hedgehog hairbrush
+A snail house with a chimney
+A taco hat
+A pizza umbrella
+A pizza skateboard
+A donut car
+A donut trampoline
+A cupcake helmet
+A lollipop tree
+A mushroom chair
+A pumpkin helmet
+A carrot sword
+A toilet throne with candles
+A toilet hat
+A plunger gun
+A toothbrush sword
+A spoon boat
+A teapot house
+A shoe boat
+A sock monster
+A boot fishbowl
+A bone guitar
+A volcano hat
+A rainbow slide with a crocodile at the end`.split('\n');
 
 const KID_NAMES = 'Tyler Brittany Kevin Madison Dougie Gerald Tiffany Brayden Agnes Chad Mildred Kyle Beatrice Trevor Destiny Norman Ashleigh Bartholomew Crystal Duncan Ethel Fergus Gwen Hunter Ingrid Jaxon Keisha Lars Mabel Nigel Olive Percy Quinn Rosie Stanleigh Tabitha Ulric Violet Wendell Ximena Yusuf Zelda Amir Priya Mei Diego Fatima Kofi Anya Raj Bronson Cheryl Dwight Edna Floyd'.split(' ');
 

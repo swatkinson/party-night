@@ -298,7 +298,7 @@
       await speak('kid', item.react.say || item.react.act, { ...kid, act: !!item.react.act }); if (!mine()) return;
       await pause(.2); done();
     } else if (item.type === 'coal') {
-      if (quick) { me.at = -99; me.beat = item.kids.length; V.sfx('coal'); return; }
+      if (quick) { me.at = -99; me.beat = item.kids.length; me.over = T; V.sfx('coal'); return; }
       await pause(.2);
       for (let i = 0; i < item.kids.length; i++) {
         if (!mine()) return;
@@ -307,8 +307,11 @@
         const long = item.kids.length > 5;
         await V.say(long ? item.kids[i].line.slice(0, 14) : item.kids[i].line, { tts: S.tts && !long, kind: 'kid', seed: item.kids[i].kid.look });
         if (mine()) me.talking = null;
+        if ((i + 1) % perPage(item.kids) === 0 && i + 1 < item.kids.length) await pause(1.8); // look at the page before it turns
       }
-      await pause(.2); done();
+      await pause(.6); if (!mine()) return;
+      if (pagesOf(item.kids) > 1) { await pause(1.2); if (!mine()) return; me.over = T; }
+      done();
     } else {
       if (!quick) { for (let i = 1; i <= 4; i++) { await pause(.25); if (!mine()) return; beat(i); V.sfx('drop'); } await pause(.3); if (!mine()) return; }
       beat(5); V.sfx(item.points > 0 ? 'great' : 'bad');
@@ -380,25 +383,51 @@
     }
     counter();
   }
+  // Kids who got coal, eight to a page, each with whatever had been made of their toy
+  const PAGE = 8, pagesOf = (kids) => Math.ceil(kids.length / PAGE), perPage = (kids) => Math.ceil(kids.length / pagesOf(kids));
+  const thumbs = new WeakMap(); // small copies: a big pile of full-size drawings would be slow
+  let thumbAt = -1;
+  function thumb(q) {
+    let v = thumbs.get(q);
+    if (!v) {
+      if (thumbAt === T) return null; // at most one per frame, so skipping ahead doesn't stutter
+      thumbAt = T;
+      v = document.createElement('canvas'); v.width = 460; v.height = 368;
+      Art.sheet(q.sketch, q.paint || []).drawTo(v.getContext('2d'), 0, 0, 460, 368); thumbs.set(q, v);
+    }
+    return v;
+  }
+  const howFar = ({ reached, sketch, paint, by }) => {
+    if (reached === 'draw') return sketch?.length ? `HALF DRAWN BY ${by.name}` : by ? `${by.name} WAS THINKING` : 'NEVER EVEN DRAWN';
+    if (reached === 'paint') return by ? (paint?.length ? `HALF PAINTED BY ${by.name}` : `${by.name} WAS THINKING`) : 'NEVER PAINTED';
+    return by ? `${by.name} WAS WRAPPING IT` : 'NEVER WRAPPED';
+  };
   function coalScene() {
     backdrop('night', (x) => room(x, true));
-    hanging(470, 1130, 30); P.rect(c, 420, 26, 760, 96, '#2A2624'); P.text(c, 'MEANWHILE, NO TOYS FOR...', 800, 96, 50, CREAM, { max: 720 });
-    const { kids } = show.item, rows = kids.length > 6 ? 2 : 1, per = Math.ceil(kids.length / rows);
-    kids.forEach((q, i) => {
-      if (i >= show.beat) return;
-      const row = Math.floor(i / per), n = row ? kids.length - per : per, gap = 1560 / Math.max(n, 3.4), x = 800 + ((i % per) - (n - 1) / 2) * gap;
-      const s = rows === 1 ? Math.min(1.15, gap / 250) : Math.min(.62, gap / 220), y = rows === 1 ? 690 : row ? 806 : 430;
-      const age = i === show.beat - 1 ? T - show.at : 9, talking = show.talking === i;
-      P.person(c, { x, y: y - (1 - ease(age / .25)) * 300, s, look: P.kidLook(q.kid.look), mood: ['sad', 'furious', 'angry'][i % 3], t: T * 1000, shake: talking ? 2 : 0, open: talking ? yellFlap(T, i) : idleFlap(T, i), hold: () => P.coal(c, 0, -62, .95) });
-      const w = Math.min(rows === 1 ? 290 : 350, gap - 14);
-      if (rows === 1) {
-        P.bubble(c, q.line, x + 6, y - 296 * s, { size: 31, w: w + 6 });
-        P.at(c, x, 794, 1, [-2, 2, -1, 3, -2][i % 5], () => { P.rect(c, -w / 2, -66, w, 132, '#FDF0C8'); P.text(c, 'Dear Santa, I want', 0, -32, 24, '#8A6A45', { f: 'Hand' }); P.block(c, q.toy, 0, 18, w - 22, 78, 34, INK, 'Hand', 1); });
-      } else {
-        P.rect(c, x - w / 2, y + 4, w, 62, '#FDF0C8'); P.block(c, q.toy, x, y + 35, w - 14, 56, 30, INK, 'Hand', 1);
-        if (talking || age < 1.5 || (show.talking === null && i % 4 === Math.floor(T / 3) % 4)) P.bubble(c, q.line, x + 4, y - 300 * s, { size: 25, w: w + 40 });
-      }
+    const { kids } = show.item, pages = pagesOf(kids), per = perPage(kids);
+    // While it plays, the page with the newest kid; afterwards, round and round until the VIP moves on
+    const page = show.over ? Math.floor((T - show.over) / 6) % pages : Math.max(0, Math.floor((show.beat - 1) / per));
+    hanging(470, 1130, 20); P.rect(c, 420, 12, 760, 78, '#2A2624'); P.text(c, 'MEANWHILE, NO TOYS FOR...', 800, 70, 46, CREAM, { max: 720 });
+    if (pages > 1) { P.rect(c, 1400, 18, 180, 46, CREAM); P.text(c, `${page + 1} OF ${pages}`, 1490, 51, 28, INK); }
+    const here = kids.slice(page * per, (page + 1) * per), rows = here.length > 3 ? 2 : 1, wide = Math.ceil(here.length / rows);
+    const k = rows > 1 ? 1 : Math.min(1.45, 1560 / wide / 392), gap = 392 * k;
+    const drawn = here.map((q, j) => {
+      const i = page * per + j; if (i >= show.beat) return null;
+      const row = Math.floor(j / wide), n = row ? here.length - wide : wide, age = i === show.beat - 1 && !show.over ? T - show.at : 9;
+      return { q, i, age, x: 800 + (j % wide - (n - 1) / 2) * gap, y: rows > 1 ? 488 + row * 396 : 800 };
+    }).filter(Boolean);
+    for (const { q, i, age, x, y } of drawn) P.at(c, x, y - (1 - ease(age / .25)) * 300, k, 0, () => {
+      const talking = show.talking === i, any = q.sketch?.length;
+      P.person(c, { x: -112, y: -66, s: .66, look: P.kidLook(q.kid.look), mood: ['sad', 'furious', 'angry'][i % 3], t: T * 1000, shake: talking ? 2 : 0, open: talking ? yellFlap(T, i) : idleFlap(T, i), hold: () => P.coal(c, 0, -62, .95) });
+      P.at(c, 72, -176, 1, [2, -2, 1.5, -1.5][i % 4], () => {
+        P.rect(c, -112, -92, 224, 184, '#FFFDF6');
+        const pic = any && thumb(q);
+        if (pic) c.drawImage(pic, -106, -85, 212, 170); else if (!any) P.text(c, '?', 0, 44, 130, '#D9CDB8');
+      });
+      P.at(c, 72, -84, 1, [-3, 2, -2, 3][i % 4], () => { P.rect(c, -114, -19, 228, 38, RED); P.text(c, howFar(q).toUpperCase(), 0, 9, 24, '#fff', { max: 212 }); });
+      P.rect(c, -188, -58, 376, 58, '#FDF0C8'); P.block(c, q.toy, 0, -28, 356, 52, 31, INK, 'Hand', 1);
     });
+    for (const { q, i, age, x, y } of drawn) if (show.talking === i || age < 1.5 || (show.talking === null && i % 4 === Math.floor(T / 3) % 4)) P.bubble(c, q.line, x - 112 * k, y - 262 * k, { size: 27, w: 380, lo: 8 });
   }
   const signed = (n) => (n > 0 ? '+' : n < 0 ? '−' : '') + Math.abs(n);
   const plain = (n) => (n < 0 ? '−' : '') + Math.abs(n);
@@ -490,7 +519,7 @@
       if (!show || show.key !== s.step || old?.phase !== 'gallery') { V.hush(); perform(s.item, s.step, s.stage === 'done'); } else if (s.stage === 'done' && old.stage === 'playing') {
         // Skipped, or our own "played" coming back: only a skip leaves something still to jump to
         const end = { toy: 3, coal: s.item.kids?.length, score: 5 }[s.item.type];
-        if (show.beat < end) { V.hush(); perform(s.item, s.step, true); }
+        if (show.beat < end || (s.item.type === 'coal' && !show.over && pagesOf(s.item.kids) > 1)) { V.hush(); perform(s.item, s.step, true); }
       }
     }
   }
