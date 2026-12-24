@@ -1,0 +1,657 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Name That Carol</title>
+<style>@font-face{font-family:Abril;src:url(/f/abril.woff2) format("woff2");font-display:block}
+@font-face{font-family:Abril;src:url(/f/abril-ext.woff2) format("woff2");unicode-range:U+0100-02BA,U+1E00-1EFF;font-display:block}
+@font-face{font-family:Figtree;src:url(/f/figtree.woff2) format("woff2");font-weight:300 900;font-display:block}
+@font-face{font-family:Figtree;src:url(/f/figtree-ext.woff2) format("woff2");font-weight:300 900;unicode-range:U+0100-02BA,U+1E00-1EFF;font-display:block}
+:root{--velvet:#8e1230;--fold:#4a0718;--night:#0c1d38;--dusk:#2f5583;--snow:#fbfaf6;--brass:#e9b949;--pine:#123f3a;--ink:#1b1420;--disp:Abril,Georgia,serif;--body:Figtree,"Segoe UI",sans-serif}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;font-family:var(--body);color:var(--snow);background:var(--night);min-height:100vh}
+button,select,input{font:inherit;color:inherit}button{cursor:pointer}
+:focus-visible{outline:3px solid var(--brass);outline-offset:3px}
+/* ---------- the theatre ---------- */
+.stage{container-type:size;position:relative;overflow:hidden;background:var(--night);color:var(--snow)}
+.full{position:fixed;inset:0;z-index:20;cursor:none}
+.in{--u:min(1cqw,1.778cqh);position:absolute;inset:0;text-align:center}
+.in>*{position:absolute}
+.scene{inset:0}.scene svg,.scene canvas,canvas.conf{position:absolute;inset:0;width:100%;height:100%}
+canvas.conf{z-index:9;pointer-events:none}
+.cur{top:0;bottom:0;width:50.5%;z-index:3;transition:transform 1.15s cubic-bezier(.65,.02,.2,1);background:linear-gradient(#0000 86%,#0006),repeating-linear-gradient(90deg,#4a0718 0,#7d0f2b 2.2%,#a81a3d 4.4%,#8e1230 6%,#5c0a21 8.6%,#4a0718 10%);box-shadow:0 0 calc(var(--u)*3) #000a}
+.cur::after{content:"";position:absolute;inset:auto 0 0;height:calc(var(--u)*1.5);background:repeating-linear-gradient(90deg,#b98a25 0 calc(var(--u)*.35),#f3d078 calc(var(--u)*.35) calc(var(--u)*.7))}
+.cur.l{left:0;transform-origin:left}.cur.r{right:0;transform-origin:right}
+.open .cur{transform:scaleX(.13)}
+.marq{inset:0 0 auto;height:calc(var(--u)*2.8);z-index:7;background:linear-gradient(#5c0a21,#38050f);display:flex;justify-content:space-around;align-items:center;padding:0 calc(var(--u)*1);border-bottom:calc(var(--u)*.25) solid var(--brass)}
+.marq i{width:calc(var(--u)*1.1);height:calc(var(--u)*1.1);border-radius:50%;background:#6b3a2a;box-shadow:inset 0 0 0 calc(var(--u)*.12) #0004;transition:background .5s,box-shadow .5s}
+.marq i.on{background:#ffe9b0;box-shadow:0 0 calc(var(--u)*1.2) calc(var(--u)*.25) #ffc64d}
+.swag{left:0;top:calc(var(--u)*2.8);width:100%;height:calc(var(--u)*5);z-index:6;filter:drop-shadow(0 calc(var(--u)*.5) calc(var(--u)*.5) #0008)}
+.front{inset:calc(var(--u)*7) calc(var(--u)*6) calc(var(--u)*3);z-index:5;display:flex;flex-direction:column;align-items:center;justify-content:center;transition:opacity .35s;text-shadow:0 calc(var(--u)*.2) calc(var(--u)*1) #3a0410}
+.open .front{opacity:0;pointer-events:none}
+.main{inset:calc(var(--u)*8.2) calc(var(--u)*10) calc(var(--u)*7.4);z-index:2;display:flex;flex-direction:column}
+.strip{inset:auto calc(var(--u)*8) calc(var(--u)*1.5);height:calc(var(--u)*4.6);z-index:5;display:flex;justify-content:center;align-items:center;gap:calc(var(--u)*1)}
+.in h1{font:400 calc(var(--u)*10)/1 var(--disp);margin:0;text-wrap:balance}
+.lead{font-size:calc(var(--u)*2.7);line-height:1.35;margin:calc(var(--u)*2) 0 0;max-width:calc(var(--u)*70);text-wrap:balance}
+.lead b{color:var(--brass);font-weight:700}
+.no{font-size:calc(var(--u)*2.7);font-weight:600;color:var(--brass);margin:0 0 calc(var(--u)*1)}
+.hd{display:flex;align-items:center;justify-content:space-between;height:calc(var(--u)*7.4);flex:none;font-size:calc(var(--u)*2.2);font-weight:600;text-shadow:0 0 calc(var(--u)*1) #000}
+.hd span{flex:1;text-align:left}.hd b{color:var(--brass);font-weight:700;font-size:calc(var(--u)*2.6)}.hd div{flex:1;display:flex;justify-content:flex-end}
+.ring{position:relative;width:calc(var(--u)*7);height:calc(var(--u)*7)}.ring svg{width:100%;height:100%;transform:rotate(-90deg)}
+.ring circle{fill:#0c1d38d9;stroke:#ffffff2e;stroke-width:9}.ring .go{fill:none;stroke:var(--brass);stroke-linecap:round;stroke-dasharray:100;animation:drain linear forwards}
+@keyframes drain{from{stroke-dashoffset:0}to{stroke-dashoffset:100}}
+.ring em{position:absolute;inset:0;display:grid;place-items:center;font:400 calc(var(--u)*3.3)/1 var(--disp);font-variant-numeric:tabular-nums}
+.ring.hot .go{stroke:#ff6b57}.ring.hot em{color:#ff8a78}
+.ring.xl{width:calc(var(--u)*15);height:calc(var(--u)*15);margin:0 auto}.ring.xl em{font-size:calc(var(--u)*7)}
+.card{flex:1;min-height:0;background:var(--snow);color:var(--ink);border-radius:calc(var(--u)*1.2);box-shadow:0 calc(var(--u)*1) calc(var(--u)*3) #0009;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:calc(var(--u)*1.5);padding:calc(var(--u)*2) calc(var(--u)*4);overflow:hidden}
+.emo{font-size:calc(var(--u)*11);line-height:1.15;letter-spacing:.06em;overflow-wrap:anywhere}.emo.sm{font-size:calc(var(--u)*7)}.emo.xs{font-size:calc(var(--u)*5)}
+.ln{font:400 calc(var(--u)*5)/1.15 var(--disp);text-wrap:balance}.ln.long{font-size:calc(var(--u)*3.1)}.ln small{display:block;font:700 calc(var(--u)*1.7)/1.3 var(--body);color:#8e1230;margin-bottom:calc(var(--u)*.4)}
+.ln.old{opacity:.5}
+.say{font-size:calc(var(--u)*2.7);line-height:1.35;text-wrap:balance;max-width:calc(var(--u)*66)}
+.ttl{font:400 calc(var(--u)*7.4)/1.04 var(--disp);color:var(--velvet);text-wrap:balance}.ttl.md{font-size:calc(var(--u)*5)}
+.by{font-size:calc(var(--u)*2.4);color:#5a5260}
+.foul{font-weight:700;color:#b3202f;font-size:calc(var(--u)*2.6)}
+.stamp{animation:stamp .55s cubic-bezier(.2,1.5,.4,1)}@keyframes stamp{from{opacity:0;transform:scale(1.35)}}
+.new{animation:rise .5s cubic-bezier(.2,1.2,.4,1)}@keyframes rise{from{opacity:0;transform:translateY(30%)}}
+.disc{width:calc(var(--u)*19);height:calc(var(--u)*19);animation:disc 2.4s linear infinite}.disc.rev{animation-direction:reverse}.disc.idle{animation-play-state:paused}@keyframes disc{to{transform:rotate(360deg)}}
+.bub{width:calc(var(--u)*30)}
+canvas.cov{height:100%;max-width:100%;border-radius:calc(var(--u)*.5);min-height:0}.rev canvas.cov{height:auto;flex:1;object-fit:contain}
+.draw{flex:1;min-height:0;display:flex;gap:calc(var(--u)*2.5);align-items:center;justify-content:center}.draw canvas{height:100%;aspect-ratio:4/3;background:#fff;border-radius:calc(var(--u)*1);box-shadow:0 calc(var(--u)*1) calc(var(--u)*3) #0009;min-width:0}
+.draw aside{flex:0 0 calc(var(--u)*24);text-shadow:0 0 calc(var(--u)*1) #000}.draw aside p{font-size:calc(var(--u)*2.4);line-height:1.3;margin:calc(var(--u)*1.4) 0 0}.draw .ttl{color:var(--snow);font-size:calc(var(--u)*4.6)}
+.chip{display:flex;align-items:center;gap:calc(var(--u)*.8);background:#0c1d38e8;border-radius:calc(var(--u)*3);padding:calc(var(--u)*.5) calc(var(--u)*1.6) calc(var(--u)*.5) calc(var(--u)*.6);font-size:calc(var(--u)*2.1);font-weight:700;animation:rise .35s cubic-bezier(.2,1.4,.4,1)}
+.chip i{font-style:normal;background:var(--c);color:var(--ink);width:1.6em;height:1.6em;border-radius:50%;display:grid;place-items:center;font-size:.85em}.chip.hit{background:#1c7a55}
+.whl{position:relative;height:calc(var(--u)*37);aspect-ratio:1}.whl svg{width:100%;height:100%;animation:spin 3.9s cubic-bezier(.215,.61,.355,1) forwards;filter:drop-shadow(0 calc(var(--u)*.8) calc(var(--u)*1.5) #0009)}.whl text{text-shadow:none;font-family:var(--disp);fill:var(--ink)}
+.whl i{position:absolute;z-index:1;left:50%;top:calc(var(--u)*-1.4);margin-left:calc(var(--u)*-1.7);border:calc(var(--u)*1.7) solid #0000;border-top:calc(var(--u)*3.6) solid var(--snow);border-bottom:0;filter:drop-shadow(0 2px 3px #0008)}
+@keyframes spin{to{transform:rotate(var(--to))}}
+.join{display:flex;align-items:center;gap:calc(var(--u)*5);text-align:left}.join svg{display:block;width:calc(var(--u)*30);height:calc(var(--u)*30);background:#fff;border-radius:calc(var(--u)*1);flex:none;box-shadow:0 calc(var(--u)*1) calc(var(--u)*3) #0008}
+.join h1{font-size:calc(var(--u)*8.6)}.join ol{margin:calc(var(--u)*2.4) 0 0;padding:0 0 0 1.3em;font-size:calc(var(--u)*2.7);line-height:1.5}.join ol::marker,.join li::marker{color:var(--brass);font-weight:700}.join p{font-size:calc(var(--u)*2);margin:calc(var(--u)*1.6) 0 0;color:#f2cfd6}.join p b{color:var(--snow)}
+.sus{display:flex;gap:calc(var(--u)*2);align-self:stretch;justify-content:center}.sus div{flex:1 1 0;max-width:calc(var(--u)*24);background:#e9edf4;border-radius:calc(var(--u)*1);padding:calc(var(--u)*1.6) calc(var(--u)*1);transition:background .3s}.sus h3{font:400 calc(var(--u)*3.4)/1.1 var(--disp);margin:0;overflow-wrap:anywhere}.sus p{display:flex;flex-wrap:wrap;gap:calc(var(--u)*.6);justify-content:center;margin:calc(var(--u)*1) 0 0;min-height:calc(var(--u)*3.2)}
+.sus em{font-style:normal;font-weight:700;font-size:calc(var(--u)*1.8);line-height:1;padding:calc(var(--u)*.7) calc(var(--u)*1.1);border-radius:calc(var(--u)*2);background:#1c7a55;color:#fff}.sus .n{background:#b3202f}.sus .s{background:#8a5a1c}.sus .z{background:#6b7280}
+.sus .now{background:var(--brass)}.sus .liar{background:var(--velvet);color:#fff}.sus .liar em{box-shadow:0 0 0 1.5px #fff}.sus small{font-size:calc(var(--u)*1.9);font-weight:700}
+.win{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-shadow:0 0 calc(var(--u)*2) #000}.win h1{font-size:calc(var(--u)*13);color:var(--brass)}.win .run span{background:#0c1d38f0;border-radius:calc(var(--u)*3);padding:calc(var(--u)*.7) calc(var(--u)*2.4);text-shadow:none}.win .run{display:flex;gap:calc(var(--u)*2);margin-top:calc(var(--u)*3);font-size:calc(var(--u)*3);font-weight:700}
+@media(prefers-reduced-motion:reduce){.in *{animation-duration:.01s!important;transition-duration:.01s!important}.ring .go{animation:none}}
+/* ---------- the PC's own screen ---------- */
+.desk{max-width:1280px;margin:auto;padding:34px 28px;display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:36px;align-items:start}
+@media(max-width:900px){.desk{grid-template-columns:minmax(0,1fr)}}
+.desk header{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:12px;align-items:center}.desk header h1{font:400 44px/1 var(--disp);margin:0 auto 0 0}
+.btn{background:#ffffff14;border:1px solid #ffffff40;border-radius:10px;padding:10px 18px;min-height:46px;font-weight:600}.btn:hover{background:#ffffff26}
+.btn.go{background:var(--brass);border-color:var(--brass);color:var(--ink);font-weight:700}.btn.go:hover{background:#f6cd6b}.btn.big{width:100%;min-height:64px;font-size:21px}
+.preview{aspect-ratio:16/9;border-radius:12px;box-shadow:0 14px 40px #0008}
+.desk h2{font:400 23px/1.2 var(--disp);margin:0 0 8px}.stp{padding:20px 0;border-top:1px solid #ffffff2b}.stp:first-child{border:0;padding-top:0}.stp p{margin:0 0 12px;color:#c9d6ea;line-height:1.5}
+.rs{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:14px}.rs label{display:flex;gap:10px;align-items:center;background:#ffffff12;border-radius:10px;padding:10px 12px;cursor:pointer;font-weight:600}.rs label:has(:not(:checked)){opacity:.55}.rs input,.mus input{width:19px;height:19px;accent-color:var(--brass);margin:0}
+.opt{display:flex;flex-wrap:wrap;gap:10px 24px;align-items:center;color:#c9d6ea}.opt select,.hint select{background:#16305a;border:1px solid #ffffff40;border-radius:8px;padding:6px 8px;margin-left:6px}.mus{display:flex;gap:9px;align-items:center;cursor:pointer}
+.startbox{margin:20px 0 28px}.startbox p{margin:14px 0 0;color:#c9d6ea}
+.ppl{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:8px}.ppl li{background:#ffffff14;border-radius:20px;padding:6px 14px;font-weight:600}
+.hint{color:#c9d6ea;line-height:1.55;font-size:15px}.ans{min-height:24px;font-weight:700;color:#ffb3a6}summary{cursor:pointer;padding:8px 0;font-weight:600}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script src="/qrcode.js"></script>
+<script>
+"use strict";
+/* =====================================================================
+   THE DECK. k: song, carol or movie. a: other right answers.
+   tr: the title or a line in three languages, hardest first.
+   n: opening tune as [note, beats], b: seconds per beat, i: notes in the short hint.
+   ===================================================================== */
+const DECK=[
+/* songs */
+{id:"rudolph",k:"song",t:"Rudolph the Red-Nosed Reindeer",by:"Gene Autry",a:["rudolph"],y:"44bL90HP0Ys"},
+{id:"frosty",k:"song",t:"Frosty the Snowman",by:"Gene Autry",a:["frosty"],y:"oda3A5j5du4"},
+{id:"candy",k:"song",t:"Candy Cane Lane",by:"Sia",y:"quVoIUfj_rM"},
+{id:"cold",k:"song",t:"Baby, It's Cold Outside",by:"Dean Martin",a:["cold outside"],y:"VtCDTwoO66w",tr:[["Swedish","Älskling, det är kallt ute"],["Spanish","Cariño, hace frío afuera"],["French","Chéri, il fait froid dehors"]]},
+{id:"rockin",k:"song",t:"Rockin' Around the Christmas Tree",by:"Brenda Lee",a:["rocking around the christmas tree"],y:"O1x-hOOrl5E"},
+{id:"mommy",k:"song",t:"I Saw Mommy Kissing Santa Claus",by:"Jimmy Boyd",a:["mommy kissing santa claus","i saw mommy kissing santa"],y:"G80zdAwPE8Y",tr:[["Swedish","Jag såg mamma kyssa tomten"],["Italian","Ho visto la mamma baciare Babbo Natale"],["French","J'ai vu maman embrasser le père Noël"]]},
+{id:"mariah",k:"song",t:"All I Want for Christmas Is You",by:"Mariah Carey",a:["all i want for christmas"],y:"fRyhqobl0sk",tr:[["Swedish","Allt jag vill ha till jul är du"],["German","Alles, was ich mir zu Weihnachten wünsche, bist du"],["French","Tout ce que je veux pour Noël, c'est toi"]]},
+{id:"wham",k:"song",t:"Last Christmas",by:"Wham!",y:"-YUH8Xfz-jg",tr:[["Swedish","Förra julen"],["Spanish","La Navidad pasada"],["French","Noël dernier"]]},
+{id:"schlatt",k:"song",t:"Santa Claus Is Comin' to Town",by:"jschlatt",a:["santa claus is coming to town","santa is coming to town","a very 1999 christmas"],y:"UGHvrfuakr8",tr:[["Swedish","Tomten kommer till stan"],["Spanish","Papá Noel viene a la ciudad"],["French","Le père Noël arrive en ville"]]},
+{id:"rock",k:"song",t:"Jingle Bell Rock",by:"Bobby Helms",y:"Z0ajuTaHBtM"},
+{id:"paul",k:"song",t:"Wonderful Christmastime",by:"Paul McCartney",y:"2TfWo3GsIII"},
+{id:"feliz",k:"song",t:"Feliz Navidad",by:"José Feliciano",y:"N8NcQzMQN_U"},
+{id:"wonder",k:"song",t:"Winter Wonderland",by:"Tony Bennett",a:["walking in a winter wonderland"],tr:[["Swedish","Ett underland på vintern"],["Italian","Il paese delle meraviglie d'inverno"],["French","Le pays des merveilles en hiver"]]},
+{id:"white",k:"song",t:"White Christmas",by:"Bing Crosby",a:["im dreaming of a white christmas"],tr:[["Swedish","Vit jul"],["Italian","Natale bianco"],["French","Noël blanc"]]},
+{id:"blue",k:"song",t:"Blue Christmas",by:"Elvis Presley"},
+{id:"snow",k:"song",t:"Let It Snow",by:"Dean Martin",a:["let it snow let it snow let it snow"],tr:[["Dutch","Laat het sneeuwen"],["Spanish","Que nieve"],["French","Qu'il neige"]]},
+{id:"sleigh",k:"song",t:"Sleigh Ride",by:"The Ronettes"},
+{id:"silver",k:"song",t:"Silver Bells",by:"Bing Crosby"},
+{id:"here",k:"song",t:"Here Comes Santa Claus",by:"Gene Autry"},
+{id:"chestnut",k:"song",t:"The Christmas Song",by:"Nat King Cole",a:["chestnuts roasting on an open fire","chestnuts roasting"]},
+{id:"home",k:"song",t:"I'll Be Home for Christmas",by:"Bing Crosby",tr:[["Dutch","Ik ben thuis met Kerstmis"],["Spanish","Estaré en casa para Navidad"],["French","Je serai à la maison pour Noël"]]},
+{id:"holly",k:"song",t:"A Holly Jolly Christmas",by:"Burl Ives",a:["have a holly jolly christmas","holly jolly"]},
+{id:"sbaby",k:"song",t:"Santa Baby",by:"Eartha Kitt"},
+{id:"grandma",k:"song",t:"Grandma Got Run Over by a Reindeer",by:"Elmo & Patsy",tr:[["Dutch","Oma werd overreden door een rendier"],["Italian","La nonna è stata investita da una renna"],["French","Grand-mère s'est fait renverser par un renne"]]},
+{id:"hear",k:"song",t:"Do You Hear What I Hear?",by:"Bing Crosby",tr:[["Dutch","Hoor jij wat ik hoor?"],["Italian","Senti quello che sento io?"],["French","Entends-tu ce que j'entends ?"]]},
+{id:"most",k:"song",t:"It's the Most Wonderful Time of the Year",by:"Andy Williams",a:["most wonderful time of the year"]},
+{id:"begin",k:"song",t:"It's Beginning to Look a Lot Like Christmas",by:"Michael Bublé",a:["beginning to look a lot like christmas"]},
+{id:"hippo",k:"song",t:"I Want a Hippopotamus for Christmas",by:"Gayla Peevey",a:["hippopotamus for christmas"]},
+{id:"run",k:"song",t:"Run Rudolph Run",by:"Chuck Berry"},
+{id:"grinchsong",k:"song",t:"You're a Mean One, Mr. Grinch",by:"Thurl Ravenscroft",a:["mean one mr grinch","youre a mean one mister grinch"]},
+{id:"tell",k:"song",t:"Santa Tell Me",by:"Ariana Grande"},
+{id:"under",k:"song",t:"Underneath the Tree",by:"Kelly Clarkson"},
+{id:"mistle",k:"song",t:"Mistletoe",by:"Justin Bieber"},
+{id:"war",k:"song",t:"Happy Xmas (War Is Over)",by:"John Lennon and Yoko Ono",a:["happy christmas","war is over","so this is christmas"]},
+{id:"know",k:"song",t:"Do They Know It's Christmas?",by:"Band Aid"},
+{id:"step",k:"song",t:"Step into Christmas",by:"Elton John"},
+/* carols */
+{id:"jingle",k:"carol",t:"Jingle Bells",a:["jingle bell"],b:.27,i:6,n:[[64,1],[64,1],[64,2],[64,1],[64,1],[64,2],[64,1],[67,1],[60,1.5],[62,.5],[64,3]],tr:[["Swedish","Vi susar fram genom snön i en öppen släde dragen av en enda häst"],["German","Durch den Schnee sausen wir in einem offenen Schlitten mit nur einem Pferd"],["French","Filant dans la neige, dans un traîneau ouvert tiré par un seul cheval"]]},
+{id:"deck",k:"carol",t:"Deck the Halls",a:["deck the halls with boughs of holly"],b:.26,i:5,n:[[67,1.5],[65,.5],[64,1],[62,1],[60,1],[62,1],[64,1],[60,1],[62,.5],[64,.5],[65,.5],[62,.5],[64,1.5],[62,.5],[60,1],[59,1],[60,2]],tr:[["Dutch","Versier de zalen met takken hulst, het is de tijd om vrolijk te zijn"],["Italian","Decorate le sale con rami di agrifoglio, è la stagione per essere allegri"],["French","Décorez les salles de branches de houx, c'est la saison pour être joyeux"]]},
+{id:"twelve",k:"carol",t:"The Twelve Days of Christmas",a:["twelve days","partridge in a pear tree"],b:.45,i:6,n:[[62,.5],[62,.5],[62,1],[67,.5],[67,.5],[67,1],[66,.5],[67,.5],[69,.5],[71,.5],[72,.5],[69,.5],[71,2]],tr:[["Portuguese","No primeiro dia de Natal, o meu amor verdadeiro deu-me uma perdiz numa pereira"],["German","Am ersten Weihnachtstag schenkte mir meine wahre Liebe ein Rebhuhn in einem Birnbaum"],["French","Le premier jour de Noël, mon grand amour m'a offert une perdrix dans un poirier"]]},
+{id:"silent",k:"carol",t:"Silent Night",b:.46,i:4,n:[[67,1.5],[69,.5],[67,1],[64,3],[67,1.5],[69,.5],[67,1],[64,3],[74,2],[74,1],[71,3],[72,2],[72,1],[67,3]],tr:[["Swedish","Tyst natt, helig natt"],["Spanish","Noche silenciosa, noche santa"],["French","Nuit silencieuse, sainte nuit"]]},
+{id:"tree",k:"carol",t:"O Christmas Tree",a:["o tannenbaum","oh christmas tree"],b:.55,i:4,n:[[60,.5],[65,.75],[65,.25],[65,1.5],[67,.5],[69,.75],[69,.25],[69,1.5],[69,.5],[67,.5],[69,.5],[70,1],[64,1],[67,1],[65,2]]},
+{id:"wish",k:"carol",t:"We Wish You a Merry Christmas",b:.38,i:6,n:[[62,1],[67,1],[67,.5],[69,.5],[67,.5],[66,.5],[64,1],[64,1],[64,1],[69,1],[69,.5],[71,.5],[69,.5],[67,.5],[66,1],[62,1],[62,1],[71,1],[71,.5],[72,.5],[71,.5],[69,.5],[67,1],[64,1],[62,.5],[62,.5],[64,1],[69,1],[66,1],[67,2]]},
+{id:"joy",k:"carol",t:"Joy to the World",b:.42,i:4,n:[[72,1],[71,.75],[69,.25],[67,1.5],[65,.5],[64,1],[62,1],[60,1.5],[67,.5],[69,1.5],[69,.5],[71,1.5],[71,.5],[72,3]],tr:[["Dutch","Vreugde voor de wereld"],["Italian","Gioia al mondo"],["French","Joie au monde"]]},
+{id:"noel",k:"carol",t:"The First Noel",a:["the first nowell"],b:.42,i:7,n:[[64,.5],[62,.5],[60,1.5],[62,.5],[64,.5],[65,.5],[67,2],[69,.5],[71,.5],[72,1],[71,1],[69,1],[67,3]]},
+{id:"kings",k:"carol",t:"We Three Kings",a:["we three kings of orient are"],b:.25,i:5,n:[[71,2],[69,1],[67,2],[64,1],[66,1],[67,1],[66,1],[64,3],[71,2],[69,1],[67,2],[64,1],[66,1],[67,1],[66,1],[64,3],[67,2],[67,1],[69,2],[69,1],[71,2],[71,1],[74,1],[72,1],[71,3]],tr:[["Swedish","Vi tre kungar"],["German","Wir drei Könige"],["French","Nous, trois rois"]]},
+{id:"faith",k:"carol",t:"O Come, All Ye Faithful",a:["oh come all ye faithful","adeste fideles"],b:.4,i:6,n:[[67,1],[67,2],[62,1],[67,1],[69,2],[62,2],[71,1],[69,1],[71,1],[72,1],[71,2],[69,1],[67,1],[67,2],[66,1],[64,1],[66,1],[67,1],[69,1],[71,1],[66,2],[64,1.5],[62,.5],[62,3]]},
+{id:"hark",k:"carol",t:"Hark! The Herald Angels Sing",a:["hark the herald"],b:.42,i:5,n:[[60,1],[65,1],[65,1.5],[64,.5],[65,1],[69,1],[69,1],[67,1],[72,1],[72,1],[72,1.5],[70,.5],[69,1],[67,1],[69,2]]},
+{id:"king",k:"carol",t:"Good King Wenceslas",b:.36,i:7,n:[[67,1],[67,1],[67,1],[69,1],[67,1],[67,1],[62,2],[64,1],[62,1],[64,1],[66,1],[67,2],[67,2]]},
+{id:"rest",k:"carol",t:"God Rest Ye Merry, Gentlemen",a:["god rest you merry gentlemen"],b:.38,i:5,n:[[64,1],[64,1],[71,1],[71,1],[69,1],[67,1],[66,1],[64,1],[62,1],[64,1],[66,1],[67,1],[69,1],[71,3]]},
+{id:"beth",k:"carol",t:"O Little Town of Bethlehem",a:["oh little town of bethlehem"],b:.45,i:5,n:[[69,1],[69,1],[69,1],[68,1],[69,1],[72,1],[70,1],[62,1],[67,1],[65,1],[64,.5],[65,.5],[67,1],[60,1],[69,3]]},
+{id:"manger",k:"carol",t:"Away in a Manger",tr:[["Dutch","Ver weg in een kribbe"],["Spanish","Allá en un pesebre"],["French","Au loin, dans une mangeoire"]]},
+{id:"holy",k:"carol",t:"O Holy Night",a:["oh holy night"]},
+{id:"house",k:"carol",t:"Up on the Housetop",a:["up on the rooftop"]},
+{id:"cbells",k:"carol",t:"Carol of the Bells"},
+/* movies */
+{id:"alone",k:"movie",t:"Home Alone",by:"1990",tr:[["Dutch","Alleen thuis"],["Italian","Da solo in casa"],["French","Seul à la maison"]]},
+{id:"elf",k:"movie",t:"Elf",by:"2003",a:["buddy the elf"]},
+{id:"grinch",k:"movie",t:"How the Grinch Stole Christmas",by:"2000",a:["the grinch","grinch"]},
+{id:"polar",k:"movie",t:"The Polar Express",by:"2004"},
+{id:"die",k:"movie",t:"Die Hard",by:"1988"},
+{id:"love",k:"movie",t:"Love Actually",by:"2003"},
+{id:"life",k:"movie",t:"It's a Wonderful Life",by:"1946",tr:[["Dutch","Het is een prachtig leven"],["Italian","È una vita meravigliosa"],["French","C'est une vie merveilleuse"]]},
+{id:"miracle",k:"movie",t:"Miracle on 34th Street",by:"1947 and 1994",a:["miracle on 34 street"],tr:[["Swedish","Miraklet på 34:e gatan"],["Spanish","Milagro en la calle 34"],["French","Le miracle de la 34e rue"]]},
+{id:"night",k:"movie",t:"The Nightmare Before Christmas",by:"1993",tr:[["Dutch","De nachtmerrie voor Kerstmis"],["Italian","L'incubo prima di Natale"],["French","Le cauchemar avant Noël"]]},
+{id:"vac",k:"movie",t:"National Lampoon's Christmas Vacation",by:"1989",a:["christmas vacation"],tr:[["Dutch","Kerstvakantie"],["Spanish","Vacaciones de Navidad"],["French","Vacances de Noël"]]},
+{id:"story",k:"movie",t:"A Christmas Story",by:"1983",tr:[["Dutch","Een kerstverhaal"],["Italian","Una storia di Natale"],["French","Une histoire de Noël"]]},
+{id:"clause",k:"movie",t:"The Santa Clause",by:"1994",a:["santa claus"]},
+{id:"allway",k:"movie",t:"Jingle All the Way",by:"1996"},
+{id:"bad",k:"movie",t:"Bad Santa",by:"2003",tr:[["Dutch","Slechte Kerstman"],["Italian","Babbo Natale cattivo"],["French","Méchant père Noël"]]},
+{id:"four",k:"movie",t:"Four Christmases",by:"2008",tr:[["Dutch","Vier kerstfeesten"],["Spanish","Cuatro Navidades"],["French","Quatre Noëls"]]},
+{id:"holiday",k:"movie",t:"The Holiday",by:"2006"},
+{id:"fred",k:"movie",t:"Fred Claus",by:"2007"},
+{id:"gremlin",k:"movie",t:"Gremlins",by:"1984"},
+{id:"charlie",k:"movie",t:"A Charlie Brown Christmas",by:"1965",a:["charlie brown christmas","charlie brown"]},
+{id:"scrooge",k:"movie",t:"Scrooged",by:"1988"},
+{id:"muppet",k:"movie",t:"The Muppet Christmas Carol",by:"1992",a:["muppets christmas carol"]},
+{id:"arthur",k:"movie",t:"Arthur Christmas",by:"2011"},
+{id:"klaus",k:"movie",t:"Klaus",by:"2019"},
+{id:"violent",k:"movie",t:"Violent Night",by:"2022"},
+{id:"chron",k:"movie",t:"The Christmas Chronicles",by:"2018"},
+{id:"kranks",k:"movie",t:"Christmas with the Kranks",by:"2004"},
+{id:"acarol",k:"movie",t:"A Christmas Carol",by:"1951, 1984 and 2009"},
+/* albums, for guessing the artist from the cover: t is the artist */
+{id:"al0",k:"album",t:"Mariah Carey",by:"“Merry Christmas”"},
+{id:"al1",k:"album",t:"Wham!",by:"“Last Christmas”",a:["george michael", "wham"]},
+{id:"al2",k:"album",t:"jschlatt",by:"“A Very 1999 Christmas”",a:["schlatt", "j schlatt"]},
+{id:"al3",k:"album",t:"Michael Bublé",by:"“Christmas”",a:["buble"]},
+{id:"al4",k:"album",t:"Sia",by:"“Everyday Is Christmas”"},
+{id:"al5",k:"album",t:"Ariana Grande",by:"“Christmas & Chill”"},
+{id:"al6",k:"album",t:"Justin Bieber",by:"“Under the Mistletoe”",a:["bieber"]},
+{id:"al7",k:"album",t:"Kelly Clarkson",by:"“Wrapped in Red”"},
+{id:"al8",k:"album",t:"Elvis Presley",by:"“Elvis' Christmas Album”",a:["elvis"]},
+{id:"al9",k:"album",t:"Nat King Cole",by:"“The Christmas Song”"},
+{id:"al10",k:"album",t:"Bing Crosby",by:"“White Christmas”"},
+{id:"al11",k:"album",t:"Frank Sinatra",by:"“A Jolly Christmas from Frank Sinatra”",a:["sinatra"]},
+{id:"al12",k:"album",t:"Dean Martin",by:"“A Winter Romance”"},
+{id:"al13",k:"album",t:"Ella Fitzgerald",by:"“Ella Wishes You a Swinging Christmas”"},
+{id:"al14",k:"album",t:"The Beach Boys",by:"“The Beach Boys' Christmas Album”"},
+{id:"al15",k:"album",t:"Pentatonix",by:"“That's Christmas to Me”"},
+{id:"al16",k:"album",t:"Josh Groban",by:"“Noël”"},
+{id:"al17",k:"album",t:"John Legend",by:"“A Legendary Christmas”"},
+{id:"al18",k:"album",t:"Gwen Stefani",by:"“You Make It Feel Like Christmas”"},
+{id:"al19",k:"album",t:"Bob Dylan",by:"“Christmas in the Heart”"},
+{id:"al20",k:"album",t:"Rod Stewart",by:"“Merry Christmas, Baby”"},
+{id:"al21",k:"album",t:"The Jackson 5",by:"“Jackson 5 Christmas Album”",a:["jackson five", "michael jackson"]},
+{id:"al22",k:"album",t:"Burl Ives",by:"“Have a Holly Jolly Christmas”"},
+{id:"al23",k:"album",t:"Vince Guaraldi Trio",by:"“A Charlie Brown Christmas”",a:["vince guaraldi"]},
+{id:"al24",k:"album",t:"Dolly Parton",by:"“A Holly Dolly Christmas”"},
+{id:"al25",k:"album",t:"Céline Dion",by:"“These Are Special Times”"},
+{id:"al26",k:"album",t:"Cher",by:"“Christmas”"},
+{id:"al27",k:"album",t:"Barenaked Ladies",by:"“Barenaked for the Holidays”"},
+{id:"al28",k:"album",t:"Sarah McLachlan",by:"“Wintersong”"},
+{id:"al29",k:"album",t:"Boney M.",by:"“Christmas Album”"},
+{id:"al30",k:"album",t:"Trans-Siberian Orchestra",by:"“Christmas Eve and Other Stories”",a:["tso"]},
+{id:"al31",k:"album",t:"Mannheim Steamroller",by:"“Christmas”"},
+{id:"al32",k:"album",t:"Tony Bennett",by:"“Snowfall”"},
+{id:"al33",k:"album",t:"Stevie Wonder",by:"“Someday at Christmas”"}
+];
+/* Forbidden Words: off limits on top of any word in the title */
+const FORB={"rudolph":["Santa","shiny","glow","sleigh"],
+"frosty":["snow","hat","magic","carrot"],
+"candy":["sweet","peppermint","street","striped"],
+"cold":["snow","freezing","stay","weather"],
+"rockin":["dance","party","music","pine"],
+"mommy":["mother","mistletoe","dad","beard"],
+"mariah":["Carey","present","wish","gift"],
+"wham":["George Michael","heart","year","gave"],
+"schlatt":["list","naughty","nice","watch"],
+"rock":["music","dance","ring","roll"],
+"paul":["Beatles","McCartney","simply","season"],
+"feliz":["Spanish","merry","year","prosperity"],
+"wonder":["snow","walking","sleigh","cold"],
+"white":["snow","dreaming","Bing","colour"],
+"blue":["Elvis","sad","lonely","colour"],
+"snow":["weather","cold","fire","flakes"],
+"sleigh":["horse","snow","Santa","bells"],
+"silver":["gold","ring","city","metal"],
+"here":["Saint Nick","arrive","lane","reindeer"],
+"chestnut":["chestnuts","fire","Jack Frost","Nat King Cole"],
+"home":["house","family","dreams","return"],
+"holly":["cup of cheer","Burl","merry","plant"],
+"sbaby":["chimney","sexy","gifts","yacht"],
+"grandma":["grandmother","sleigh","eggnog","hoof"],
+"hear":["listen","sound","star","ears"],
+"most":["best","holidays","season","favourite"],
+"begin":["start","snow","everywhere","Bublé"],
+"hippo":["animal","zoo","Africa","present"],
+"run":["reindeer","fast","Santa","nose"],
+"grinchsong":["green","Whoville","Seuss","steal"],
+"tell":["Ariana","question","love","Claus"],
+"under":["gifts","Kelly","below","pine"],
+"mistle":["kiss","Bieber","plant","under"],
+"war":["peace","Lennon","fight","Beatles"],
+"know":["Africa","charity","world","feed"],
+"step":["Elton","walk","foot","John"],
+"jingle":["sleigh","ring","horse","dashing"],
+"deck":["holly","decorate","fa la la","jolly"],
+"twelve":["partridge","gifts","love","pear"],
+"silent":["quiet","holy","calm","evening"],
+"tree":["pine","branches","decorate","ornaments"],
+"wish":["happy","new year","pudding","want"],
+"joy":["happy","Lord","earth","king"],
+"noel":["French","angel","shepherds","Christmas"],
+"kings":["wise men","gifts","gold","star"],
+"faith":["joyful","triumphant","church","Bethlehem"],
+"hark":["wings","glory","newborn","king"],
+"king":["snow","feast","Stephen","ruler"],
+"rest":["happy","comfort","sleep","men"],
+"beth":["Jesus","born","star","small"],
+"manger":["baby","crib","Jesus","hay"],
+"holy":["stars","church","Jesus","evening"],
+"house":["roof","Santa","chimney","reindeer"],
+"cbells":["ring","Ukraine","ding dong","song"],
+"alone":["Kevin","burglars","house","Macaulay"],
+"elf":["Buddy","Will Ferrell","North Pole","syrup"],
+"grinch":["green","Whoville","Seuss","mean"],
+"polar":["train","Tom Hanks","bell","North Pole"],
+"die":["Bruce Willis","tower","terrorists","McClane"],
+"love":["Hugh Grant","signs","London","airport"],
+"life":["angel","Clarence","George Bailey","bridge"],
+"miracle":["Santa","court","Macy's","New York"],
+"night":["Jack Skellington","Halloween","pumpkin","Tim Burton"],
+"vac":["Griswold","lights","Chevy Chase","squirrel"],
+"story":["Ralphie","BB gun","leg lamp","tongue"],
+"clause":["Tim Allen","beard","contract","roof"],
+"allway":["Arnold","Turbo Man","toy","mall"],
+"bad":["mall","thief","drunk","elf"],
+"four":["Vince Vaughn","parents","visit","Reese"],
+"holiday":["swap","houses","Cameron Diaz","Jude Law"],
+"fred":["brother","Vince Vaughn","North Pole","Santa"],
+"gremlin":["Gizmo","water","midnight","Mogwai"],
+"charlie":["Snoopy","Peanuts","tree","Linus"],
+"scrooge":["Bill Murray","ghosts","Dickens","TV"],
+"muppet":["Kermit","puppets","Miss Piggy","Scrooge"],
+"arthur":["Santa","present","sleigh","forgotten"],
+"klaus":["postman","Santa","letters","Netflix"],
+"violent":["Santa","hammer","fight","burglars"],
+"chron":["Kurt Russell","Netflix","Santa","camera"],
+"kranks":["cruise","neighbours","Tim Allen","skip"],
+"acarol":["Scrooge","ghosts","Dickens","Tiny Tim"]};
+const KIND={song:"Christmas song",carol:"Carol",movie:"Christmas movie",album:"Who's the artist?"};
+const ROUNDS=[
+ {type:"emoji",who:1,name:"Emoji Clues",how:"One player spells it out in emojis. Everyone else buzzes in.",ok:d=>d.k!=="album"},
+ {type:"lang",name:"Lost in Translation",how:"A title or a famous line, in another language. The language changes as the clock runs.",ok:d=>d.tr},
+ {type:"draw",who:1,name:"Draw It",how:"One player draws it on their phone, no words allowed. Everyone else buzzes in.",ok:d=>d.k!=="album"},
+ {type:"audio",name:"Sdrawkcab",how:"A carol, played backwards, then forwards as the clock runs.",ok:d=>d.n},
+ {type:"words",who:1,name:"Forbidden Words",how:"One player describes it out loud, without saying the title or four forbidden words. Everyone else buzzes in.",ok:d=>FORB[d.id]},
+ {type:"cover",name:"Judge the Cover",how:"Who's the artist? A Christmas album cover starts out blocky and gets clearer.",ok:d=>d.k==="album"},
+ {type:"first",name:"First Second",how:"Just the first second of a famous song. Then three seconds, then seven.",ok:d=>d.k==="song"},
+ {type:"imp",imp:1,name:"Imposter",how:"It's a movie, and one player has to work out which. They ask the others yes or no questions in turn, but one of them is an imposter who'll mislead them. No asking the same thing twice.",ok:d=>d.k==="movie"}
+];
+
+/* Always in the game, whatever else is drawn: James's picks, and the rounds each may turn up in. */
+const MUST=[{id:"candy",in:["first","emoji","draw","words"]},{id:"al2",in:["cover"]},{id:"mommy",in:["emoji","draw","lang","words"]}];
+
+const TYPE_SECS=15,ASKS=3,PLACE=[4,2,1],STEPS={lang:3,audio:3,cover:3};
+const COL=["#e9b949","#5fb8a8","#ee7f62","#86aee6","#e39cbe","#b7cf6a"];
+const esc=t=>String(t??"").replace(/[&<>"']/g,c=>"&#"+c.charCodeAt(0)+";");
+const item=id=>DECK.find(d=>d.id===id);
+
+/* ---------- Does an answer look right? Only a hint for the clue-giver, who decides ---------- */
+const squash=t=>t.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f'’`]/g,"").replace(/&/g," and ").replace(/\bxmas\b/g,"christmas").replace(/\b12\b/g,"twelve").replace(/[^a-z0-9]+/g," ").split(" ").filter(w=>w&&w!=="the"&&w!=="a").join("");
+function lev(a,b){let p=Array.from({length:b.length+1},(_,i)=>i);for(let i=1;i<=a.length;i++){const q=[i];for(let j=1;j<=b.length;j++)q[j]=Math.min(p[j]+1,q[j-1]+1,p[j-1]+(a[i-1]===b[j-1]?0:1));p=q}return p[b.length]}
+const looksRight=(x,d)=>{const g=squash(x);return!!g&&[d.t,...(d.a||[])].some(t=>{const y=squash(t);return g===y||y.length>4&&lev(g,y)<=Math.floor(y.length*.18)})};
+
+/* ---------- Sound: everything is made on the spot, so nothing needs downloading ---------- */
+let ctx,src,playNo=0;
+function audio(){ctx=ctx||new AudioContext();if(ctx.state==="suspended")ctx.resume();return ctx}
+function tone(f,at=0,d=.3,type="triangle",vol=.22,to=0){const a=audio(),t=a.currentTime+at,o=a.createOscillator(),g=a.createGain();o.type=type;o.frequency.setValueAtTime(f,t);if(to)o.frequency.exponentialRampToValueAtTime(to,t+d);g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(vol,t+.008);g.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(g).connect(a.destination);o.start(t);o.stop(t+d+.05)}
+const bell=(f,at,vol=.18)=>{tone(f,at,1.1,"sine",vol);tone(f*2.76,at,.5,"sine",vol*.3);tone(f*5.4,at,.22,"sine",vol*.14)};
+function noise(at,d,vol,f0,f1){const a=audio(),t=a.currentTime+at,n=Math.ceil(d*a.sampleRate),b=a.createBuffer(1,n,a.sampleRate),c=b.getChannelData(0);for(let i=0;i<n;i++)c[i]=Math.random()*2-1;const s=a.createBufferSource(),q=a.createBiquadFilter(),g=a.createGain();s.buffer=b;q.type="bandpass";q.Q.value=.8;q.frequency.setValueAtTime(f0,t);q.frequency.exponentialRampToValueAtTime(f1,t+d);g.gain.setValueAtTime(.0001,t);g.gain.linearRampToValueAtTime(vol,t+d*.4);g.gain.linearRampToValueAtTime(.0001,t+d);s.connect(q).connect(g).connect(a.destination);s.start(t)}
+const FX={
+  buzz(){tone(196,0,.28,"square",.09);tone(294,.02,.3,"triangle",.24)},
+  right(){[784,988,1319].forEach((f,i)=>bell(f,i*.08))},
+  wrong(){tone(185,0,.22,"triangle",.22,150);tone(139,.17,.4,"triangle",.22,104)},
+  time(){tone(330,0,.25,"triangle",.24);tone(247,.2,.5,"triangle",.24)},
+  clue(){bell(1047,0,.13);bell(1319,.09,.1)},
+  go(){[523,659,784].forEach((f,i)=>bell(f,i*.07,.15))},
+  picked(){[523,659,784,1047].forEach((f,i)=>bell(f,i*.09,.16))},
+  tick(){tone(1200,0,.05,"square",.03)},
+  join(){bell(880,0,.13);bell(1175,.1,.13)},
+  tada(){noise(0,.5,.07,900,4200);[392,523,659,784].forEach(f=>bell(f,.05,.11));[523,659,784,1047].forEach(f=>bell(f,.33,.12))},
+  aww(){[392,370,349,311].forEach((f,i)=>tone(f,i*.2,i===3?.7:.2,"triangle",.17))},
+  curtain(){noise(0,1.1,.09,300,1500)},
+  drum(){for(let i=0;i<46;i++)noise(i*.045,.06,.05+i*.0022,170,120)},
+  fanfare(){[[523,0],[523,.14],[523,.28],[784,.42],[659,.72],[784,.9],[1047,1.08]].forEach(([f,t])=>{bell(f,t,.2);tone(f/2,t,.35,"triangle",.14)});[523,659,784,1047].forEach(f=>bell(f,1.5,.14))},
+  wheel(rot){for(let a=20;a<rot;a+=30)tone(900,3.9*(1-Math.cbrt(1-a/rot)),.035,"square",.035)}};
+const sfx=(n,x)=>{try{FX[n](x)}catch(e){}};
+async function synth(notes,beat){const total=notes.reduce((a,n)=>a+n[1],0)*beat+1.2,o=new OfflineAudioContext(1,Math.ceil(total*44100),44100);let t=.02;
+  for(const[m,b]of notes){const f=440*2**((m-69)/12),d=b*beat;
+    for(const[mul,g,type]of[[1,.3,"triangle"],[2,.09,"sine"],[4,.04,"sine"]]){const os=o.createOscillator(),ga=o.createGain();os.type=type;os.frequency.value=f*mul;
+      ga.gain.setValueAtTime(0,t);ga.gain.linearRampToValueAtTime(g,t+.012);ga.gain.exponentialRampToValueAtTime(.001,t+d+.4);os.connect(ga).connect(o.destination);os.start(t);os.stop(t+d+.45)}
+    t+=d}
+  return o.startRendering()}
+function hush(){playNo++;if(src){try{src.onended=null;src.stop()}catch(e){}src=null}}
+async function tune(d,mode,vol=1){hush();const my=playNo,a=audio();let ns=d.n;if(mode==="intro")ns=d.n.slice(0,d.i);if(mode==="short"||mode==="rev"){let s=0;ns=d.n.filter(n=>(s+=n[1]*d.b)<=4.6)}
+  const buf=await synth(mode==="box"?ns.map(([m,b])=>[m+12,b]):ns,mode==="box"?d.b*1.25:d.b);if(my!==playNo)return;if(mode==="rev")buf.getChannelData(0).reverse();const s=src=a.createBufferSource(),g=a.createGain();g.gain.value=vol;s.buffer=buf;s.connect(g).connect(a.destination);s.onended=()=>{if(src===s)src=null};s.start()}
+
+/* ---------- The theatre ---------- */
+let ink=[],pic=null,joinURL="";
+const qr=u=>{const q=qrcode(0,"M");q.addData(u);q.make();return q.createSvgTag({cellSize:4,margin:12,scalable:true})};
+const joinHTML=h=>joinURL?`<div class="join">${qr(joinURL)}<div><h1>${h}</h1><ol><li>Join the same Wi-Fi as this PC</li><li>Point your phone's camera at the code</li><li>Type your name</li></ol><p>No luck? Go to <b>${esc(joinURL.replace("http://",""))}</b> in your browser</p></div></div>`:`<div><h1>${h}</h1><p class="lead">This PC isn't on a network yet. Connect it to your Wi-Fi.</p></div>`;
+function stroke(g,s,W){const p=s.p,k=W/1000;if(!p||!p.length)return;g.strokeStyle=g.fillStyle=s.c;g.lineWidth=s.w*k;g.lineCap=g.lineJoin="round";g.beginPath();
+  if(p.length<3){g.arc(p[0]*k,p[1]*k,g.lineWidth/2,0,7);g.fill();return}
+  g.moveTo(p[0]*k,p[1]*k);for(let i=2;i<p.length;i+=2)g.lineTo(p[i]*k,p[i+1]*k);g.stroke()}
+function paintInk(){document.querySelectorAll("canvas.ink").forEach(c=>{const g=c.getContext("2d");g.fillStyle="#fff";g.fillRect(0,0,c.width,c.height);ink.forEach(s=>stroke(g,s,c.width))})}
+const pine=(x,y,s,c)=>`<path fill="${c}" d="M${x} ${y-s}l${s*.2} ${s*.36}h${-s*.09}l${s*.19} ${s*.3}h${-s*.1}l${s*.2} ${s*.34}h${-s*.8}l${s*.2} ${-s*.34}h${-s*.1}l${s*.19} ${-s*.3}h${-s*.09}z"/>`;
+const house=(x,y,s)=>`<path d="M${x} ${y}v${-s*.6}l${s*.6} ${-s*.5}l${s*.6} ${s*.5}v${s*.6}z" fill="#0a1830"/><path d="M${x-s*.1} ${y-s*.56}l${s*.7} ${-s*.6}l${s*.7} ${s*.6}l${-s*.1} ${s*.08}l${-s*.6} ${-s*.5}l${-s*.6} ${s*.5}z" fill="#e8eff8"/><path d="M${x+s*.2} ${y-s*.42}h${s*.24}v${s*.26}h${-s*.24}zM${x+s*.72} ${y-s*.42}h${s*.24}v${s*.26}h${-s*.24}z" fill="#ffd67a"/>`;
+const SCENE=`<svg viewBox="0 0 1600 900" preserveAspectRatio="xMidYMax slice"><defs><linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#081429"/><stop offset=".6" stop-color="#1c3c68"/><stop offset="1" stop-color="#4a76a4"/></linearGradient><radialGradient id="mg"><stop offset="0" stop-color="#fff6d8" stop-opacity=".5"/><stop offset="1" stop-color="#fff6d8" stop-opacity="0"/></radialGradient></defs><rect width="1600" height="900" fill="url(#sky)"/>${Array.from({length:70},(_,i)=>`<circle cx="${(i*227+61)%1600}" cy="${(i*131+20)%520}" r="${1+i%3*.7}" fill="#fff" opacity="${.35+i%5*.13}"/>`).join("")}<circle cx="1068" cy="186" r="120" fill="url(#mg)"/><circle cx="1068" cy="186" r="38" fill="#fff3cf"/><path d="M0 690Q260 580 560 660T1130 640T1600 670V900H0z" fill="#8fb0cf"/>${[[190,668,90],[260,662,70],[620,672,84],[1010,662,96],[1080,654,70],[1420,664,92]].map(([x,y,s])=>pine(x,y,s,"#2c5670")).join("")}${house(730,680,52)+house(820,676,64)+house(925,670,48)}<path d="M0 770Q330 680 720 760T1600 740V900H0z" fill="#d5e3f1"/>${[[70,800,190],[205,806,130],[1390,800,150],[1510,806,210]].map(([x,y,s])=>pine(x,y,s,"#123f3a")).join("")}<path d="M0 840Q420 780 840 832T1600 812V900H0z" fill="#fbfdff"/></svg>`;
+const SWAG=`<svg class="swag" viewBox="0 0 160 9" preserveAspectRatio="none">${Array.from({length:8},(_,i)=>{const x=i*20;return`<path d="M${x-.3} 0V2.2Q${x+10} 12 ${x+20.3} 2.2V0z" fill="#8e1230"/><path d="M${x} 0Q${x+10} 7 ${x+20} 0" fill="none" stroke="#5c0a21" stroke-width=".5"/><path d="M${x} 1Q${x+10} 9.4 ${x+20} 1" fill="none" stroke="#a81a3d" stroke-width=".5"/><path d="M${x-.3} 2.2Q${x+10} 12 ${x+20.3} 2.2" fill="none" stroke="#e9b949" stroke-width=".6"/>`}).join("")}</svg>`;
+const DISC=(c,lab)=>`<svg class="disc ${c}" viewBox="0 0 200 200"><circle cx="100" cy="100" r="98" fill="#17131c"/>${[88,78,68,58].map(r=>`<circle cx="100" cy="100" r="${r}" fill="none" stroke="#3a3342" stroke-width="2"/>`).join("")}<path d="M100 100L60 10A98 98 0 0 1 100 2z M100 100L140 190A98 98 0 0 1 100 198z" fill="#fff" opacity=".09"/><circle cx="100" cy="100" r="42" fill="#8e1230"/><path id="lb" d="M72 100a28 28 0 0 1 56 0" fill="none"/><text font-family="Abril,serif" font-size="15" fill="#fbfaf6" text-anchor="middle"><textPath href="#lb" startOffset="50%">${lab}</textPath></text><circle cx="100" cy="100" r="6" fill="#fbfaf6"/></svg>`;
+const BUB=`<svg class="bub" viewBox="0 0 300 150"><path d="M20 8h260q14 0 14 14v84q0 14-14 14H120l-34 26 6-26H20q-14 0-14-14V22Q6 8 20 8z" fill="#e9edf4"/><g fill="#1b1420"><rect x="34" y="32" width="58" height="16" rx="3"/><rect x="104" y="32" width="96" height="16" rx="3" fill="#8e1230"/><rect x="212" y="32" width="50" height="16" rx="3"/><rect x="34" y="58" width="96" height="16" rx="3" fill="#8e1230"/><rect x="142" y="58" width="70" height="16" rx="3"/><rect x="34" y="84" width="44" height="16" rx="3"/><rect x="90" y="84" width="110" height="16" rx="3"/></g></svg>`;
+const ring=(v,xl)=>{if(!v.end)return"";const left=Math.max(0,v.end-Date.now()),tot=Math.max(v.tot||left,left,1);return`<div class="ring ${xl?"xl":""}" data-ring="${v.end}"><svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="44"/><circle class="go" cx="50" cy="50" r="44" pathLength="100" style="animation-duration:${tot}ms;animation-delay:-${tot-left}ms"/></svg><em>${Math.ceil(left/1000)}</em></div>`};
+setInterval(()=>document.querySelectorAll("[data-ring]").forEach(e=>{const n=Math.max(0,Math.ceil((e.dataset.ring-Date.now())/1000)),m=e.querySelector("em");if(m.textContent!==""+n){m.textContent=n;e.classList.toggle("hot",n<=5);if(n<=3&&n>0&&e.closest("#one"))sfx("tick")}}),100);
+
+function closedHTML(v){
+  if(v.qr)return joinHTML("Join the show");
+  if(v.phase==="lobby")return joinHTML("Name That Carol");
+  if(v.phase==="round")return`<p class="no">Round ${v.rn} of ${v.nR}</p><h1>${esc(v.name)}</h1><p class="lead">${esc(v.how)}</p>${v.hosted&&v.who?`<p class="lead"><b>${esc(v.who)}</b> runs this one.</p>`:""}`;
+  if(v.phase==="final")return`<h1>And the winner is…</h1>`;
+  if(v.stage==="spin"){let a=0;const xy=(d,q)=>[100+q*Math.sin(d*Math.PI/180),100-q*Math.cos(d*Math.PI/180)].map(n=>n.toFixed(2)).join(" ");
+    return`<p class="no" style="margin-bottom:calc(var(--u)*2.4)">${v.imp?"Who's guessing?":"Who's giving the clue?"}</p><div class="whl"><i></i><svg viewBox="0 0 200 200" style="--to:${v.rot}deg"><circle cx="100" cy="100" r="99" fill="#e9b949"/>${v.seg.map(s=>{const z=a+s.f*360,m=a+s.f*180,o=`<path d="M100 100L${xy(a,94)}A94 94 0 ${s.f>.5?1:0} 1 ${xy(z,94)}Z" fill="${s.c}" stroke="#fbfaf6" stroke-width="1.5"/><text x="46" y="100" transform="rotate(${m+90} 100 100)" text-anchor="middle" dominant-baseline="central" font-size="${Math.min(20,s.f*110,132/s.name.length)}">${esc(s.name)}</text>`;a=z;return o}).join("")}<circle cx="100" cy="100" r="13" fill="#8e1230" stroke="#e9b949" stroke-width="4"/></svg></div>`}
+  return`<h1>${esc(v.who)}</h1><p class="lead">${v.type==="imp"?"You're guessing this one. Everyone else, look at your phone.":v.hosted?"Get your buzzers ready, everyone.":"You're giving the clue. Everyone else, get your buzzers ready."}</p>`}
+function openHTML(v){const who=esc(v.who),rv=v.stage==="reveal",hd=c=>`<div class="hd"><span>${esc(v.name)}</span><b>${esc(v.kind)}</b><div>${c}</div></div>`;
+  if(v.phase==="final")return`<div class="win"><p class="no">The winner is</p><h1 class="stamp">${esc(v.winner)}</h1>${v.run.length?`<div class="run">${v.run.map((n,i)=>`<span>${["2nd","3rd"][i]}: ${esc(n)}</span>`).join("")}</div>`:""}</div>`;
+  if(v.type==="draw"){const b=s=>`<div class="draw"><canvas class="ink" width="1200" height="900"></canvas><aside>${s}</aside></div>`;
+    return hd("")+b(rv?`<p style="margin:0 0 .4em">It was</p><div class="ttl stamp">${esc(v.title)}</div>`:v.d==="late"?`<div class="ttl">Time's up!</div><p>${who} is checking the last answers.</p>`:ring(v,1)+`<p>${v.d==="draw"?`${who} is drawing. Know it? Buzz!`:"Pencils down! Last chance to buzz."}</p>`)}
+  let h="";
+  if(v.type==="imp"){const I=v.imp,AN={y:"Yes",n:"No",s:"Sort of","-":"No answer"},cols=`<div class="sus">${I.team.map(s=>`<div class="${s.bad?"liar":I.now&&s.name===I.now?"now":""}"><h3>${esc(s.name)}</h3>${s.bad?"<small>The imposter</small>":""}<p>${s.ans.map(x=>`<em class="${x==="-"?"z":x}">${AN[x]}</em>`).join("")}</p></div>`).join("")}</div>`;
+    h=rv?`<div class="ttl md stamp">${esc(v.title)}</div><div class="say">${I.guess?`${who} said “${esc(I.guess)}”.`:who+" ran out of time."} ${I.win?"Got it!":esc(I.imp)+" fooled them!"}</div>${cols}`:I.d==="look"?`<div class="ttl md">One of you is the imposter</div><div class="say">Everyone but ${who}, check your phone for the movie and your secret role.</div>`:I.d==="qa"?`<div class="ttl md">${who}, ask ${esc(I.now)}</div><div class="say">${I.again?"<b>Already asked! Try a different question.</b>":`Question ${I.n+1} of ${I.of}. Yes or no questions only.`}</div>${cols}`:`<div class="ttl md">${who}, what's the movie?</div>${cols}`}
+  else if(v.d==="late"&&!rv)h=`<div class="ttl">Time's up!</div><div class="say">${who} is checking the last answers.</div>`;
+  else if(rv)h=(v.type==="cover"&&v.pic?'<canvas class="cov"></canvas>':v.type==="emoji"?`<div class="emo sm">${esc(v.emoji)}</div>`:"")+`<div class="ttl stamp${v.type==="cover"?" md":""}">${esc(v.title)}</div>${v.by?`<div class="by">${esc(v.by)}</div>`:""}${v.forb?`<div class="say">Forbidden: ${esc(v.forb.join(", "))}</div>`:""}${v.foul?`<div class="foul">${who} said one! No points for the clue.</div>`:""}`;
+  else if(v.type==="emoji"){const n=[...new Intl.Segmenter().segment(v.emoji)].length;h=`<div class="emo ${n>12?"xs":n>6?"sm":""}">${esc(v.emoji)}</div>`}
+  else if(v.type==="lang")h=v.lines.map((c,i)=>`<div class="ln ${i===v.lines.length-1?"new":"old"}${c[1].length>34?" long":""}"><small>${esc(c[0])}</small>${esc(c[1])}</div>`).join("");
+  else if(v.type==="cover")h='<canvas class="cov"></canvas>';
+  else if(v.type==="words")h=BUB+`<div class="say">Listen to ${who}. Some words are off limits!</div>`;
+  else if(v.type==="audio")h=DISC(v.clue===1?"rev":"",["Backwards","Forwards","Forwards"][v.clue-1])+`<div class="say">${["Playing backwards","The opening notes, forwards","The tune, forwards"][v.clue-1]}</div>`;
+  else h=DISC(v.d==="cue"?"":"idle",["1 second","3 seconds","7 seconds"][v.clue-1])+`<div class="say">${["The first second","The first three seconds","The first seven seconds"][v.clue-1]}, from ${who}'s phone</div>`;
+  return hd(rv?"":ring(v))+`<div class="card${rv?" rev":""}">${h}</div>`}
+function drawStage(el,v){
+  if(!el.firstChild)el.innerHTML=`<div class="in"><div class="scene">${SCENE}<canvas class="snow"></canvas></div><div class="main"></div><div class="cur l"></div><div class="cur r"></div><div class="front"></div>${SWAG}<div class="marq"></div><div class="strip"></div><canvas class="conf"></canvas></div>`;
+  const I=el.firstChild,$1=c=>I.querySelector(c),mq=$1(".marq"),main=$1(".main"),fr=$1(".front"),st=$1(".strip"),big=el.id==="one";
+  if(mq.children.length!==v.bulbs.length)mq.innerHTML="<i></i>".repeat(v.bulbs.length);
+  v.bulbs.forEach((on,i)=>mq.children[i].classList.toggle("on",on||v.phase==="lobby"||v.phase==="final"));
+  const cs=JSON.stringify(v.chips);if(st._c!==cs){const was=st._c?JSON.parse(st._c).map(c=>c.name):[];st._c=cs;st.innerHTML=v.chips.map(c=>`<div class="chip${c.ok?" hit":""}" style="--c:${c.c};${was.includes(c.name)?"animation:none":""}"><i>${c.ok&&v.phase!=="lobby"?"✓":c.n||esc([...c.name][0]||"")}</i>${esc(c.name)}</div>`).join("")}
+  if(el._k===v.key)return;el._k=v.key;
+  const closed=v.qr||["lobby","round"].includes(v.phase)||v.phase==="final"&&!v.winner||v.phase==="turn"&&["spin","prep"].includes(v.stage),wasOpen=I.classList.contains("open");
+  if(closed){fr.innerHTML=closedHTML(v);I.classList.remove("open");if(big&&v.stage==="spin"&&!v.qr)sfx("wheel",v.rot);if(big&&v.phase==="final")sfx("drum")}
+  else{main.innerHTML=openHTML(v);I.classList.add("open");paintInk();
+    const cv=main.querySelector("canvas.cov");
+    if(cv&&pic){const im=new Image();im.onload=()=>{const px=v.stage==="reveal"?0:[9,24,0][v.clue-1],R=im.height/im.width;cv.width=900;cv.height=Math.round(900*R);const g=cv.getContext("2d");
+        if(px){const t=document.createElement("canvas");t.width=px;t.height=Math.max(1,Math.round(px*R));t.getContext("2d").drawImage(im,0,0,t.width,t.height);g.imageSmoothingEnabled=false;g.drawImage(t,0,0,cv.width,cv.height)}
+        else g.drawImage(im,0,0,cv.width,cv.height)};im.src=pic}
+    if(big&&v.phase==="final"){sfx("fanfare");confetti(I,260)}else if(big&&v.stage==="reveal"&&v.cheer&&I._r!==v.cheer){I._r=v.cheer;confetti(I,90)}}
+  if(big&&wasOpen===!!closed)sfx("curtain")}
+
+/* ---------- Snow and confetti ---------- */
+const still=matchMedia("(prefers-reduced-motion:reduce)").matches;let bits=[],flakes=null;
+function confetti(I,n){if(still)return;const c=I.querySelector(".conf");for(let i=0;i<n;i++)bits.push({x:.5+(Math.random()-.5)*.25,y:.42,vx:(Math.random()-.5)*.9,vy:-.35-Math.random()*.75,r:Math.random()*6,s:(Math.random()-.5)*12,w:.006+Math.random()*.007,c:["#e9b949","#fbfaf6","#c8284c","#3f9c8f","#6f9bd8"][i%5]});c._on=1}
+function animate(el){if(still)return;let last=performance.now(),slow=0;const f=now=>{requestAnimationFrame(f);if(el.hidden||!el.firstChild||document.hidden){last=now;return}if((slow^=1)&&!bits.length)return;const dt=Math.min(.05,(now-last)/1000);last=now;
+    const s=el.querySelector(".snow"),c=el.querySelector(".conf"),W=960,H=Math.round(960*el.clientHeight/Math.max(1,el.clientWidth));
+    if(s.width!==W||s.height!==H){s.width=c.width=W;s.height=c.height=H}
+    if(el.firstChild.classList.contains("open")){flakes=flakes||Array.from({length:110},()=>({x:Math.random(),y:Math.random(),r:.8+Math.random()*2.4,p:Math.random()*6}));const g=s.getContext("2d");g.clearRect(0,0,W,H);g.fillStyle="#fff";for(const k of flakes){k.y+=dt*(.02+k.r*.022);k.p+=dt;if(k.y>1.02){k.y=-.02;k.x=Math.random()}g.globalAlpha=.35+k.r*.2;g.beginPath();g.arc((k.x+Math.sin(k.p)*.008)*W,k.y*H,k.r,0,7);g.fill()}g.globalAlpha=1}
+    if(bits.length||c._on){const g=c.getContext("2d");g.clearRect(0,0,W,H);bits=bits.filter(b=>b.y<1.1);c._on=bits.length;for(const b of bits){b.vy+=dt*.95;b.vx*=1-dt*.6;b.x+=b.vx*dt;b.y+=b.vy*dt;b.r+=b.s*dt;g.save();g.translate(b.x*W,b.y*H);g.rotate(b.r);g.scale(1,Math.cos(b.r*1.7));g.fillStyle=b.c;g.fillRect(-b.w*W/2,-b.w*W/3,b.w*W,b.w*W*.62);g.restore()}}};requestAnimationFrame(f)}
+
+/* ---------- The game ---------- */
+const app=document.getElementById("app");
+{
+  const rid=()=>Array.from(crypto.getRandomValues(new Uint8Array(6)),b=>b.toString(16).padStart(2,"0")).join("");
+  const fresh=()=>({phase:"lobby",r:0,len:0,cnt:{},gcnt:{},icnt:{},plan:[],ti:0,q:null,pts:{},turns:0,winner:false});
+  let S={players:[],music:true,secs:15,dsecs:30,used:[],skip:{},on:ROUNDS.map(()=>true),step:0,bn:0,...fresh()},single=false,msg="",online=new Set(),showQR=false,ips=[],ip="",port="8420";
+  try{const x=JSON.parse(localStorage.getItem("carol-party8"));if(x&&x.players)S={...S,...x}}catch(e){}
+  if(S.q&&S.q.type==="cover"&&S.q.stage!=="prep"&&S.q.stage!=="reveal")S.q.stage="prep"; /* the picture isn't kept when the page reloads */
+  const save=()=>{try{localStorage.setItem("carol-party8",JSON.stringify(S))}catch(e){}};
+  const P=id=>S.players.find(p=>p.id===id),live=p=>!!p&&online.has(p.cid);
+  const rounds=()=>ROUNDS.filter((_,i)=>S.on[i]),R=()=>rounds()[S.r]||ROUNDS[0],lenOf=z=>z.imp?S.players.length||1:z.n||crew().length||1,nTurns=()=>rounds().reduce((a,z)=>a+lenOf(z),0);
+  const colOf=id=>COL[Math.max(0,S.players.findIndex(p=>p.id===id))%6];
+  const spun=()=>R().who||R().imp; /* the wheel picks someone: a clue-giver, or the guesser in Imposter */
+  const HP=()=>S.players.find(p=>p.host),crew=()=>S.players.filter(p=>!p.host);
+  const giver=()=>spun()?(S.q?P(S.q.by):null):HP(),q=()=>S.q;
+
+  /* A random title for this person that fits the round, hasn't been used, and that they haven't said they don't know */
+  /* must-haves get a secret slot when the game starts; "I don't know this" moves one along */
+  function plan(){S.plan=[];const n=crew().length;for(const m of MUST){const ty=m.in.filter(x=>rounds().some(z=>z.type===x)).sort(()=>Math.random()-.5);
+      for(const x of ty){const free=Array.from({length:n},(_,i)=>i).filter(i=>(i<n-1||n===1)&&!S.plan.some(q=>q.type===x&&q.ti===i));if(free.length){S.plan.push({id:m.id,type:x,ti:free[Math.floor(Math.random()*free.length)]});break}}}}
+  function pick(p){const due=S.plan.find(m=>m.type===R().type&&m.ti<=S.ti&&!m.done);if(due){due.done=1;return due.id}
+    const fits=DECK.filter(d=>R().ok(d)&&!MUST.some(m=>m.id===d.id)),no=p?S.skip[p.id]||[]:[];
+    let c=fits.filter(d=>!S.used.includes(d.id)&&!no.includes(d.id));
+    if(!c.length){c=fits.filter(d=>!no.includes(d.id));if(!c.length){if(p)S.skip[p.id]=[];c=fits}S.used=S.used.filter(u=>!c.some(d=>d.id===u))}
+    return c[Math.floor(Math.random()*c.length)].id}
+  const deal=(p,x)=>({type:R().type,by:p?p.id:null,id:p?pick(p):"",stage:"prep",clue:1,buzz:[],emoji:"",d:"",end:0,at:0,...x});
+  /* The wheel: each time you're picked your slice shrinks, and nobody can get more than two turns ahead */
+  function wheel(){const imp=R().imp,all=imp?S.players:crew(),tally=imp?S.gcnt:S.cnt;let c=all.filter(live);if(!c.length)c=all;const n=p=>tally[p.id]||0,min=Math.min(...c.map(n));c=c.filter(p=>n(p)-min<(imp?1:2)); /* in Imposter everyone guesses once */
+    const w=c.map(p=>.35**(n(p)-min)),sum=w.reduce((a,x)=>a+x,0);let pickAt=Math.random()*sum,i=0;while(i<c.length-1&&pickAt>=w[i])pickAt-=w[i++];
+    const before=w.slice(0,i).reduce((a,x)=>a+x,0);
+    return{who:c[i],seg:c.map((p,j)=>({name:p.name,f:w[j]/sum,c:colOf(p.id)})),rot:1800-(before+w[i]*(.2+Math.random()*.6))/sum*360}}
+  function startTurn(){ink=[];pic=null;if(!spun()){S.q=deal(HP());return}
+    if(R().imp&&S.players.filter(live).length<3){S.q=null;nextTurn();return} /* needs three people */
+    const z=wheel(),tally=R().imp?S.gcnt:S.cnt;tally[z.who.id]=(tally[z.who.id]||0)+1;S.q=deal(z.who,z.seg.length>1?{stage:"spin",seg:z.seg,rot:z.rot,at:Date.now()+5200}:{at:Date.now()+2500});
+    if(R().imp){const o=S.players.filter(p=>p!==z.who&&live(p)),n=p=>S.icnt[p.id]||0,min=Math.min(...o.map(n)),f=o.filter(p=>n(p)===min),x=f[Math.floor(Math.random()*f.length)];S.icnt[x.id]=n(x)+1;Object.assign(S.q,{imp:x.id,team:o.map(p=>p.id).sort(()=>Math.random()-.5),asked:0,ans:{},again:false,guess:"",win:false})}}
+  function startRound(r){S.r=r;S.phase="round";S.q=null;S.ti=0;S.len=lenOf(R())}
+
+  /* Points: 4, 2, then 1, in the order people buzzed. The clue-giver gets 1 for each person who gets it. */
+  const good=()=>q()?q().buzz.filter(b=>b.ok===true).sort((a,b)=>a.t-b.t):[];
+  const turnPts=()=>{const o={},g=good();if(R().imp){const Q=q();if(Q.win){o[Q.by]=4;Q.team.forEach(i=>{if(i!==Q.imp)o[i]=2})}else o[Q.imp]=4;return o}g.forEach((b,i)=>o[b.p]=PLACE[Math.min(i,2)]);if(g.length&&R().who&&!q().foul)o[q().by]=g.length;return o};
+  const total=id=>(S.pts[id]||0)+(q()&&q().stage==="reveal"?turnPts()[id]||0:0);
+  const bank=()=>{if(q()&&q().stage==="reveal"){const t=turnPts();for(const k in t)S.pts[k]=(S.pts[k]||0)+t[k];S.turns++}S.q=null};
+  const openBuzz=()=>q().buzz.filter(b=>b.ok===null),toJudge=()=>openBuzz().filter(b=>b.x);
+  const guessers=()=>S.players.filter(p=>q()&&p.id!==q().by);
+  const allGot=()=>{const g=good();return g.length>0&&!openBuzz().length&&guessers().every(p=>!live(p)||g.some(b=>b.p===p.id))};
+  const canBuzz=p=>{const Q=q();return S.phase==="turn"&&!R().imp&&Q&&Q.stage==="play"&&Q.by!==p.id&&Q.d!=="late"&&!Q.buzz.some(b=>b.p===p.id&&b.ok!==false)};
+  /* Imposter: whose turn it is to be asked. People who've left are passed over */
+  const target=()=>{const Q=q(),n=Q.team.length;for(let i=0;i<n;i++){const p=P(Q.team[(Q.asked+i)%n]);if(live(p))return p}return null};
+  const winners=()=>{const top=Math.max(0,...S.players.map(p=>total(p.id)));return top?S.players.filter(p=>total(p.id)===top).map(p=>p.name):[]};
+  const winText=()=>{const w=winners();return w.length>1?w.join(" & ")+": it's a tie!":w.length?w[0]+"!":"Everyone!"};
+
+  const totOf=Q=>{if(Q.te!==Q.end){Q.te=Q.end;Q.tot=Math.max(0,Q.end-Date.now())}return Q.tot}; /* how long the current clock started with */
+  function view(){const Q=q(),d=Q&&Q.stage!=="spin"&&item(Q.id),Z=R(),v={phase:S.phase,rn:S.r+1,nR:rounds().length,name:Z.name,how:Z.how,who:Q&&Q.stage==="spin"?"":(giver()||{}).name||"",hosted:!Z.who&&!Z.imp,bulbs:Array.from({length:nTurns()},(_,i)=>i<S.turns+(Q&&Q.stage==="reveal"?1:0)),chips:[],winner:S.phase==="final"&&S.winner?winText().replace(/!$/,""):"",run:S.phase==="final"?[...S.players].filter(p=>!winners().includes(p.name)&&winners().length===1).sort((a,b)=>total(b.id)-total(a.id)).slice(0,2).map(p=>p.name):[],qr:showQR&&S.phase!=="lobby"};
+    if(S.phase==="turn"&&Q&&Q.type==="imp"&&Q.stage!=="spin"){const nm=i=>(P(i)||{}).name||"";v.imp={d:Q.d,n:Q.asked,of:Q.team.length*ASKS,again:Q.again,now:Q.d==="qa"&&Q.stage==="play"?nm((target()||{}).id):"",team:Q.team.map(i=>({name:nm(i),ans:Q.ans[i]||[],bad:Q.stage==="reveal"&&i===Q.imp})),guess:Q.guess,win:Q.win,imp:Q.stage==="reveal"?nm(Q.imp):""}}
+    if(S.phase==="lobby")v.chips=S.players.filter(live).map(p=>({name:p.name,ok:1,c:colOf(p.id)}));
+    if(S.phase==="turn"&&Q&&Q.stage==="spin")Object.assign(v,{stage:"spin",seg:Q.seg,rot:Q.rot,imp:Q.type==="imp"});
+    else if(S.phase==="turn"&&Q){Object.assign(v,{type:Q.type,stage:Q.stage,kind:KIND[d.k],clue:Q.clue,d:Q.d,end:Q.end,tot:totOf(Q)});
+      if(Q.stage!=="prep")v.chips=[...good(),...openBuzz().sort((a,b)=>a.t-b.t)].map((b,i)=>({name:(P(b.p)||{}).name,ok:b.ok,n:i+1,c:colOf(b.p)}));
+      if(Q.type==="emoji"&&Q.stage!=="prep")v.emoji=Q.emoji;if(Q.type==="lang")v.lines=d.tr.slice(0,Q.clue);if(Q.type==="cover")v.pic=!!pic;
+      if(Q.stage==="reveal"){v.cheer=cheer()?S.turns+1:0;v.title=d.t;v.by=d.by||"";if(Q.type==="words"){v.forb=FORB[d.id];v.foul=!!Q.foul}}}
+    const{chips,bulbs,...k}=v;v.key=JSON.stringify([k,joinURL,Q&&Q.n]);return v}
+
+  /* ---------- What each phone sees ---------- */
+  const ytFor=d=>d.y?"https://www.youtube.com/watch?v="+d.y:"https://www.youtube.com/results?search_query="+encodeURIComponent((d.t+" "+(d.by||"")).replace(/[“”]/g,"")+(d.k==="movie"?" trailer":d.k==="album"?"":" Christmas"));
+  function impView(p,Q,d,gn,v){const me=Q.by===p.id,on=Q.team.includes(p.id),lie=Q.imp===p.id;v.qid=S.turns+"."+S.ti+"."+S.r+(on?Q.id:"");v.who=gn;v.left=Q.end?Math.max(0,Q.end-Date.now()):0;
+    if(Q.stage==="reveal"){v.mode="reveal";v.title=d.t;v.pts=turnPts()[p.id]||0;v.note=`${(P(Q.imp)||{}).name||"Someone"} was the imposter.`;if(p.host){v.yt=ytFor(d);v.rule=Q.win?"wrong":"right"}v.go=me||!live(P(Q.by))?nextLabel():"";v.hold=Date.now()<=Q.at;v.cont=v.go?"":gn}
+    else if(Q.stage==="prep"){v.head=me?"You're guessing next!":`${gn} is guessing next`;v.text="Get ready."}
+    else if(me&&Q.d==="look"){v.head="You're guessing!";v.text="The others are looking at the movie. One of them will try to mislead you."}
+    else if(me&&Q.d==="qa"){v.mode="impask";v.to=(target()||{}).name||"";v.asked=Q.asked;v.of=Q.team.length*ASKS;v.again=Q.again}
+    else if(me)v.mode="impguess";
+    else if(!on){v.head="Watch the TV";v.text="You'll be in the next one."}
+    else{v.mode="impq";v.lie=lie;v.title=d.t;v.by=d.by||"";v.d=Q.d;v.mine=Q.d==="qa"&&target()===p;v.to=(target()||{}).name||"";v.asked=Q.asked;v.again=Q.again}}
+  function phoneView(p,full){const Q=q(),d=Q&&item(Q.id),g=giver(),gn=(g||{}).name||"Someone",v={name:p.name,total:total(p.id),step:S.step,live:single,mode:"wait",head:"",text:"",go:"",
+      scores:[...S.players].sort((a,b)=>total(b.id)-total(a.id)).map(x=>({id:x.id,host:!!x.host,name:x.name,total:total(x.id),on:live(x),me:x===p,c:colOf(x.id)})),qr:showQR,skip:S.phase==="turn"&&g!==p&&!live(g)?gn:""};
+    if(S.phase==="lobby"){v.head="You're in!";const ready=live(HP())&&crew().some(live);v.text=!HP()?"Nobody has joined as the host yet. The host can tap I'm the host, under Fix something.":!ready?"Waiting for more players.":"When everyone's name is listed below, start the game.";v.go=ready?"Everyone's here, start":""}
+    else if(S.phase==="round"){v.head=R().name;v.text=R().how+(R().imp?" The wheel picks who guesses.":R().who?" The wheel picks who gives each clue.":g===p?" You run this round from your phone.":"");v.go=spun()?"Spin the wheel":g===p||!live(g)?"Start the round":""}
+    else if(S.phase==="final"){v.head=S.winner?(winners().length===1?winners()[0]+" wins!":winText()):"That's the game!";v.text=`You finished with ${v.total} point${v.total===1?"":"s"}.`;v.go=S.winner?"":"Announce the winner"}
+    else if(Q&&Q.stage==="spin"){v.head="Watch the wheel!";v.text=R().imp?"It's picking who guesses.":"It's picking who gives the clue."}
+    else if(Q&&Q.type==="imp")impView(p,Q,d,gn,v)
+    else if(Q&&Q.by===p.id){Object.assign(v,{mode:"give",type:Q.type,stage:Q.stage,clue:Q.clue,qid:S.turns+"."+Q.id,title:d.t,by:d.by||"",kind:KIND[d.k],d:Q.d,left:Q.end?Math.max(0,Q.end-Date.now()):0,pic:!!pic,round:R().name,
+        judge:toJudge().sort((a,b)=>a.t-b.t).map(b=>({n:b.n,name:(P(b.p)||{}).name,x:b.x,hint:looksRight(b.x,d)})),typing:openBuzz().filter(b=>!b.x).map(b=>(P(b.p)||{}).name),done:Q.buzz.filter(b=>b.ok!==null&&b.x).map(b=>({n:b.n,name:(P(b.p)||{}).name,x:b.x,ok:b.ok}))});
+      if(Q.type==="lang")v.lines=d.tr.slice(0,Q.clue);
+      if(Q.type==="words"){v.forb=FORB[d.id];v.foul=!!Q.foul}
+      v.hosted=!R().who;if(Q.type==="first"||Q.stage==="reveal"&&p.host)v.yt=ytFor(d);
+      if(Q.type==="cover"&&Q.stage==="prep")v.find="https://www.google.com/search?udm=2&q="+encodeURIComponent(d.t+" "+d.by.replace(/[“”]/g,"")+" album cover");
+            if(Q.stage==="reveal"){v.pts=turnPts()[p.id]||0;v.go=nextLabel();v.hold=Date.now()<=Q.at}
+      if(full){v.ink=ink;v.emoji=Q.emoji}}
+    else if(Q){const mine=Q.buzz.filter(b=>b.p===p.id),last=mine[mine.length-1];v.qid=S.turns+"."+S.ti+"."+S.r;v.who=gn;
+      if(Q.stage==="reveal"){if(p.host)v.yt=ytFor(d);if(Q.type==="words"){v.forb=FORB[d.id];v.foul=!!Q.foul;v.canFoul=!!p.host}v.mode="reveal";v.title=d.t;v.pts=turnPts()[p.id]||0;v.go=!live(g)?nextLabel():"";v.hold=Date.now()<=Q.at;v.cont=v.go?"":gn}
+      else if(Q.stage==="prep"){v.head=R().who?`${gn} is up`:"Get ready!";v.text="Get ready to buzz in."}
+      else if(last&&last.ok)v.mode="right";
+      else if(last&&last.ok===null){v.mode=last.x?"sent":"type";v.x=last.x;v.left=Math.max(0,last.t+TYPE_SECS*1000-Date.now())}
+      else if(canBuzz(p)){v.mode="buzz";v.no=last?last.x:"";v.kind=KIND[d.k];v.left=Q.end?Math.max(0,Q.end-Date.now()):0}
+      else{v.head="Time's up!";v.text=`${gn} is checking the last answers.`}}
+    return v}
+  const post=ms=>ms.length&&fetch("/down",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(ms)}).catch(()=>{});
+  let sendQ=Promise.resolve();const down=ms=>{sendQ=sendQ.then(()=>post(ms))},tell=(cid,d)=>down([{to:cid,d}]);
+  const pushAll=()=>down(S.players.filter(live).map(p=>({to:p.cid,d:{t:"view",v:phoneView(p)}})));
+
+  function nextLabel(){return S.ti<S.len-1?(spun()?"Spin the wheel":"Next one"):S.r<rounds().length-1?"Next round":"Finish"}
+  const $=id=>document.getElementById(id);
+  app.innerHTML=`<div class="desk">
+   <header><h1>Name That Carol</h1><button class="btn go" data-a="single" id="full">Back to full screen</button><button class="btn" data-a="new">New game</button></header>
+   <div><div class="stage preview" id="pv"></div><p class="ans" id="ans" role="status"></p><div class="startbox" id="startbox"><button class="btn go big" data-a="single">Start the game</button><p>Goes full screen and shows the join code. After that, everything happens on your phones. Press Esc to come back here.</p></div><h2>Players</h2><ul class="ppl" id="ppl"></ul>
+     <details style="margin-top:22px"><summary>Phones can't connect?</summary><p class="hint">Check that every phone is on the same Wi-Fi as this PC, not mobile data or a guest network. If Windows asked about network access and you chose Cancel, open Windows Security, then Firewall &amp; network protection, then Allow an app through firewall, and tick NameThatCarol for your network type.</p><p class="hint" id="ipw">Still stuck? Try another address: <select id="ipsel" aria-label="Network address"></select></p></details></div>
+   <div id="setup"><section class="stp"><h2>1. Connect the TV</h2><p>Mirror this PC to the TV, then make sure the sound comes out of the TV.</p><button class="btn" data-a="beep">Test the sound</button></section>
+     <section class="stp"><h2>2. Pick the rounds</h2><p id="s2"></p><div class="rs" id="rs"></div><div class="opt"><label>Seconds per song<select data-n="secs"><option>10</option><option>15</option><option>20</option><option>30</option></select></label><label>Drawing time<select data-n="dsecs"><option>15</option><option>20</option><option>30</option><option>45</option></select></label><label class="mus"><input type="checkbox" id="mus"> Music while people join</label></div></section></div></div><div class="stage full" id="one" hidden></div>`;
+  function render(){save();const v=view();drawStage($("pv"),v);if(single)drawStage($("one"),v);const lob=S.phase==="lobby";
+    $("ans").textContent=msg;$("setup").hidden=$("startbox").hidden=!lob;$("full").hidden=lob;
+    const n=crew().length||3,c=rounds().reduce((a,x)=>a+(x.imp?n+1:x.n||n),0);$("s2").textContent=`With a host and ${n} other${n===1?"":"s"}, that's ${c} turns, about ${Math.max(5,Math.round(rounds().reduce((a,x)=>a+(x.imp?n+1:x.n||n)*(x.imp?2.5:x.who?1.5:1),0)/5)*5)} minutes.`;document.querySelectorAll("[data-n]").forEach(e=>e.value=S[e.dataset.n]);
+    if(!$("rs").firstChild)$("rs").innerHTML=ROUNDS.map((x,i)=>`<label><input type="checkbox" data-r="${i}">${x.name}</label>`).join("");
+    document.querySelectorAll("[data-r]").forEach(c=>c.checked=S.on[c.dataset.r]);
+    $("mus").checked=S.music;$("ppl").innerHTML=S.players.map(p=>`<li>${esc(p.name)}${p.host?" (host)":""}${live(p)?"":", away"}</li>`).join("")||"<li>Nobody yet</li>";$("ipw").hidden=ips.length<2;pushAll()}
+  const step=()=>{S.step++};
+
+  /* time's up: anyone who has already buzzed may finish, then the answer shows */
+  function timeUp(){const Q=q();Q.end=0;if(openBuzz().length)Q.d="late";else{reveal();return}sfx("time")}
+  const qMs=()=>(S.secs+5)*1000;
+  function lastGuess(){const Q=q();Q.d="read";Q.end=Date.now()+S.secs*2000;sfx("clue")}
+  function answered(x){const Q=q(),p=target();if(p){(Q.ans[p.id]=Q.ans[p.id]||[]).push(x);const n=Q.team.length;Q.asked+=(Q.team.indexOf(p.id)-Q.asked%n+n)%n+1}Q.again=false;if(!p||Q.asked>=Q.team.length*ASKS)lastGuess();else Q.end=Date.now()+qMs()}
+  function begin(){const Q=q(),now=Date.now();Q.stage="play";step();
+    if(Q.type==="draw"){ink=[];Q.d="draw";Q.end=now+S.dsecs*1000}else if(Q.type==="first"){Q.d="cue";Q.end=0}else if(Q.type==="imp"){Q.d="look";Q.end=now+10000}else{Q.d="run";Q.end=now+S.secs*1000}
+    if(Q.type==="audio")clueSound();else sfx("go")}
+  const cheer=()=>q().type==="imp"?q().win:good().length>0;
+  function reveal(){const Q=q();if(!Q||Q.stage!=="play")return;Q.buzz=Q.buzz.filter(b=>b.ok!==null);Q.stage="reveal";Q.end=0;Q.at=Date.now()+2000;S.used.push(Q.id);step();const d=item(Q.id);if(d.n)tune(d,"short");else{hush();sfx(cheer()?"tada":"aww")}}
+  function clueSound(){const Q=q();if(Q&&Q.type==="audio"&&Q.stage==="play")tune(item(Q.id),["rev","intro","short"][Q.clue-1])}
+  function advance(){ /* the one "carry on" button */
+    showQR=false;if(S.phase==="lobby")hush();
+    if(S.phase==="lobby"){if(!HP()||!crew().length||!rounds().length)return;S.turns=0;plan();startRound(0)}
+    else if(S.phase==="round"){S.phase="turn";startTurn()}
+    else if(S.phase==="turn"&&(!q()||q().stage==="reveal")){hush();bank();nextTurn()}
+    else if(S.phase==="final"&&!S.winner){S.winner=true;boxAt=Date.now()+4500}else return;
+    step()}
+  function nextTurn(){S.ti++;
+    if(S.ti<S.len){S.phase="turn";startTurn()}else if(S.r<rounds().length-1)startRound(S.r+1);else{S.phase="final";S.winner=false;S.ti=0}}
+  let shown=false;
+  setInterval(()=>{const Q=q();if(!Q)return;const now=Date.now();let ch=false;
+    if(Q.stage==="reveal"){const ok=now>Q.at;if(ok!==shown){shown=ok;render()}return}
+    shown=false;
+    if(Q.stage==="spin"){if(now>=Q.at&&(!R().imp||single)){delete Q.seg;if(R().imp)begin();else Q.stage="prep";step();sfx("picked");render()}return}
+    if(Q.stage==="prep"){if(R().imp&&single&&now>=Q.at){begin();render()}return}
+    const n=Q.buzz.length;Q.buzz=Q.buzz.filter(b=>b.ok!==null||b.x||now<b.t+TYPE_SECS*1000+800);if(Q.buzz.length!==n)ch=true;
+    if(allGot())reveal();
+    else if(Q.d==="late"){if(!openBuzz().length)reveal()}
+    else if(Q.end&&now>=Q.end){ch=true;
+      if(Q.d==="read"){Q.win=false;reveal()}
+      else if(Q.d==="look"){Q.d="qa";Q.end=now+qMs();sfx("go")}
+      else if(Q.d==="qa"){sfx("time");answered("-")} /* too slow: on to the next person */
+      else if(Q.d==="draw"){Q.d="guess";Q.end=now+S.secs*1000;sfx("clue")}
+      else if(Q.type==="first"&&Q.clue<3){Q.clue++;Q.d="cue";Q.end=0;step();sfx("clue")}
+      else timeUp()}
+    else if(Q.end&&STEPS[Q.type]){const c=Math.min(3,1+Math.floor((S.secs*1000-(Q.end-now))/(S.secs*1000/3)));if(c>Q.clue){Q.clue=c;ch=true;clueSound()}}
+    if(ch||Q.stage==="reveal")render()},120);
+
+  /* ---------- Messages from phones ---------- */
+  function setHost(p){S.players.forEach(x=>x.host=x===p);if(S.phase==="lobby")return;if(q()&&!spun()&&q().stage!=="reveal"){q().by=p.id;q().buzz=q().buzz.filter(b=>b.p!==p.id)}step()}
+  function hello(cid,d){const name=String(d.name||"").replace(/\s+/g," ").trim().slice(0,16);if(!name)return;
+    let p=S.players.find(x=>x.cid===cid);const same=S.players.find(x=>x!==p&&x.name.toLowerCase()===name.toLowerCase());
+    if(d.host&&HP()&&HP()!==p&&HP()!==same&&live(HP())){tell(cid,{t:"no",why:`${HP().name} is already the host. Join without ticking the box.`});return}
+    if(same&&live(same)){tell(cid,{t:"no",why:`${name} is already playing. Pick another name.`});return}
+    if(!p&&same)p=same;
+    if(!p){if(S.players.length>=12){tell(cid,{t:"no",why:"The game is full."});return}p={id:"p"+rid(),name};S.players.push(p);p.host=false;if(single)sfx("join")}
+    p.cid=cid;p.name=name;if(d.host)setHost(p);online.add(cid);render();tell(cid,{t:"view",v:phoneView(p,true)})}
+  const onlyEmoji=t=>[...new Intl.Segmenter("en",{granularity:"grapheme"}).segment(String(t))].map(s=>s.segment).filter(s=>/\p{Extended_Pictographic}|\p{Regional_Indicator}{2}/u.test(s)&&!/[\p{L}\p{N}]/u.test(s)).slice(0,24).join("");
+  const okNum=(n,max)=>Number.isFinite(n)&&n>=0&&n<=max,INKS=["#1a1a1a","#c8202f","#1f7a45","#2360c4","#8a5a2b"];
+  function takeInk(d){for(const o of Array.isArray(d.o)?d.o.slice(0,200):[]){if(!o||!okNum(o.n,500))continue;if(o.cut){ink.length=Math.min(ink.length,o.n);continue}
+      if(!Array.isArray(o.p)||!INKS.includes(o.c)||o.p.length%2||!o.p.every(n=>okNum(n,1000)))continue;
+      if(o.n===ink.length)ink.push({c:o.c,w:12,p:[]});const s=ink[o.n];if(s&&s.p.length<8000)s.p.push(...o.p)}paintInk()}
+  function give(p,d){const Q=q(),a=d.a;
+    if(a==="ink"){if(Q.type==="draw"&&Q.d==="draw")takeInk(d);return}
+    if(a==="emoji"){if(Q.type==="emoji"&&Q.stage!=="reveal"){Q.emoji=onlyEmoji(d.v);render()}return}
+    if(a==="judge"){const b=Q.buzz.find(b=>b.n===d.n);if(!b||!b.x)return;b.ok=d.v===null?null:!!d.v;if(Q.stage==="play"&&b.ok)sfx("right");else if(Q.stage==="play"&&b.ok===false)sfx("wrong");if(allGot()&&Q.stage==="play")reveal();render();return}
+    if(d.s!==S.step){render();return} /* a second tap on an old screen does nothing */
+    if(a==="dontknow"&&Q.stage==="prep"){const m=S.plan.find(m=>m.id===Q.id&&m.done),old=Q.id;(S.skip[p.id]=S.skip[p.id]||[]).push(old);S.q=deal(p);step();
+      if(m){const later=rounds().slice(S.r+1).map(z=>z.type).filter(x=>MUST.find(z=>z.id===old).in.includes(x));if(S.ti<S.len-1)Object.assign(m,{ti:S.ti+1,done:0});else if(later.length)Object.assign(m,{type:later[0],ti:0,done:0})}}
+    else if(a==="pic"&&Q.type==="cover"&&Q.stage==="prep"&&/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(d.v||"")){pic=d.v;Q.n=rid();step()}
+    else if(a==="start"&&Q.stage==="prep"&&single&&(Q.type!=="cover"||pic)&&(Q.type!=="emoji"||Q.emoji))begin();
+    else if(a==="played"&&Q.stage==="play"&&Q.d==="cue"){Q.d="run";Q.end=Date.now()+S.secs*1000;step()}
+    else if(a==="reveal"&&Q.stage==="play")reveal();
+    render()}
+  function onMsg(cid,d){if(!d||typeof d!=="object")return;if(d.t==="hi"){hello(cid,d);return}
+    const p=S.players.find(x=>x.cid===cid);if(!p){tell(cid,{t:"who"});return}const Q=q();
+    if(d.t==="buzz"){if(canBuzz(p)){Q.buzz.push({n:++S.bn,p:p.id,t:Date.now(),x:"",ok:null});sfx("buzz")}render()}
+    else if(d.t==="answer"){const b=Q&&Q.stage==="play"&&Q.buzz.find(b=>b.p===p.id&&b.ok===null&&!b.x),x=String(d.x||"").trim().slice(0,60);if(b&&x){b.x=x;if(!R().who&&looksRight(x,item(Q.id))){b.ok=true;sfx("right");if(allGot())reveal()}}render()}
+    else if(d.t==="impguess"||d.t==="impswap"||d.t==="impans"||d.t==="impagain"||d.t==="impready"){
+      if(Q&&Q.type==="imp"&&Q.stage==="play"){const x=String(d.x||"").replace(/\s+/g," ").trim().slice(0,60),me=Q.by===p.id,on=Q.team.includes(p.id);
+        if(d.t==="impguess"){if(me&&Q.d==="read"&&x){Q.guess=x;Q.win=looksRight(x,item(Q.id));reveal()}}
+        else if(d.t==="impready"){if(me&&Q.d==="qa")lastGuess()}
+        else if(d.t==="impans"){if(Q.d==="qa"&&target()===p&&d.n===Q.asked&&["y","n","s"].includes(d.v)){answered(d.v);sfx("buzz")}}
+        else if(d.t==="impagain"){if(Q.d==="qa"&&on&&d.n===Q.asked){Q.again=true;Q.end=Date.now()+qMs();sfx("wrong")}}
+        else if(on&&(Q.d==="look"||Q.d==="qa"&&!Q.asked)){(S.skip[p.id]=S.skip[p.id]||[]).push(Q.id);Q.id=pick(p);Q.ans={};Q.again=false;Q.d="look";Q.end=Date.now()+10000}}
+      render()}
+    else if(d.t==="give"){if(Q&&Q.by===p.id&&Q.type!=="imp"&&Q.stage!=="spin")give(p,d)}
+    else if(d.t==="go"){if(d.s===S.step&&single&&phoneView(p).go&&!phoneView(p).hold)advance();render()}
+    else if(d.t==="fix"){const id=d.v;
+      if(d.a==="qr")showQR=!showQR;
+      else if(d.a==="rule"){if(p.host&&Q&&Q.type==="imp"&&Q.stage==="reveal")Q.win=!Q.win}
+      else if(d.a==="foul"){if(p.host&&Q&&Q.type==="words"&&Q.stage==="reveal")Q.foul=!Q.foul}
+      else if(d.a==="host"){if(!live(HP())||HP()===p)setHost(p)}
+      else if((d.a==="plus"||d.a==="minus")&&P(id))S.pts[id]=(S.pts[id]||0)+(d.a==="plus"?1:-1);
+      else if(d.a==="skip"&&S.phase==="turn"&&d.s===S.step){hush();if(spun()&&Q&&Q.stage!=="reveal"){(R().imp?S.gcnt:S.cnt)[Q.by]--;startTurn()}else{bank();nextTurn()}step()}
+      else if(d.a==="drop"&&P(id)){const x=P(id);if(x===p&&x.host&&S.phase!=="lobby")return;const was=S.phase==="turn"&&spun()&&Q&&(Q.by===id||Q.imp===id);if(Q&&Q.team)Q.team=Q.team.filter(i=>i!==id||Q.stage==="reveal");S.players=S.players.filter(y=>y!==x);online.delete(x.cid);tell(x.cid,{t:"no",why:"You were removed from the game."});if(x.host&&S.phase!=="lobby"&&p!==x)setHost(p);if(Q)Q.buzz=Q.buzz.filter(b=>b.p!==id);
+        if(!crew().length)Object.assign(S,fresh());else if(was){if(Q.stage==="reveal"){bank();nextTurn()}else startTurn();step()}}
+      render()}}
+  /* a music box plays while people join, and again at the end */
+  let box=0,boxing=false;setInterval(async()=>{if(!single||!S.music||src||boxing||!(S.phase==="lobby"||S.phase==="final"&&S.winner&&Date.now()>boxAt))return;boxing=true;const L=["jingle","deck","wish","joy"];await tune(item(L[box++%L.length]),"box",.4);boxing=false},900);let boxAt=0;
+  let gone=false;const es=new EventSource("/tv/events");
+  es.onmessage=e=>{const m=JSON.parse(e.data);
+    if(m.t==="roster"){online=new Set();down(m.ids.map(to=>({to,d:{t:"who"}})));render()}
+    else if(m.t==="replaced"){gone=true;es.close();document.body.innerHTML='<p style="padding:40px;font-size:24px">The game is open in another tab. Close this one.</p>'}
+    else if(m.t==="bye"){if(online.delete(m.id))render()}
+    else if(m.t==="msg")onMsg(m.id,m.d)};
+  es.onerror=()=>{if(!gone){msg="Lost the connection to the NameThatCarol program. Check that its window is still open.";render()}};
+  es.onopen=()=>{msg="";render()};
+  const setIP=x=>{ip=x;joinURL=x?`http://${x}:${port}`:"";render()};
+  const info=()=>fetch("/info").then(r=>r.json()).then(j=>{port=j.port;if(JSON.stringify(j.ips)!==JSON.stringify(ips)){ips=j.ips;$("ipsel").innerHTML=ips.map(x=>`<option>${esc(x)}</option>`).join("");let w="";try{w=localStorage.getItem("carol-ip")}catch(e){}const c=ips.includes(ip)?ip:ips.includes(w)?w:ips[0]||"";$("ipsel").value=c;setIP(c)}}).catch(()=>{});
+  $("ipsel").onchange=e=>{try{localStorage.setItem("carol-ip",e.target.value)}catch(x){}setIP(e.target.value)};
+  info();setInterval(info,10000);
+  const A={single(){if(!rounds().length){msg="Choose at least one round first.";render();return}single=true;msg="";$("one").hidden=false;audio();render();document.documentElement.requestFullscreen().catch(()=>{})},beep(){sfx("tada")},
+    "new"(){if(!confirm("Clear the scores and go back to the start? Everyone stays joined."))return;hush();Object.assign(S,fresh());ink=[];pic=null;step();render()}};
+  const leave=()=>{single=false;hush();$("one").hidden=true;render()};
+  document.addEventListener("fullscreenchange",()=>{if(!document.fullscreenElement&&single)leave()});
+  app.addEventListener("click",e=>{const b=e.target.closest("[data-a]");if(b)A[b.dataset.a]()});
+  app.addEventListener("change",e=>{const r=e.target.dataset.r;if(r!==undefined&&S.phase==="lobby"){S.on[r]=e.target.checked;render()}if(e.target.id==="mus"){S.music=e.target.checked;if(!S.music)hush();render()}const n=e.target.dataset.n;if(n){S[n]=+e.target.value;render()}});
+  addEventListener("keydown",e=>{if(single&&e.key==="Escape")leave()});
+  animate($("one"));render();
+}
+
+</script>
+</body>
+</html>
