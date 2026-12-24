@@ -1,0 +1,13 @@
+{
+  "title": "Trap Tank",
+  "by": "James",
+  "tagline": "Burglars hit the house at midnight. Pitch your trap. Only one gets built.",
+  "description": "Home alone on Christmas Eve, every player is handed a room of the house and three bits of junk. Draw a trap on your phone, then pitch it out loud to the Den while the TV replays your drawing and everyone heckles with reactions. The Den votes, and only first place gets built, just in time for the burglars.",
+  "players": [3, 10],
+  "minutes": 20,
+  "accent": "#E63946",
+  "tags": ["drawing", "christmas", "pitching"],
+  "added": "2026-12-24",
+  "tv": "tv",
+  "phone": ""
+}

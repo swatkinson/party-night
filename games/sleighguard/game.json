@@ -1,0 +1,13 @@
+{
+  "title": "Sleighguard",
+  "by": "James",
+  "tagline": "Ride a reindeer, blast the Coal Baron's crew, and get Santa home in one piece.",
+  "description": "Santa's reindeer are out on escort duty, so the sleigh flies on a candy-cane rocket and you're the elf commandos riding alongside. A co-op bullet hell for non-gamers: drag your phone to fly, your blaster fires by itself. Take hits for Santa, grab presents, and beat the Coal Baron before he turns Christmas into coal.",
+  "players": [1, 8],
+  "minutes": 10,
+  "accent": "#D62839",
+  "tags": ["action", "christmas", "co-op"],
+  "added": "2026-12-24",
+  "tv": "tv",
+  "phone": ""
+}

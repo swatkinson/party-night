@@ -1,0 +1,314 @@
+[
+  {
+    "file": "spy-x-family.jpg",
+    "anime": "Spy x Family",
+    "character": "Anya Forger",
+    "w": 839,
+    "h": 900,
+    "hat": {
+      "x": 0.588,
+      "y": 0.11,
+      "r": 0.23
+    },
+    "source": "https://x.com/_tatsuyaendo_/status/2003744025401290880"
+  },
+  {
+    "file": "frieren.jpg",
+    "anime": "Frieren",
+    "character": "Frieren",
+    "w": 352,
+    "h": 720,
+    "hat": {
+      "x": 0.357,
+      "y": 0.145,
+      "r": 0.337
+    },
+    "source": "https://x.com/Anime_Frieren/status/2003752522423718082"
+  },
+  {
+    "file": "dragon-ball.jpg",
+    "anime": "Dragon Ball",
+    "character": "Goku",
+    "w": 1280,
+    "h": 886,
+    "hat": {
+      "x": 0.371,
+      "y": 0.188,
+      "r": 0.075
+    },
+    "source": "https://x.com/DB_official_en/status/1871468152649085030"
+  },
+  {
+    "file": "naruto.jpg",
+    "anime": "Naruto",
+    "character": "Sasuke Uchiha",
+    "w": 417,
+    "h": 900,
+    "hat": {
+      "x": 0.384,
+      "y": 0.341,
+      "r": 0.082
+    },
+    "source": "https://x.com/NARUTO_info_en/status/2003963931367489630"
+  },
+  {
+    "file": "bleach.jpg",
+    "anime": "Bleach",
+    "character": "Sosuke Aizen",
+    "w": 900,
+    "h": 900,
+    "hat": {
+      "x": 0.52,
+      "y": 0.3,
+      "r": 0.2
+    },
+    "source": "https://x.com/BLEACHanimation/status/1871548885631418852"
+  },
+  {
+    "file": "kaiju-no-8.jpg",
+    "anime": "Kaiju No. 8",
+    "character": "Kafka Hibino (Kaiju No. 8 form)",
+    "w": 744,
+    "h": 738,
+    "hat": {
+      "x": 0.44,
+      "y": 0.104,
+      "r": 0.2
+    },
+    "source": "https://x.com/KaijuNo8_O_EN/status/2004280992014782848"
+  },
+  {
+    "file": "quintessential-quintuplets.jpg",
+    "anime": "The Quintessential Quintuplets",
+    "character": "Ichika Nakano",
+    "w": 1280,
+    "h": 654,
+    "hat": {
+      "x": 0.585,
+      "y": 0.097,
+      "r": 0.082
+    },
+    "source": "https://x.com/5Hanayome_anime/status/2003843228676792626"
+  },
+  {
+    "file": "jujutsu-kaisen.jpg",
+    "anime": "Jujutsu Kaisen",
+    "character": "Megumi Fushiguro",
+    "w": 819,
+    "h": 900,
+    "hat": {
+      "x": 0.8,
+      "y": 0.042,
+      "r": 0.1
+    },
+    "source": "https://x.com/MAPPA_Info/status/2004024332591550623"
+  },
+  {
+    "file": "my-hero-academia.jpg",
+    "anime": "My Hero Academia",
+    "character": "Izuku Midoriya (Deku)",
+    "w": 1280,
+    "h": 819,
+    "hat": {
+      "x": 0.67,
+      "y": 0.458,
+      "r": 0.17
+    },
+    "source": "https://x.com/heroaca_anime/status/1738756381300469827"
+  },
+  {
+    "file": "lycoris-recoil.jpg",
+    "anime": "Lycoris Recoil",
+    "character": "Chisato Nishikigi",
+    "w": 1000,
+    "h": 707,
+    "hat": {
+      "x": 0.845,
+      "y": 0.37,
+      "r": 0.16
+    },
+    "source": "https://x.com/LYCO_RECO/status/1606987490531110918"
+  },
+  {
+    "file": "one-piece.jpg",
+    "anime": "One Piece",
+    "character": "Tony Tony Chopper",
+    "w": 677,
+    "h": 900,
+    "hat": {
+      "x": 0.41,
+      "y": 0.57,
+      "r": 0.22
+    },
+    "source": "https://x.com/OPcom_info/status/1606303736346726401"
+  },
+  {
+    "file": "pokemon.jpg",
+    "anime": "Pokémon",
+    "character": "Pikachu",
+    "w": 649,
+    "h": 900,
+    "hat": {
+      "x": 0.69,
+      "y": 0.49,
+      "r": 0.11
+    },
+    "source": "https://x.com/Pokemon/status/1606771707989082115"
+  },
+  {
+    "file": "takagi-san.jpg",
+    "anime": "Teasing Master Takagi-san",
+    "character": "Takagi",
+    "w": 635,
+    "h": 900,
+    "hat": {
+      "x": 0.72,
+      "y": 0.21,
+      "r": 0.28
+    },
+    "source": "https://x.com/Y6W9v/status/1606621028293439489"
+  },
+  {
+    "file": "oshi-no-ko.jpg",
+    "anime": "Oshi no Ko",
+    "character": "Ai Hoshino",
+    "w": 843,
+    "h": 900,
+    "hat": {
+      "x": 0.54,
+      "y": 0.097,
+      "r": 0.16
+    },
+    "source": "https://x.com/anime_oshinoko/status/1606605612208427009"
+  },
+  {
+    "file": "detective-conan.jpg",
+    "anime": "Detective Conan",
+    "character": "Professor Agasa",
+    "w": 1280,
+    "h": 865,
+    "hat": {
+      "x": 0.666,
+      "y": 0.114,
+      "r": 0.106
+    },
+    "source": "https://x.com/gamf_staff/status/1871209152053219566"
+  },
+  {
+    "file": "k-on.jpg",
+    "anime": "K-On!",
+    "character": "Yui Hirasawa",
+    "w": 885,
+    "h": 900,
+    "hat": {
+      "x": 0.53,
+      "y": 0.13,
+      "r": 0.19
+    },
+    "source": "https://k-on.fandom.com/wiki/File:Santa_Yui.png"
+  },
+  {
+    "file": "haruhi-suzumiya.jpg",
+    "anime": "Haruhi Suzumiya",
+    "character": "Mikuru Asahina",
+    "w": 818,
+    "h": 900,
+    "hat": {
+      "x": 0.17,
+      "y": 0.16,
+      "r": 0.09
+    },
+    "source": "https://haruhi.fandom.com/wiki/File:Santa_cosplay.jpg"
+  },
+  {
+    "file": "sword-art-online.jpg",
+    "anime": "Sword Art Online",
+    "character": "Asuna",
+    "w": 1270,
+    "h": 900,
+    "hat": {
+      "x": 0.77,
+      "y": 0.08,
+      "r": 0.16
+    },
+    "source": "https://swordartonline.fandom.com/wiki/File:Asuna,_Koharu,_Mater,_and_Yuuki_Christmas_2019_Event_IF.png"
+  },
+  {
+    "file": "lucky-star.jpg",
+    "anime": "Lucky Star",
+    "character": "Konata Izumi",
+    "w": 853,
+    "h": 480,
+    "hat": {
+      "x": 0.4,
+      "y": 0.16,
+      "r": 0.17
+    },
+    "source": "https://www.animeherald.com/2010/12/06/herald-views-lucky-star-various-ways-to-spend-xmas-eve/"
+  },
+  {
+    "file": "toradora.jpg",
+    "anime": "Toradora!",
+    "character": "Yusaku Kitamura",
+    "w": 964,
+    "h": 450,
+    "hat": {
+      "x": 0.51,
+      "y": 0.241,
+      "r": 0.12
+    },
+    "source": "https://mageinabarrel.com/2014/12/24/toradora-episode-19-the-christmas-episode"
+  },
+  {
+    "file": "kaguya-sama.jpg",
+    "anime": "Kaguya-sama: Love Is War",
+    "character": "Kaguya Shinomiya",
+    "w": 670,
+    "h": 900,
+    "hat": {
+      "x": 0.366,
+      "y": 0.167,
+      "r": 0.11
+    },
+    "source": "https://otakumode.com/news/636bd73c305b7d00281d0b04/Kaguya-sama-Gets-Into-the-Holiday-Spirit-With-New-Film-Visuals!"
+  },
+  {
+    "file": "wind-breaker.jpg",
+    "anime": "Wind Breaker",
+    "character": "Hayato Suo",
+    "w": 869,
+    "h": 900,
+    "hat": {
+      "x": 0.21,
+      "y": 0.29,
+      "r": 0.16
+    },
+    "source": "https://x.com/winbre_sakura/status/2004026283936931995"
+  },
+  {
+    "file": "call-of-the-night.jpg",
+    "anime": "Call of the Night",
+    "character": "Nazuna Nanakusa",
+    "w": 637,
+    "h": 900,
+    "hat": {
+      "x": 0.68,
+      "y": 0.2,
+      "r": 0.09
+    },
+    "source": "https://x.com/sw_8a6u/status/1606593191675064327"
+  },
+  {
+    "file": "chibi-maruko-chan.jpg",
+    "anime": "Chibi Maruko-chan",
+    "character": "Maruko (Momoko Sakura)",
+    "w": 600,
+    "h": 412,
+    "hat": {
+      "x": 0.31,
+      "y": 0.26,
+      "r": 0.12
+    },
+    "source": "https://x.com/tweet_maruko/status/2003994114162151535"
+  }
+]

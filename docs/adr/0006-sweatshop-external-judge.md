@@ -1,6 +1,6 @@
 # 6. Santa's Sweatshop may call an outside decision model
 
-Date: 2026-12-24 · Status: accepted
+Date: 2026-12-24 · Status: accepted; extended to every game by 0007
 
 ## Context
 Games must be self-contained: no outside services at runtime and no secrets. Santa's Sweatshop has to rate how well a player's gift tag matches a toy name by meaning ("shitter on wheels" for a toilet race car is Great), which word matching can't do. Having players vote was the alternative, but it slows down every reveal and people vote for their own work.
