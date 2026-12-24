@@ -6,7 +6,7 @@
 // preview (which Apple cuts around the hook) through this server: `audio/<id>` looks up the preview,
 // downloads it once and keeps it in ctx.dataDir, so a song only ever leaves Apple once. The TV then
 // finds the loudest stretch (the chorus) and plays it straight, backwards, muffled, slowed and so on
-// with Web Audio. See docs/adr/0007-taylor-apple-previews.md.
+// with Web Audio. See docs/adr/0008-taylor-apple-previews.md.
 const express = require('express');
 const fs = require('fs');
 const path = require('path');
