@@ -58,7 +58,7 @@
     $('hDesc').textContent = g.description;
     $('hChips').innerHTML = (isNew(g) ? '<li class="new">New</li>' : '') +
       `<li class="author">${esc(g.by)}</li>` +
-      [players(g.players), `~${g.minutes} min`, ...g.tags].map((t) => `<li>${esc(t)}</li>`).join('');
+      [players(g.players), `~${g.minutes} min`, ...(g.controllers ? ['🎮 Controllers'] : []), ...g.tags].map((t) => `<li>${esc(t)}</li>`).join('');
     $('hPlay').href = g.tv;
     $('hJoin').href = g.join;
     const on = bdFlip ? $('bdA') : $('bdB');

@@ -73,7 +73,7 @@ function createServer({ port = Number(process.env.PORT) || 8400, publicUrl = pro
     .sort((a, b) => b.added.localeCompare(a.added) || a.title.localeCompare(b.title))
     .map((m) => ({
       slug: m.slug, title: m.title, by: m.by, tagline: m.tagline, description: m.description,
-      players: m.players, minutes: m.minutes, accent: m.accent, tags: m.tags || [], added: m.added,
+      players: m.players, minutes: m.minutes, accent: m.accent, tags: m.tags || [], controllers: !!m.controllers, added: m.added,
       tv: `${m.base}/${m.tvPath}`, join: `/join?game=${m.slug}`, phonePath: m.phonePath, cover: `/covers/${m.slug}.svg`,
     }));
 
