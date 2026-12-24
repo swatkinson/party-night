@@ -1,0 +1,27 @@
+// __TITLE__ — tests. Run with `npm test`. They boot the hub with only this game and play through it
+// with fake phones and a fake TV over Socket.IO. Add a test for each rule the game has.
+const test = require('node:test');
+const assert = require('node:assert');
+const { startHub, connect } = require('../../../test/helpers');
+
+test('__SLUG__: players join, the VIP starts, taps count', async (t) => {
+  const hub = await startHub({ only: ['__SLUG__'] });
+  t.after(hub.close);
+  const tv = await connect(hub, '__SLUG__');
+  await tv.call('tv:hello');
+  const a = await connect(hub, '__SLUG__');
+  const b = await connect(hub, '__SLUG__');
+  t.after(() => [tv, a, b].forEach((s) => s.close()));
+
+  assert.ok((await a.call('join', { name: 'Ana' })).id);
+  assert.ok((await b.call('join', { name: 'Ben' })).id);
+  assert.match((await b.call('join', { name: 'ana' })).error || '', /already/);
+
+  assert.ok((await b.call('start')).error, 'only the VIP can start');
+  await a.call('start');
+  await b.call('tap');
+  await b.call('tap');
+  const s = await tv.next('state', (st) => st.taps === 2);
+  assert.strictEqual(s.phase, 'playing');
+  assert.strictEqual(s.players.find((p) => p.name === 'Ben').score, 2);
+});

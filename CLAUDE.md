@@ -1,0 +1,94 @@
+# Party Night — instructions for coding agents
+
+Party Night is a collection of party games played on a TV with phones as controllers. It is live at **https://party.swatkinson.com**. The menu at `/` lists every game, and each game lives under its own path (`/dialedin`, `/carol`, …). Spencer and his brother James use this repo to make new games by asking an agent like you. **A merged PR deploys to the live site within a few minutes**, so the work has to be complete and tested before it lands.
+
+Read `CONTEXT.md` for the vocabulary (TV, phone, VIP, room, …) and `docs/adr/` for why things are built this way.
+
+## How the repo works
+
+```
+server.js            the hub: discovers games/*, mounts each at /<slug>, serves the menu
+lib/                 helpers games may use: socket.js (Socket.IO), qr.js (join QR), games.js (validation)
+hub/public/          the menu (Big Picture-style home + "All games" library). Driven by /api/games
+games/<slug>/        one folder per game: the only place a new game's code goes
+templates/game/      the starter game that `npm run new-game` copies
+test/                hub tests + helpers (startHub, connect) for game tests
+scripts/             check-games, run-tests, new-game, deploy (deploy is CI-only)
+.github/workflows/   CI: check + test on every PR; on main, deploy to the server
+```
+
+One Node process (Node 20, Express 4, Socket.IO 4) runs every game. There is no build step and no bundler: pages are plain HTML, CSS and JavaScript served as they are. Do not add a framework, TypeScript or a build step to a game.
+
+## The game contract
+
+A game is a folder `games/<slug>/`. The slug is the URL (`/<slug>/`), so use lowercase letters, digits and dashes, short and memorable (`hot-takes`, not `my-new-game-2`). It must contain:
+
+| File | What it is |
+|---|---|
+| `game.json` | Menu info: `title`, `by`, `tagline` (≤90 chars), `description` (≤400), `players` `[min, max]`, `minutes`, `accent` `#rrggbb`, `tags`, `added` (YYYY-MM-DD), `tv` and `phone` paths relative to the game (normally `"tv"` and `""`). |
+| `cover.svg` | Portrait cover art, `viewBox="0 0 600 900"`. See *Cover art*. |
+| `server.js` | `module.exports = { setup }`, where `setup(ctx)` registers routes on `ctx.router` and returns nothing. |
+| `public/` | The TV page, the phone page and their assets. |
+| `test/*.test.js` | At least one test that plays through the game's main loop. |
+| `README.md` | Rules, scoring and controls for humans, plus anything a future agent must know. |
+
+`ctx` gives the game:
+- `ctx.router`: an Express router mounted at `/<slug>`. Register every route on it.
+- `ctx.base`: `"/<slug>"`.
+- `ctx.publicUrl`: the full public URL of the game, e.g. `https://party.swatkinson.com/<slug>`. Put this in the join QR code: `ctx.router.get('/qr.png', qrRoute(ctx.publicUrl + '/'))`.
+- `ctx.server`: the shared `http.Server`. For Socket.IO always use `createIo(ctx)` from `lib/socket.js`. It puts the socket under the game's prefix and leaves other games' WebSockets alone. Never call `new Server()` yourself.
+- `ctx.dataDir`: a writable folder that survives deploys (created on first write). Use it for anything that must persist, such as player-written content or settings. Never write inside the repo.
+- `ctx.log(...)`: logging with the game's name in front.
+
+### Rules every game follows
+1. **Relative URLs only** in pages, CSS and scripts: `href="style.css"`, `src="socket.io/socket.io.js"`, `fetch("api/x")`, `url(fonts/x.woff2)`. Connect Socket.IO with `io({ path: new URL('socket.io', location.href).pathname })`. A game is served under `/<slug>/`, so a leading `/` points at the hub, not the game. `npm run check` rejects root-absolute URLs.
+2. **The server is the authority.** Keep the game state on the server. Send each client a view with only what it may see (the phones never get the answer or other players' secrets), and treat everything from a phone as untrusted: validate it, clamp it, and ignore it when it's not that player's turn. (Name That Carol is an exception: its logic runs in the TV page, inherited from James's original.)
+3. **TV page** (`<slug>/tv`): the shared screen on a TV across a room. Make it big, readable from the couch and animated. Lay it out on a fixed 1600×900 stage scaled to the window, as in the template. Show the join QR code, the URL and the players in the lobby. Don't assume a mouse: the host may have only a remote or a keyboard (Space/Enter to advance, F for fullscreen).
+4. **Phone page** (`<slug>/`): what players hold. Design for portrait phones first, with big touch targets, no hover-only controls and no zooming. People join by typing a name. Store the player's id in localStorage under a key prefixed with the slug, so a refresh or a dropped connection rejoins as the same player.
+5. **The VIP** (the first player in) starts the game and changes settings from their phone. The TV can do the same.
+6. **Robust to real life.** Phones lock, lose Wi-Fi and reload, so mid-game reconnects must restore the player. Someone leaving mustn't freeze a round (use timers, skip or let the VIP force it). Late joiners wait for the next game or join as spectators.
+7. **Self-contained.** No external CDNs, fonts or APIs at runtime: put fonts in `public/` (OFL or similar, and note the licence in the README). Make sounds with Web Audio, or include small files. Browsers block audio until a click, so give the TV a "click to enable sound" moment.
+8. **Original work.** Games may borrow genres and mechanics (a Wavelength-style or Jackbox-style game is fine), but never copy another game's name, characters, art, music, card text or levels.
+9. **Stay inside your folder.** A new game touches only `games/<slug>/` (and, if it really needs one, a generic helper in `lib/` with a test). Don't change the hub, the menu, other games, CI or the deploy as part of making a game unless the request is about those.
+10. **Dependencies**: prefer none. If one is unavoidable, add it to the root `package.json` with `npm install <pkg>`, commit `package-lock.json`, and say why in the PR.
+
+### Cover art
+`cover.svg` is the game's box art in the menu: a 600×900 portrait capsule, as in a game library. Make it look like a real game cover: a bold title treatment, strong colour, one memorable image, and readable at 200px wide. It's rendered with `<img>`, so:
+- No scripts, external links or external fonts. To use a custom font, embed it as a base64 `@font-face` inside the SVG (see `games/dialedin/cover.svg`); otherwise use generic families (`Georgia, serif`, `system-ui, sans-serif`).
+- Keep it under 400 KB.
+- Match `accent` in `game.json` to the cover's main colour; the menu uses it for the glow and the Play button.
+
+## Making a new game, step by step
+When someone asks for a new game:
+1. **Pin down the idea before writing code.** Ask a few short questions if these aren't clear: the core loop (what the players do each round, and what the TV shows), how scoring works, player count, the length of a game, and the tone. Give a recommended answer for each so they can just say yes. Don't spend a long interview on a simple idea.
+2. **Scaffold** with `npm run new-game -- <slug> "<Title>" "<Their name>"`. This copies `templates/game/`, a working lobby → play → lobby game with tests, and you build from there.
+3. **Build it** in `games/<slug>/`: `game.json`, real cover art, the server logic, the TV page, the phone page, a README with the rules, and tests. Aim for a game someone wants to play at a party, not a tech demo: polish the TV screen, add sound and animation, and write enough content (prompts, cards, questions) for several games without repeats.
+4. **Run it.** `npm run dev`, then open `http://localhost:8400/<slug>/tv` and the phone page in a couple of browser tabs or windows (one per player). Play a full game. If you can drive a browser, take screenshots of the TV and a phone and look at them.
+5. **Test it.** `npm run check && npm test` must pass. Add tests for the rules and scoring, the VIP-only actions, rejected bad input, and a reconnect mid-game. `test/helpers.js` gives you `startHub({ only: ['<slug>'] })` and `connect(hub, '<slug>')` for fake TVs and phones.
+6. **Land it** (see below), then give the person the links: `https://party.swatkinson.com/<slug>/tv` for the TV, and the menu at `https://party.swatkinson.com`.
+
+Changing an existing game works the same way: read its README and tests first, keep its tests passing, and add tests for what you changed.
+
+## Landing changes (how it gets to the live site)
+- Never commit to `main` directly. Create a branch (`game/<slug>`, or `fix/<what>`), commit, push, and open a PR with `gh pr create`. In the description, say what the game is and how you tested it.
+- Then turn on auto-merge: `gh pr merge --auto --squash --delete-branch`. GitHub merges the PR once the **test** check passes (it runs `npm ci`, `npm run check`, `npm test` on the server's runner), and the merge deploys automatically.
+- If the check fails, read the log (`gh pr checks`, `gh run view --log-failed`), fix it, and push again. Auto-merge stays on.
+- After it merges, the **deploy** job puts it live and checks it. Confirm with `gh run list --branch main --limit 1`, then open `https://party.swatkinson.com/api/health`: it lists the loaded games and the deployed commit.
+- If something is broken live, fix it forward with a new PR. The deploy keeps the previous release if the new one fails its health check.
+
+## Local development
+```
+npm install
+npm run dev        # http://localhost:8400 — restarts when files change
+npm run check      # validate every game folder
+npm test           # all tests; `node scripts/run-tests.js <slug>` for one game
+```
+On the same Wi-Fi, phones can join a local game by scanning the TV's QR code: it shows your LAN address. If it guesses the wrong one, set `HOST_IP=192.168.x.x`.
+
+## Production (for reference: CI handles it)
+- **Host:** VM 109 (the LUCID box) on Spencer's home server, as the unix user `party`.
+- **Runner:** a GitHub Actions self-hosted runner, a user service of `party`, in `/srv/party/runner`.
+- **App:** the `party-night.service` user unit, running `/srv/party/current/server.js` on port 8410 with `PUBLIC_URL=https://party.swatkinson.com` and `DATA_DIR=/srv/party/data`.
+- **Deploy:** `scripts/deploy.sh` copies the commit into `/srv/party/releases/<sha>`, installs dependencies, switches `current`, restarts, health-checks, and rolls back on failure. It keeps 5 releases.
+- **Proxy and DNS:** Caddy (on the home server's proxy container) serves `party.swatkinson.com` and proxies everything to port 8410. DNS is on Cloudflare.
+- Secrets: none. Don't add any to the repo.

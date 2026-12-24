@@ -1,0 +1,13 @@
+{
+  "title": "__TITLE__",
+  "by": "__BY__",
+  "tagline": "One short line that sells the game.",
+  "description": "Two or three sentences: what players do on their phones, what the TV shows, and what makes it fun.",
+  "players": [3, 10],
+  "minutes": 15,
+  "accent": "#6C5CE7",
+  "tags": [],
+  "added": "__DATE__",
+  "tv": "tv",
+  "phone": ""
+}

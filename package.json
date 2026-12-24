@@ -1,0 +1,25 @@
+{
+  "name": "party-night",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Party Night: party games played on a TV with phones as controllers, served at party.swatkinson.com.",
+  "main": "server.js",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node --watch server.js",
+    "check": "node scripts/check-games.js",
+    "test": "node scripts/run-tests.js",
+    "new-game": "node scripts/new-game.js"
+  },
+  "dependencies": {
+    "express": "^4.21.2",
+    "qrcode": "^1.5.4",
+    "socket.io": "^4.8.1"
+  },
+  "devDependencies": {
+    "socket.io-client": "^4.8.4"
+  }
+}

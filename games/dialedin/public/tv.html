@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dialed In</title>
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/css/base.css">
+<link rel="stylesheet" href="/css/tv.css">
+</head>
+<body>
+<div class="bg" id="bg"></div>
+<div id="stage">
+  <header id="header">
+    <div id="mark"></div>
+    <div class="meta" id="meta"></div>
+  </header>
+
+  <!-- LOBBY -->
+  <section id="s-lobby" class="screen">
+    <div class="qr-col">
+      <div class="qr card"><img src="/qr.png" alt="Scan to join"></div>
+      <div class="scan script">Scan to join!</div>
+      <div class="url" id="joinUrl"></div>
+    </div>
+    <div class="lobby-col">
+      <div class="label">Who's here</div>
+      <div class="roster" id="roster"></div>
+      <div class="setup card">
+        <div class="label">Game setup</div>
+        <div class="srow"><span>Packs</span><b id="sPacks"></b></div>
+        <div class="srow"><span>Rounds</span><b id="sRounds"></b></div>
+        <div class="srow"><span>Extras</span><b id="sExtras"></b></div>
+      </div>
+      <div class="waiting"><i></i><i></i><i></i><span id="lobbyWait"></span></div>
+    </div>
+  </section>
+
+  <!-- ROUND INTRO -->
+  <section id="s-intro" class="screen">
+    <div class="intro-burst">
+      <svg viewBox="0 0 100 100" class="burst-star"><path d="M50 0Q56 44 100 50Q56 56 50 100Q44 56 0 50Q44 44 50 0Z"/></svg>
+      <div class="rays" id="rays"></div>
+    </div>
+    <div class="intro-text">
+      <div class="intro-kicker script" id="introKicker"></div>
+      <div class="intro-title" id="introTitle"></div>
+      <div class="intro-sub" id="introSub"></div>
+    </div>
+    <div class="standings" id="introStandings"></div>
+  </section>
+
+  <!-- TWIST WHEEL -->
+  <section id="s-twist" class="screen">
+    <div class="wheel-wrap">
+      <svg id="wheel" viewBox="-260 -260 520 520"></svg>
+      <svg class="pointer" viewBox="0 0 60 80"><path d="M30 78L6 30A26 26 0 1 1 54 30Z" fill="#2A2B33"/><circle cx="30" cy="27" r="9" fill="#F2B33D"/></svg>
+    </div>
+    <div class="twist-text">
+      <div class="label teal">✦ Twist turn!</div>
+      <div class="twist-big">The wheel<br>says…</div>
+      <div class="twist-name script" id="twistName"></div>
+      <div class="twist-line card" id="twistLine"></div>
+    </div>
+  </section>
+
+  <!-- PLAY (clue + reveal) -->
+  <section id="s-play" class="screen">
+    <div class="play">
+      <div class="giver" id="giver"></div>
+      <div class="clue-area" id="clueArea"></div>
+      <div class="dial-row" id="dialRow">
+        <div class="sketch-card card hidden" id="sketchCard"><canvas id="sketchCanvas"></canvas></div>
+        <div class="dial-col">
+          <svg id="dial" aria-label="Dial"></svg>
+          <div class="ends"><span id="endL"></span><span id="endR"></span></div>
+          <div class="byline" id="byline"></div>
+        </div>
+      </div>
+    </div>
+    <aside class="scores card">
+      <div class="label" id="scoresTitle">Scores</div>
+      <div id="scoreRows"></div>
+      <div class="scores-foot" id="scoresFoot"></div>
+    </aside>
+    <div class="timer hidden" id="timer"><svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="52" class="tr-bg"/><circle cx="60" cy="60" r="52" class="tr-fg" id="timerArc"/></svg><span id="timerTxt"></span></div>
+    <div class="banner hidden" id="banner"></div>
+    <div class="splash-wrap hidden" id="splash"></div>
+  </section>
+
+  <!-- FINALE WRITING -->
+  <section id="s-finale" class="screen">
+    <div class="fin-title">THE FINALE</div>
+    <div class="fin-sub">Everyone's the clue-giver <span class="star">✦</span> <b>Double points</b></div>
+    <div class="fin-clock">
+      <svg viewBox="0 0 220 220"><circle cx="110" cy="110" r="92" class="fc-bg"/><circle cx="110" cy="110" r="92" class="fc-fg" id="finArc"/></svg>
+      <div><div class="fc-num" id="finNum">1:15</div><div class="label">to write</div></div>
+    </div>
+    <div class="fin-hint">Check your phone for your secret target, then write a clue</div>
+    <div class="fin-players" id="finPlayers"></div>
+  </section>
+
+  <!-- FINAL -->
+  <section id="s-final" class="screen">
+    <div class="final-left">
+      <div class="label center">And the winner is…</div>
+      <div class="podium" id="podium"></div>
+      <div class="rest" id="rest"></div>
+    </div>
+    <div class="final-right">
+      <div class="label">Awards</div>
+      <div id="awards"></div>
+    </div>
+  </section>
+
+  <div class="controls" id="controls"></div>
+  <div class="toast hidden" id="soundToast">🔊 Click anywhere to turn on sound</div>
+</div>
+
+<script src="/socket.io/socket.io.js"></script>
+<script src="/audio.js"></script>
+<script src="/js/common.js"></script>
+<script src="/js/tv.js"></script>
+</body>
+</html>

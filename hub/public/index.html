@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#14121C">
+<title>Party Night</title>
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/menu.css">
+</head>
+<body>
+<div class="backdrop" aria-hidden="true"><div class="bd-img" id="bdA"></div><div class="bd-img" id="bdB"></div><div class="bd-shade"></div></div>
+
+<header class="top">
+  <a class="brand" href="/" aria-label="Party Night home"><span class="b1">PARTY</span><span class="b2">Night</span></a>
+  <nav class="tabs" role="tablist">
+    <a href="/" class="tab" data-view="home" role="tab">Home</a>
+    <a href="/library" class="tab" data-view="library" role="tab">All games</a>
+  </nav>
+  <div class="clock" id="clock"></div>
+</header>
+
+<main id="home" class="view">
+  <section class="hero" id="hero" aria-live="polite">
+    <div class="hero-text">
+      <div class="kicker" id="hKicker"></div>
+      <h1 id="hTitle"></h1>
+      <p class="tagline" id="hTagline"></p>
+      <ul class="chips" id="hChips"></ul>
+      <p class="desc" id="hDesc"></p>
+      <div class="actions">
+        <a class="btn primary" id="hPlay" data-zone="actions"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>Play on TV</a>
+        <a class="btn" id="hJoin" data-zone="actions">Join on phone</a>
+      </div>
+    </div>
+    <div class="hero-qr" id="hQr" hidden>
+      <img id="hQrImg" alt="">
+      <span>Scan to join from your phone</span>
+    </div>
+  </section>
+  <section class="shelf" aria-label="Games">
+    <div class="shelf-title">Your games</div>
+    <div class="row" id="row" role="listbox" aria-label="Games"></div>
+  </section>
+</main>
+
+<main id="library" class="view" hidden>
+  <h2 class="lib-title">All games <span id="libCount"></span></h2>
+  <div class="grid" id="grid" role="listbox" aria-label="All games"></div>
+</main>
+
+<footer class="hints" id="hints">
+  <span><kbd>←</kbd><kbd>→</kbd> Browse</span>
+  <span><kbd>Enter</kbd><kbd class="pad a">A</kbd> Play</span>
+  <span><kbd>J</kbd><kbd class="pad x">X</kbd> Join</span>
+  <span><kbd>L</kbd><kbd class="pad y">Y</kbd> All games</span>
+</footer>
+
+<script src="/menu.js"></script>
+</body>
+</html>
