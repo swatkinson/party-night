@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8">
+<style>
+@font-face{font-family:Cut;src:url(data:font/ttf;base64,@@CUT@@)}
+@font-face{font-family:Hand;src:url(data:font/ttf;base64,@@HAND@@)}
+body{margin:0}
+h2{font:700 18px/1.2 var(--font-sans,system-ui);margin:22px 0 4px}
+p{font:14px/1.45 var(--font-sans,system-ui);margin:0 0 10px;color:var(--muted-foreground,#888)}
+svg.stage{width:100%;height:auto;display:block;border-radius:6px}
+.pick{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 10px}
+.pick button{font:600 14px var(--font-sans,system-ui);padding:10px 14px;border-radius:8px;border:1px solid var(--border,#555);background:transparent;color:var(--foreground,#ddd);cursor:pointer}
+.pick button[aria-pressed=true]{background:var(--primary,#ddd);color:var(--primary-foreground,#111);border-color:transparent}
+.pick button:focus-visible{outline:2px solid var(--ring,#88f);outline-offset:2px}
+.shake{animation:shake .25s infinite}
+@keyframes shake{25%{transform:translate(-3px,1px)}50%{transform:translate(2px,-1px)}75%{transform:translate(-1px,2px)}}
+.belt{animation:belt 1.1s linear infinite}
+@keyframes belt{to{transform:translateX(44px)}}
+.ride{animation:ride 4s linear infinite}
+@keyframes ride{from{transform:translateX(0)}to{transform:translateX(200px)}}
+.drop{animation:drop 3s ease-in infinite}
+@keyframes drop{0%{transform:translate(0,0)}60%,100%{transform:translate(0,190px)}}
+.yell{animation:yell 5s steps(1) infinite}
+@keyframes yell{0%{opacity:1}80%{opacity:0}}
+@media (prefers-reduced-motion:reduce){.shake,.belt,.ride,.drop,.yell{animation:none}}
+</style></head><body>
+<svg width="0" height="0" style="position:absolute"><defs>
+<filter id="cut" x="-15%" y="-15%" width="130%" height="135%">
+ <feTurbulence type="fractalNoise" baseFrequency=".04" numOctaves="2" seed="7" result="t"/>
+ <feDisplacementMap in="SourceGraphic" in2="t" scale="5" xChannelSelector="R" yChannelSelector="G" result="d"/>
+ <feDropShadow in="d" dx="2" dy="4" stdDeviation="1.6" flood-color="#1a0d04" flood-opacity=".42"/></filter>
+<filter id="grain" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency=".7" numOctaves="3" seed="2"/>
+ <feColorMatrix values="0 0 0 0 .35 0 0 0 0 .27 0 0 0 0 .18 0 0 0 .55 0"/></filter>
+<pattern id="cane" width="28" height="28" patternUnits="userSpaceOnUse" patternTransform="rotate(35)"><rect width="28" height="28" fill="#fff"/><rect width="14" height="28" fill="#d23a35"/></pattern>
+</defs></svg>
+<div id="out"></div>
+<script>
+const INK='#2b1a10', CREAM='#fff6e4', RED='#c8312f', GREEN='#2f8a4a', GOLD='#f2c230';
+const shade=(h,a)=>{const n=parseInt(h.slice(1),16),f=v=>Math.max(0,Math.min(255,Math.round(a<0?v*(1+a):v+(255-v)*a)));return '#'+((1<<24)+(f(n>>16)<<16)+(f(n>>8&255)<<8)+f(n&255)).toString(16).slice(1)};
+const cut=s=>`<g filter="url(#cut)">${s}</g>`;
+const R=(x,y,w,h,c,x2='')=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${c}" ${x2}/>`;
+const P=(d,c,x2='')=>`<path d="${d}" fill="${c}" ${x2}/>`;
+const C=(x,y,r,c)=>`<circle cx="${x}" cy="${y}" r="${r}" fill="${c}"/>`;
+const L=(d,c,w)=>`<path d="${d}" fill="none" stroke="${c}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/>`;
+const T=(x,y,t,s,c,f='Cut',a='middle')=>`<text x="${x}" y="${y}" font-family="${f}" font-size="${s}" fill="${c}" text-anchor="${a}">${t}</text>`;
+const at=(x,y,s,inner,rot=0)=>`<g transform="translate(${x},${y}) scale(${s}) rotate(${rot})">${inner}</g>`;
+let PH=0;
+
+/* W half-width, top/hinge/bottom of the head; every style shares the same hinge rig */
+const STYLES={
+ round:{name:'Round',top:-236,hy:-170,bot:-104,W:78},
+ block:{name:'Block',top:-232,hy:-150,bot:-100,W:66},
+ bean:{name:'Bean',top:-226,hy:-128,bot:0,W:58},
+ lanky:{name:'Lanky',top:-262,hy:-142,bot:-88,W:46},
+ scrap:{name:'Scrap',top:-228,hy:-156,bot:-98,W:74},
+};
+function hatFor(o,k,S){
+ const W=S.W,t=S.top,h=o.hatColor,b=o.band||'#fff',flat=k==='block'||k==='lanky';
+ if(o.hat==='elf') return P(`M${-W},${t+24} L${W*.35},${t-92} L${W},${t+24}Z`,h)+R(-W-6,t+12,2*W+12,20,'#fff')+C(W*.35,t-92,13,'#fff');
+ if(o.hat==='santa') return P(`M${-W},${t+22} L${W*.2},${t-66} L${W+38},${t-10} L${W},${t+22}Z`,RED)+R(-W-8,t+10,2*W+16,24,'#fff')+C(W+38,t-6,16,'#fff');
+ if(o.hat==='toque'){
+  const crown= flat? R(-W-2,t-24,2*W+4,44,h) : k==='scrap'? P(`M${-W},${t+30} L${-W+16},${t-18} L8,${t-34} L${W-10},${t-14} L${W},${t+30}Z`,h) : P(`M${-W},${t+38} Q${-W+4},${t-28} 0,${t-30} Q${W-4},${t-28} ${W},${t+38}Z`,h);
+  const by=flat?t+10:t+(k==='scrap'?18:14);
+  return crown+R(-W-6,by,2*W+12,22,b)+(flat?R(-13,t-48,26,26,b):C(0,t-34,17,b));
+ }
+ if(o.hat==='hair'){ // zigzag strip
+  if(flat) return P(`M${-W-3},${t+26} L${-W-3},${t-14} L${-W*.5},${t-2} L${-W*.3},${t-22} L${W*.1},${t-2} L${W*.4},${t-20} L${W+3},${t-8} L${W+3},${t+18}Z`,h);
+  return P(`M${-W},${t+46} L${-W-8},${t+10} L${-W+16},${t+12} L${-W*.6},${t-20} L${-W*.25},${t-4} L0,${t-28} L${W*.3},${t-4} L${W*.65},${t-20} L${W*.75},${t+8} L${W+8},${t+12} L${W},${t+46} Q0,${t+4} ${-W},${t+46}Z`,h);
+ }
+ if(o.hat==='cap'){
+  const crown=flat?R(-W-2,t-20,2*W+4,42,h):P(`M${-W},${t+38} Q${-W+4},${t-24} 0,${t-24} Q${W-4},${t-24} ${W},${t+38}Z`,h);
+  return crown+R(W*.2,t+(flat?14:28),W*1.3,13,shade(h,-.25));
+ }
+ if(o.hat==='bunches') return C(-W-6,t+44,24,h)+C(W+6,t+44,24,h)+(flat?R(-W-2,t-8,2*W+4,30,h):P(`M${-W},${t+46} Q${-W+4},${t-14} 0,${t-14} Q${W-4},${t-14} ${W},${t+46} Q0,${t+6} ${-W},${t+46}Z`,h));
+ return '';
+}
+function eyesFor(k,S,mood){
+ const y={round:-187,block:-180,bean:-160,lanky:-204,scrap:-182}[k], dx={round:21,block:22,bean:17,lanky:19,scrap:25}[k], cx=8;
+ const l=cx-dx,r=cx+dx; let e='';
+ if(mood==='happy') e=[l,r].map(x=>L(`M${x-11},${y+5} Q${x},${y-14} ${x+11},${y+5}`,'#111',6)).join('');
+ else if(k==='block') e=[l,r].map(x=>R(x-14,y-13,28,26,'#fff')+R(x-1,y-5,11,11,'#111')).join('');
+ else if(k==='bean') e=`<rect x="${l-17}" y="${y-16}" width="${2*dx+34}" height="32" rx="16" fill="#fff"/>`+C(l+4,y+1,5.5,'#111')+C(r+4,y+1,5.5,'#111');
+ else if(k==='lanky') e=[l,r].map(x=>`<ellipse cx="${x}" cy="${y}" rx="13" ry="22" fill="#fff"/>`+C(x+4,y+6,5.5,'#111')).join('');
+ else if(k==='scrap') e=C(l,y,20,'#fff')+C(l+6,y+3,6,'#111')+P(`M${r-13},${y-12} L${r+12},${y-14} L${r+14},${y+12} L${r-11},${y+13}Z`,'#fff')+C(r+1,y+2,5,'#111');
+ else e=[l,r].map(x=>`<ellipse cx="${x}" cy="${y}" rx="14" ry="17" fill="#fff"/>`+C(x+5,y+2,6,'#111')).join('');
+ const by=y-(k==='lanky'?28:23);
+ if(mood==='angry'||mood==='furious') e+=L(`M${l-15},${by-6} L${l+13},${by+8} M${r-13},${by+8} L${r+15},${by-6}`,'#111',7);
+ if(mood==='sad') e+=L(`M${l-14},${by+6} L${l+11},${by-5} M${r-11},${by-5} L${r+14},${by+6}`,'#111',6);
+ return e;
+}
+function person(o){
+ const k=o.style,S=STYLES[k],W=S.W,{top:t,hy,bot:b}=S,coat=o.coat,dk=shade(coat,-.28),mir=o.mirror?-1:1;
+ const skin=o.mood==='furious'?'#e8604c':o.skin;
+ let body='',jaw='',lid='';
+ const belt=(w,y)=>o.elf||o.santa?R(-w,y,2*w,13,INK)+R(-11,y-4,22,21,GOLD):'';
+ if(k==='round'){
+  body=`<ellipse cx="-28" cy="-4" rx="28" ry="12" fill="${INK}"/><ellipse cx="28" cy="-4" rx="28" ry="12" fill="${INK}"/>`+P('M-62,-8 Q-72,-82 -50,-116 L50,-116 Q72,-82 62,-8Z',coat)+(o.elf||o.santa?'':L('M0,-100 L0,-12',dk,5))+belt(63,-54)+C(-66,-50,16,dk)+C(66,-50,16,dk);
+  jaw=P(`M-78,${hy} A78,66 0 0 0 78,${hy}Z`,skin); lid=P(`M-78,${hy} A78,66 0 0 1 78,${hy}Z`,skin);
+ } else if(k==='block'){
+  body=R(-46,-14,38,16,INK)+R(8,-14,38,16,INK)+R(-50,-108,100,96,coat)+R(-68,-98,20,56,dk)+R(48,-98,20,56,dk)+belt(50,-46);
+  jaw=R(-W,hy,2*W,b-hy,skin); lid=R(-W,t,2*W,hy-t,skin);
+ } else if(k==='bean'){ // head and body are one strip; the scarf hides the join
+  body=''; jaw=P(`M${-W},${hy} L${W},${hy} L${W+4},-6 Q0,6 ${-W-4},-6Z`,coat)+R(-W,hy,2*W,36,skin)+R(-W-7,hy+34,2*W+14,17,o.elf||o.santa?'#fff':dk)+(o.elf||o.santa?'':R(W-34,hy+44,20,44,dk))+belt(W+2,-40);
+  lid=P(`M${-W},${hy} L${-W},${t+W} A${W},${W} 0 0 1 ${W},${t+W} L${W},${hy}Z`,skin);
+ } else if(k==='lanky'){
+  body=R(-26,-34,14,32,INK)+R(12,-34,14,32,INK)+R(-34,-6,24,9,INK)+R(12,-6,24,9,INK)+P('M-30,-96 L30,-96 L46,-26 L-46,-26Z',coat)+P('M-28,-90 L-64,-40 L-52,-32 L-26,-66Z',dk)+P('M28,-90 L64,-40 L52,-32 L26,-66Z',dk)+belt(40,-50);
+  jaw=R(-W,hy,2*W,b-hy,skin); lid=P(`M${-W},${hy} L${-W+5},${t} L${W-5},${t} L${W},${hy}Z`,skin)+P(`M${W-6},${hy-48} L${W+20},${hy-28} L${W-4},${hy-24}Z`,shade(skin,-.12));
+ } else {
+  body=P('M-48,-12 L-6,-14 L-10,4 L-56,2Z',INK)+P('M8,-14 L46,-10 L54,4 L6,3Z',INK)+P('M-42,-112 L38,-108 L64,-14 L-58,-8Z',coat)+P('M-46,-98 L-84,-58 L-66,-44 L-40,-68Z',dk)+P('M42,-96 L88,-76 L78,-54 L46,-66Z',dk)+P('M-6,-84 L10,-86 L8,-70 L-7,-71Z',dk)+belt(55,-46);
+  jaw=P(`M${-W},${hy} L${W},${hy} L${W-12},${b-12} L22,${b+4} L${-W+26},${b}Z`,skin); lid=P(`M${-W},${hy} L${-W+6},${t+30} L${-W+34},${t} L${W-26},${t+4} L${W-2},${t+34} L${W},${hy}Z`,skin);
+ }
+ const ears=o.elf?P(`M${-W+6},${hy-6} L${-W-34},${hy-46} L${-W+6},${hy-36}Z`,shade(skin,-.08))+P(`M${W-6},${hy-6} L${W+34},${hy-46} L${W-6},${hy-36}Z`,shade(skin,-.08)):'';
+ const mh=Math.min(hy-t-14,52);
+ const mouth=k==='round'?P(`M-70,${hy} A70,44 0 0 1 70,${hy}Z`,'#3b0e14')+`<ellipse cx="14" cy="${hy-5}" rx="28" ry="9" fill="#c44861"/>`:`<path class="gap" fill="#3b0e14"/><path class="tongue" fill="#c44861"/>`;
+ const beard=o.santa?cut(P(`M${-W-4},${hy+4} L${W+4},${hy+4} L${W-12},${hy+66} L0,${hy+92} L${-W+12},${hy+66}Z`,'#fff')):'';
+ const brad=k==='scrap'?C(-W+11,hy-4,9,'#c99a2e')+C(-W+9,hy-6,3.5,'#f7e3a0'):'';
+ return at(o.x,o.y,1,`<g transform="scale(${(o.scale||1)*mir},${o.scale||1})"><g class="${o.mood==='furious'&&o.live?'shake':''}">${body?cut(body):''}${cut(jaw)}${beard}${mouth}
+  <g class="flap" data-hx="${-W}" data-hy="${hy}" data-talk="${o.talk||'idle'}" data-ph="${PH+=1.7}">${cut(ears+lid+hatFor(o,k,S))}${eyesFor(k,S,o.mood)}</g>${brad}</g></g>`);
+}
+const KIDS=[
+ {skin:'#7e4f33',coat:'#e2a03a',hat:'cap',hatColor:'#c8342f'},
+ {skin:'#e9b48a',coat:'#7b4bb3',hat:'toque',hatColor:'#f2b632'},
+ {skin:'#b77a4f',coat:'#2f7fc1',hat:'hair',hatColor:'#2b1a10'},
+ {skin:'#f6d3b3',coat:'#e46fa0',hat:'bunches',hatColor:'#a8542a'},
+ {skin:'#f4c9a0',coat:'#d8433b',hat:'toque',hatColor:'#2e7d4f'},
+ {skin:'#f1c6a6',coat:'#3c9a6a',hat:'hair',hatColor:'#e07b2a'},
+];
+const elf=(style,x,y,scale,col,more={})=>person({style,x,y,scale,elf:1,hat:'elf',hatColor:col,coat:GREEN,skin:'#f6cfae',mood:'normal',...more});
+const grain=(h)=>`<rect width="1600" height="${h}" filter="url(#grain)" opacity=".45" style="mix-blend-mode:multiply"/>`;
+
+/* ---- character sheet row ---- */
+function row(k){
+ let s=`<svg viewBox="0 0 1600 420" class="stage" role="img" aria-label="${STYLES[k].name} characters"><rect width="1600" height="420" fill="#c49a6c"/>`;
+ [[4,0,'normal'],[1,16,'normal'],[2,28,'angry'],[0,34,'furious'],[3,20,'sad'],[5,30,'happy']].forEach(([i,a,m],n)=>s+=person({...KIDS[i],style:k,x:125+n*215,y:392,mood:m,talk:'fixed'+a}));
+ return s+elf(k,1425,392,.95,RED,{talk:'talk'})+grain(420)+`</svg>`;
+}
+
+/* ---- factory ---- */
+function sheet(kind){ // generic face-down paperwork: never the real toy
+ const p=R(-62,-46,124,92,'#fff');
+ if(kind==='draw') return cut(P('M-62,-42 L62,-42 L62,44 L-62,44Z','#fffaf0'))+L('M-62,-42 L0,8 L62,-42','#c9b48e',4)+C(0,10,13,RED);
+ if(kind==='paint') return cut(p)+L('M-34,20 q10,-52 22,-14 t22,-10 t24,8','#222',6);
+ return cut(p)+C(-22,-6,18,'#e0463c')+C(16,-14,15,GOLD)+C(8,16,19,'#3f94cf');
+}
+const gift=(c,r)=>cut(R(-34,-50,68,50,c)+R(-7,-50,14,50,r)+P('M0,-50 L-26,-70 L-22,-48Z M0,-50 L26,-70 L22,-48Z',r));
+function belt(x,w,item){
+ let s=cut(R(x,716,w,34,'#4a4038'));
+ const id='c'+(PH+=1).toFixed(0)+x;
+ s+=`<clipPath id="${id}"><rect x="${x+4}" y="718" width="${w-8}" height="30"/></clipPath><g clip-path="url(#${id})"><g class="belt">${Array.from({length:Math.ceil(w/44)+2},(_,i)=>P(`M${x-44+i*44},718 l16,0 l-12,30 l-16,0Z`,'#6c5f54')).join('')}</g></g>`;
+ for(let i=0;i<3;i++) s+=cut(C(x+28+i*(w-56)/2,764,15,'#9a8d80'))+C(x+28+i*(w-56)/2,764,5,'#4a4038');
+ return s+`<g class="ride">${at(x+10,item==='gift'?716:676,item==='gift'?.95:.8,item==='gift'?gift(GREEN,GOLD):sheet(item))}</g>`;
+}
+function bin(cx,label,n,kind,col){
+ let s=''; const rots=[-6,5,-3,8,-7];
+ for(let j=0;j<n;j++) s+=at(cx-34+(j%3)*34,668-j*17,1,sheet(kind),rots[j%5]);
+ s+=cut(R(cx-116,680,232,134,'#a8743f')+R(cx-116,724,232,5,'#83562b')+R(cx-116,770,232,5,'#83562b')+R(cx-116,680,16,134,'#83562b')+R(cx+100,680,16,134,'#83562b'));
+ s+=cut(R(cx-88,712,176,68,col))+T(cx,764,label,50,'#fff');
+ const hot=n>=4;
+ return s+cut(C(cx+108,676,37,hot?'#e0302a':CREAM))+T(cx+108,693,n,46,hot?'#fff':INK);
+}
+const name=(x,y,t,c)=>cut(R(x-52,y-20,104,30,CREAM))+R(x-52,y+6,104,5,c)+T(x,y+3,t,23,INK,'Hand');
+function bubble(x,y,w,txt,tail){return cut(P(`M${x},${y} L${x+w},${y-4} L${x+w-4},${y+58} L${tail+18},${y+60} L${tail},${y+84} L${tail-14},${y+60} L${x+5},${y+62}Z`,'#fff'))+T(x+w/2,y+42,txt,32,'#111')}
+function factory(k){
+ PH=0;
+ let s=`<svg viewBox="0 0 1600 900" class="stage" role="img" aria-label="Factory shift screen, ${STYLES[k].name} characters">`;
+ // wall
+ s+=R(0,0,1600,900,'#c39a68')+[0,1,2,3,4].map(i=>R(0,86+i*92,1600,4,'#a98052')).join('');
+ // factory floor
+ s+=R(0,440,1600,460,'#94643b')+Array.from({length:9},(_,i)=>R(60+i*190,470,5,300,'#855730')).join('')+cut(R(-10,818,1620,100,'#6e4626'));
+ // hanging pipe work
+ // header signs, hung from the ceiling, right side
+ s+=L('M900,0 L900,30 M1110,0 L1110,30 M1240,0 L1240,30 M1500,0 L1500,30',INK,4);
+ s+=cut(R(850,20,310,78,RED))+T(1005,59,'DECEMBER 1ST',36,'#fff')+T(1005,86,'SHIFT 1 OF 3',21,'#ffe3c2');
+ s+=cut(R(1190,16,370,88,CREAM))+T(1285,54,'LETTERS',29,INK)+T(1285,84,'STOP IN',29,INK)+T(1455,83,'2:14',66,RED);
+ // kids, longest-waiting on the left
+ const pat=[.1,.27,.48,.66,.84,.97], sc=(k==='lanky'||k==='bean')?.78:.82;
+ const base=k==='bean'?424:k==='lanky'?416:432;
+ KIDS.forEach((K,i)=>{const p=pat[i];s+=person({...K,style:k,x:150+i*260,y:base,scale:sc,live:1,mood:p<.2?'furious':p<.35?'angry':'normal',talk:p<.2?'yell':p<.35?'talk':'idle'})});
+ // counter
+ s+=cut(R(-10,352,1620,24,'#6e4626'))+cut(R(-10,374,1620,92,'#a06c39'));
+ KIDS.forEach((K,i)=>{const cx=150+i*260,p=pat[i];
+  s+=at(cx,340,.55,sheet('draw'),[-4,3,-2,5,-3,2][i]);
+  s+=R(cx-92,404,184,30,'#5a3418','rx="15"')+`<rect x="${cx-88}" y="408" width="${Math.max(22,176*p)}" height="22" rx="11" fill="url(#cane)"/>`+(p<.35?`<rect x="${cx-94}" y="402" width="188" height="34" rx="17" fill="none" stroke="#ff4a36" stroke-width="5"/>`:'');
+ });
+ s+=bubble(28,92,250,'HURRY THE FUCK UP!',120).replace('font-size="32"','font-size="24"')+`<g class="yell">${bubble(318,94,220,'HELLOOO?!',400)}</g>`;
+ // letter chute from the counter into the first bin
+ s+=cut(P('M62,452 L238,452 L212,520 L212,590 L88,590 L88,520Z','#7d8791'))+R(88,528,124,7,'#626b74')+R(88,574,124,7,'#626b74')+cut(R(96,484,108,30,CREAM))+T(150,508,'LETTERS',24,INK);
+ s+=`<g class="drop">${at(150,560,.6,sheet('draw'),8)}</g>`+cut(P('M88,535 L212,535 L212,590 L88,590Z','#7d8791'))+R(88,574,124,7,'#626b74');
+ // elves stand behind the belts next to the bin they are working at
+ const E=[[330,'Spencer',RED],[768,'Anna','#7b4bb3'],[1206,'James','#2f7fc1']];
+ E.forEach(([x,n,c])=>s+=elf(k,x,752,.72,c,{talk:'idle'}));
+ s+=belt(262,214,'paint')+belt(700,214,'wrap')+belt(1138,170,'gift');
+ E.forEach(([x,n,c])=>s+=name(x,798,n,c));
+ s+=bin(150,'DRAW',2,'draw',RED)+bin(588,'PAINT',4,'paint','#2f7fc1')+bin(1026,'WRAP',1,'wrap',GREEN);
+ // Santa and the sack
+ s+=person({style:k,x:1506,y:852,scale:k==='round'||k==='scrap'?.86:.98,santa:1,hat:'santa',coat:RED,skin:'#f3c3a3',mood:'normal',talk:'idle',mirror:1});
+ s+=[[1335,-14,'#3f94cf'],[1388,4,RED],[1436,15,'#7b4bb3']].map(([x,r,c])=>at(x,672,1,gift(c,GOLD),r)).join('');
+ s+=cut(P('M1296,664 Q1385,690 1478,660 Q1470,700 1500,770 Q1520,850 1470,856 L1306,856 Q1252,848 1272,770 Q1302,706 1296,664Z','#8c2f2a'))+L('M1300,690 Q1385,716 1474,688',GOLD,8)+T(1386,800,'3',84,CREAM)+T(1386,830,'IN THE SACK',22,CREAM);
+ s+=cut(R(18,848,260,40,CREAM))+T(148,877,'JOIN: KQPJ',28,INK);
+ return s+grain(900)+`</svg>`;
+}
+
+const notes={round:'Last time\'s kids, tidied up, for comparison.',block:'The boxy one. Straight cuts, square paper eyes, slab arms, no curves at all.',bean:'One strip of paper from head to toe. Half the kid opens up when they yell.',lanky:'Tall narrow heads on tiny legs, with a pointy nose and droopy eyes.',scrap:'Cut by a six-year-old. Crooked pieces, odd eyes, and a brass paper fastener as the hinge.'};
+let cur='block';
+const order=['block','scrap','bean','lanky','round'];
+document.getElementById('out').innerHTML=`<h2>Factory shift screen</h2><p>Pick a cast to see it on the line.</p>
+ <div class="pick">${order.map(k=>`<button data-k="${k}" aria-pressed="${k===cur}">${STYLES[k].name}</button>`).join('')}</div><div id="fac"></div>
+ ${order.map(k=>`<h2>${STYLES[k].name}</h2><p>${notes[k]}</p>${row(k)}`).join('')}`;
+let flaps=[];
+function show(k){cur=k;document.getElementById('fac').innerHTML=factory(k);document.querySelectorAll('.pick button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.k===k));flaps=[...document.querySelectorAll('.flap')]}
+document.querySelector('.pick').onclick=e=>{const b=e.target.closest('button');if(b)show(b.dataset.k)};
+show(cur);
+function tick(t){for(const f of flaps){const ph=+f.dataset.ph,m=f.dataset.talk;let a=0;
+ if(m.startsWith('fixed'))a=+m.slice(5);
+ else if(m==='talk')a=Math.max(0,Math.sin(t/85+ph))*28;
+ else if(m==='yell')a=16+Math.abs(Math.sin(t/65+ph))*20;
+ else{const c=(t/1000+ph)%6;a=c<.8?Math.max(0,Math.sin(c/.8*Math.PI*3))*20:0}
+ const v=`rotate(${-a.toFixed(1)} ${f.dataset.hx} ${f.dataset.hy})`;if(f._v!==v){f.setAttribute('transform',f._v=v);
+  const g=f.parentNode.querySelector('.gap');if(g){const W=-f.dataset.hx,h=+f.dataset.hy,q=a*Math.PI/180,l=2*W-7,x=-W+l*Math.cos(q),y=h-l*Math.sin(q);
+   g.setAttribute('d',`M${-W+2},${h+1} L${W-7},${h+1} L${x},${y}Z`);
+   const k=Math.min(13,l*.5*Math.tan(q));f.parentNode.querySelector('.tongue').setAttribute('d',`M${W*.05},${h+1} L${W-18},${h+1} L${W-20},${h-k} L${W*.1},${h-k*.8}Z`)}}}
+ requestAnimationFrame(tick)}
+requestAnimationFrame(tick);
+</script></body></html>
