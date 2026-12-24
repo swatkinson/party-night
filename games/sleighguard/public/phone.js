@@ -21,7 +21,13 @@
     res(r);
   }));
 
-  socket.on('connect', () => { if (myId) send('join', { id: myId }).then((r) => { if (r && r.error) { myId = null; render(); } }); });
+  // Rejoin quietly: an id from an old room just means this phone joins fresh
+  socket.on('connect', () => {
+    if (!myId) return;
+    socket.emit('join', { id: myId }, (r) => {
+      if (r && r.error) { myId = null; try { localStorage.removeItem(KEY); } catch { /* fine */ } render(); }
+    });
+  });
   socket.on('state', (s) => { state = s; render(); });
 
   // keep the screen awake while flying

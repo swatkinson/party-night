@@ -240,3 +240,47 @@ test('sleighguard room: the VIP can end a flight, and two rooms never mix', asyn
   assert.ok((await a.call('lobby')).ok);
   await r1.tv.next('state', (x) => x.phase === 'lobby');
 });
+
+test('sleighguard room: a phone that locks in the lobby keeps its place, its star and its outfit', async (t) => {
+  const hub = await startHub({ only: ['sleighguard'] });
+  t.after(hub.close);
+  const { code, tv } = await room(hub);
+  let a = await connect(hub, 'sleighguard', code);
+  const b = await connect(hub, 'sleighguard', code);
+  t.after(() => [tv, a, b].forEach((s) => s.close()));
+  const { id } = await a.call('join', { name: 'Ana' });
+  await b.call('join', { name: 'Ben' });
+  await a.call('outfit');
+  const before = await tv.next('state', (x) => x.players.length === 2 && x.players.find((p) => p.id === id).outfit !== 0);
+  const outfit = before.players.find((p) => p.id === id).outfit;
+  a.close();
+  const away = await tv.next('state', (x) => x.players.some((p) => p.id === id && !p.connected));
+  assert.strictEqual(away.vipId, id, 'the VIP keeps the star while their phone is locked');
+  assert.ok((await b.call('start')).error, 'and nobody else can take off meanwhile');
+  a = await connect(hub, 'sleighguard', code);
+  assert.strictEqual((await a.call('join', { id })).id, id);
+  const back = await tv.next('state', (x) => x.players.some((p) => p.id === id && p.connected));
+  assert.strictEqual(back.players.length, 2);
+  assert.strictEqual(back.players.find((p) => p.id === id).outfit, outfit);
+  assert.strictEqual(back.vipId, id);
+});
+
+test('sleighguard room: a new phone with the same name takes back a lost elf', async (t) => {
+  const hub = await startHub({ only: ['sleighguard'] });
+  t.after(hub.close);
+  const { code, tv } = await room(hub);
+  const a = await connect(hub, 'sleighguard', code);
+  const b = await connect(hub, 'sleighguard', code);
+  t.after(() => [tv, a, b].forEach((s) => s.close()));
+  await a.call('join', { name: 'Ana' });
+  const { id } = await b.call('join', { name: 'Ben' });
+  await a.call('start');
+  await tv.next('f', (x) => x.p.length === 2);
+  b.close();
+  await tv.next('f', (x) => x.p.length === 1);
+  const c = await connect(hub, 'sleighguard', code);
+  t.after(() => c.close());
+  assert.ok((await c.call('join', { name: 'ana' })).error, 'a connected name is still taken');
+  assert.strictEqual((await c.call('join', { name: 'ben' })).id, id);
+  await tv.next('f', (x) => x.p.length === 2);
+});

@@ -650,7 +650,7 @@
       }
     }
     if (S && S.phase !== 'over') { if (song) AU.music(song); else AU.stopMusic(0.8); }
-    if (S && S.phase === 'lobby') { bossIn = false; bossDeath = null; }
+    if (S && (S.phase === 'lobby' || (f && f.ph === 'intro'))) { bossIn = false; bossDeath = null; }
   }
   requestAnimationFrame(frame);
 })();

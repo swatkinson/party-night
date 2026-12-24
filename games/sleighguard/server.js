@@ -6,6 +6,7 @@ const path = require('path');
 const { qrRoute } = require('../../lib/qr');
 const { createSim, OUTFITS, STAGES } = require('./sim');
 
+const LOBBY_GRACE_MS = 90 * 1000; // a phone that locks in the lobby keeps its place this long
 const MAX_PLAYERS = OUTFITS; // one outfit each, so everyone is easy to tell apart
 const NAME_MAX = 14;
 const TICK_MS = 1000 / 30;
@@ -36,7 +37,8 @@ function setup(ctx) {
   };
   const player = (id) => game.players.find((p) => p.id === id);
   const ensureVip = () => {
-    if (!player(game.vipId)?.connected) game.vipId = game.players.find((p) => p.connected)?.id || null;
+    const vip = player(game.vipId);
+    if (!vip?.connected && !(vip && game.phase === 'lobby' && vip.graceUntil > Date.now())) game.vipId = game.players.find((p) => p.connected)?.id || null;
   };
   const freeOutfit = (from = 0, skip) => {
     for (let i = 0; i < OUTFITS; i++) {
@@ -90,6 +92,11 @@ function setup(ctx) {
     });
   }
 
+  function drop(p) {
+    game.players = game.players.filter((x) => x !== p);
+    game.sim.removePlayer(p.id);
+  }
+
   // ---------- flights ----------
   function newSim(practice) {
     game.sim = createSim({ practice, difficulty: game.difficulty });
@@ -123,7 +130,10 @@ function setup(ctx) {
     game.phase = 'over';
     game.showResults = false;
     const flight = game.flight;
-    const t = setTimeout(() => { if (game.flight === flight && game.phase === 'over') { game.showResults = true; broadcast(); } }, RESULTS_AFTER[s.result] || 12000);
+    const t = setTimeout(() => {
+      timers.delete(t);
+      if (game.flight === flight && game.phase === 'over') { game.showResults = true; broadcast(); }
+    }, RESULTS_AFTER[s.result] || 12000);
     timers.add(t);
     ctx.log(`flight ${flight}: ${s.result} at ${game.result.stageName}, Santa ${game.result.santaHp} HP`);
   }
@@ -138,6 +148,7 @@ function setup(ctx) {
   // ---------- the tick ----------
   const timers = new Set();
   let lastView = 0;
+  let lastFrame = null; // the last sky the TVs saw, for a TV that reloads during the ending
   const tick = setInterval(() => {
     if (game.phase === 'over') return;
     const tvs = [...io.sockets.values()].filter((s) => s.data.tv);
@@ -147,6 +158,7 @@ function setup(ctx) {
     game.sim.paused = game.phase === 'play' && !anyone;
     game.sim.step(TICK_MS / 1000);
     const f = game.sim.frame();
+    lastFrame = f;
     for (const s of tvs) s.volatile.emit('f', f);
     if (game.phase === 'play' && game.sim.result) { endFlight(); broadcast(); return; }
     const now = Date.now();
@@ -165,21 +177,34 @@ function setup(ctx) {
     const me = () => player(socket.data.playerId);
     const isVip = () => socket.data.tv || (socket.data.playerId && socket.data.playerId === game.vipId);
 
-    on('tv:hello', () => { socket.data.tv = true; });
+    on('tv:hello', () => {
+      socket.data.tv = true;
+      if (game.phase === 'over' && lastFrame) socket.emit('f', { ...lastFrame, fx: [] });
+    });
 
+    const rejoin = (back) => {
+      back.connected = true;
+      delete back.graceUntil;
+      socket.data.playerId = back.id;
+      game.sim.addPlayer(back.id, back.outfit);
+      game.sim.setActive(back.id, true);
+      return { id: back.id };
+    };
     on('join', ({ id, name }) => {
       const back = typeof id === 'string' && player(id);
-      if (back) {
-        back.connected = true;
-        socket.data.playerId = back.id;
-        game.sim.addPlayer(back.id, back.outfit);
-        game.sim.setActive(back.id, true);
-        return { id: back.id };
-      }
+      if (back) return rejoin(back);
       name = String(name || '').replace(/\s+/g, ' ').trim().slice(0, NAME_MAX);
       if (!name) return { error: 'Type your name' };
-      if (game.players.length >= MAX_PLAYERS) return { error: 'The squadron is full (8 elves)' };
-      if (game.players.some((p) => p.name.toLowerCase() === name.toLowerCase())) return { error: 'Someone already has that name' };
+      const same = game.players.find((p) => p.name.toLowerCase() === name.toLowerCase());
+      if (same && same.connected) return { error: 'Someone already has that name' };
+      // A lost phone, typing the same name on a new one, takes its elf back
+      if (same) return rejoin(same);
+      if (game.players.length >= MAX_PLAYERS) {
+        // Make room by letting go of an elf whose phone is gone
+        const gone = game.players.find((p) => !p.connected);
+        if (!gone) return { error: 'The squadron is full (8 elves)' };
+        drop(gone);
+      }
       const p = { id: Math.random().toString(36).slice(2, 12), name, outfit: freeOutfit(), connected: true };
       game.players.push(p);
       socket.data.playerId = p.id;
@@ -235,8 +260,13 @@ function setup(ctx) {
         p.connected = false;
         game.sim.setActive(p.id, false);
         if (game.phase === 'lobby') {
-          game.players = game.players.filter((x) => x !== p);
-          game.sim.removePlayer(p.id);
+          // Phones lock and reload in the lobby all the time: hold the place for a while
+          p.graceUntil = Date.now() + LOBBY_GRACE_MS;
+          const t = setTimeout(() => {
+            timers.delete(t);
+            if (game.phase === 'lobby' && !p.connected && player(p.id) === p) { drop(p); broadcast(); }
+          }, LOBBY_GRACE_MS + 50);
+          timers.add(t);
         }
         broadcast();
       }
