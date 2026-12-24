@@ -17,6 +17,7 @@ function open(players = 3, score = 2) {
   return { e, ids, go, now: () => now };
 }
 const shift = (n, score) => { const x = open(n, score); assert.ok(!x.e.start()?.error); x.e.advance(); x.go(3000); return x; };
+const soonest = (x) => [...x.e.g.orders].sort((a, b) => a.expires - b.expires)[0];
 const settle = async (x) => { for (let i = 0; i < 40 && x.e.g.phase !== 'gallery'; i++) { x.go(1000); await null; } };
 const drain = async (x) => { while (x.e.g.phase === 'shift') x.go(1000); await settle(x); };
 
@@ -38,7 +39,7 @@ test('a toy goes draw, paint, wrap, and nobody can touch the same toy twice', as
   assert.ok(e.ship(a, o.id, LINE).ok);
   assert.strictEqual(o.stage, 'paint');
   assert.match(e.claim(a, 'paint').error, /already worked/);
-  assert.deepStrictEqual(e.bins(a)[1], { station: 'paint', count: 1, open: false });
+  assert.deepStrictEqual(e.bins(a)[1], { station: 'paint', count: 1, open: false, arrived: undefined, expires: undefined });
   assert.ok(e.claim(b, 'paint').ok);
   assert.match(e.claim(c, 'paint').error, /grabbed/);
   e.ship(b, o.id, [{ k: 'f', c: 3, x: 5, y: 5 }]);
@@ -52,22 +53,31 @@ test('a toy goes draw, paint, wrap, and nobody can touch the same toy twice', as
   assert.deepStrictEqual(o.workers.draw.name, 'Elf0');
 });
 
-test('bins hand out the toy whose kid has waited longest', () => {
+test('bins hand out the toy whose kid will leave soonest', () => {
   const x = shift(3); x.go(10_000);
-  const first = x.e.g.orders[0];
+  const first = soonest(x);
   x.e.claim(x.ids[0], 'draw');
   assert.strictEqual(x.e.player(x.ids[0]).job.order, first.id);
 });
 
-test('when the station timer runs out, the last draft ships', () => {
+test('a job has no clock of its own: the only limit is how long the kid will wait', () => {
   const x = shift(3); const [a] = x.ids;
   x.e.claim(a, 'draw');
-  const o = x.e.order(x.e.player(a).job.order);
-  x.e.draft(a, o.id, LINE);
-  x.go((cfg.SHIFTS[0].draw + 3) * 1000);
-  assert.strictEqual(o.stage, 'paint');
-  assert.deepStrictEqual(o.sketch, LINE);
-  assert.strictEqual(x.e.player(a).job, null);
+  const o = x.e.order(x.e.player(a).job.order), { expires } = o;
+  while (x.e.time() < expires - 2000) x.go(200);
+  assert.strictEqual(x.e.player(a).job.order, o.id, 'still drawing');
+  assert.ok(x.e.ship(a, o.id, LINE).ok);
+  assert.strictEqual(o.expires, expires, 'the painter gets what is left, not a fresh start');
+  x.go(3000);
+  assert.strictEqual(o.stage, 'coal');
+});
+
+test('a shift opens with a pile of letters, and the floor never overflows', () => {
+  for (const n of [3, 8]) {
+    const x = shift(n); x.go(20_000);
+    assert.ok(x.e.g.orders.length >= n * 2, `${x.e.g.orders.length} kids for ${n} elves`);
+    for (let i = 0; i < 100; i++) { x.go(1000); assert.ok(x.e.active().length <= cfg.floorSpace(n)); }
+  }
 });
 
 test('dropping out mid-job: a started toy ships, an untouched one goes back in the bin', () => {
@@ -76,7 +86,9 @@ test('dropping out mid-job: a started toy ships, an untouched one goes back in t
   const oa = x.e.order(x.e.player(a).job.order), ob = x.e.order(x.e.player(b).job.order);
   x.e.draft(a, oa.id, LINE);
   x.e.leave(a); x.e.leave(b);
-  x.go((cfg.SHIFTS[0].draw + 3) * 1000);
+  x.go(5000);
+  assert.strictEqual(oa.by, a, 'a moment offline costs nothing');
+  x.go(8000);
   assert.strictEqual(oa.stage, 'paint');
   assert.strictEqual(ob.stage, 'draw');
   assert.strictEqual(ob.by, null);
@@ -86,7 +98,7 @@ test('dropping out mid-job: a started toy ships, an untouched one goes back in t
 
 test('a kid who runs out of patience takes the toy with them', () => {
   const x = shift(3); const [a] = x.ids;
-  const o = x.e.g.orders[0];
+  const o = soonest(x);
   while (x.e.time() < o.expires - 5000) x.go(200);
   x.e.claim(a, 'draw');
   x.go(6000);
@@ -150,9 +162,10 @@ test('scoring, and the gallery waits for the button', async () => {
 
 test('a clean shift brings a bigger rush, a disaster a smaller one, within limits', () => {
   for (const n of [3, 5, 8]) for (const s of [1, 2]) {
-    assert.ok(cfg.kidsIn(s, n, cfg.nextPace(1, 0)) > cfg.kidsIn(s, n));
+    assert.ok(cfg.kidsIn(s, n, cfg.nextPace(1, 0)) >= cfg.kidsIn(s, n));
+    assert.ok(cfg.patienceFor(s, n, cfg.nextPace(1, 0)) < cfg.patienceFor(s, n));
     assert.ok(cfg.kidsIn(s, n, cfg.nextPace(1, .8)) < cfg.kidsIn(s, n));
-    assert.ok(cfg.kidsIn(s, n, 9) <= 30 && cfg.kidsIn(s, n, 0) >= 4);
+    assert.ok(cfg.kidsIn(s, n, 9) <= 45 && cfg.kidsIn(s, n, 0) >= 4);
   }
 });
 

@@ -72,7 +72,7 @@
   const EXAMPLES = ['A walrus with a jetpack', 'A grumpy waffle', 'A moose in high heels', 'A sandwich that fights back', 'A kazoo with hair', 'A goose with a briefcase'];
   function lobbyScreen() {
     if (to('lobby', `<div class="me"><div><p class="small">You're an elf now,</p><h1 id="hi"></h1></div><canvas id="elf" aria-hidden="true"></canvas></div>
-      <form>${card(`<h2>Add a toy to the pile</h2><p class="small" style="margin:6px 0 10px">Keep it simple: one thing plus one twist. Someone has to draw it in 20 seconds.</p>
+      <form>${card(`<h2>Add a toy to the pile</h2><p class="small" style="margin:6px 0 10px">Keep it simple: one thing plus one twist. Someone has to draw it in a hurry.</p>
         <div class="row"><input type="text" id="toy" maxlength="60" autocomplete="off" enterkeyhint="send" aria-label="Toy idea" placeholder="${EXAMPLES[Math.floor(Math.random() * EXAMPLES.length)]}"><button>Add</button></div>
         <p class="small" id="count" style="margin-top:8px"></p>`)}</form>
       <div class="grow"></div>
@@ -110,7 +110,7 @@
 
   const HOW = { draw: ['DRAW', 'Read the letter, sketch the toy'], paint: ['PAINT', 'Soggy letter, colours only'], wrap: ['WRAP', 'Guess what it is'] };
   function binScreen() {
-    if (to('bins', `<div class="row" style="justify-content:space-between"><h2 id="hi"></h2><p id="letters"></p></div>${['draw', 'paint', 'wrap'].map((s) => `<div class="shadow grow" style="display:flex"><button class="bin ${s}" data-s="${s}"><b>${HOW[s][0]}</b><span></span><em></em></button></div>`).join('')}`)) {
+    if (to('bins', `<div class="row" style="justify-content:space-between"><h2 id="hi"></h2><p id="letters"></p></div>${['draw', 'paint', 'wrap'].map((s) => `<div class="shadow grow" style="display:flex"><button class="bin ${s}" data-s="${s}"><b>${HOW[s][0]}</b><span></span><em></em><i class="wait"><i></i></i></button></div>`).join('')}`)) {
       app.querySelectorAll('.bin').forEach((b) => { b.onclick = async () => {
         b.disabled = true;
         const r = await act('claim', { station: b.dataset.s });
@@ -120,13 +120,27 @@
     }
     $('#hi').textContent = 'Grab a job!';
     $('#letters').textContent = S.letters ? '' : 'No more letters!';
-    S.bins.forEach(({ station, count, open }) => {
+    S.bins.forEach(({ station, count, open, arrived, expires }) => {
       const b = $(`.bin.${station}`);
-      b.disabled = !open; b.classList.toggle('hot', count >= 4);
+      b.disabled = !open; b.classList.toggle('hot', count >= 5);
+      b.dataset.from = open ? arrived : ''; b.dataset.to = open ? expires : '';
       b.querySelector('em').textContent = count;
       b.querySelector('span').textContent = count && !open ? 'You worked on ' + (count === 1 ? 'this one!' : 'these!') : !count ? 'Nothing here yet' : HOW[station][1];
     });
   }
+
+  // How much patience the kid you'd get at each bin has left
+  setInterval(() => {
+    if (screen !== 'bins') return;
+    app.querySelectorAll('.bin').forEach((b) => {
+      const { from, to: end } = b.dataset, p = end ? Math.max(0, (end - now()) / (end - from)) : 0;
+      b.querySelector('.wait').hidden = !end; b.querySelector('.wait i').style.transform = `scaleX(${p})`;
+      b.classList.toggle('late', !!end && p < .25);
+    });
+  }, 250);
+  // Shrink with the on-screen keyboard, so the picture and the box you're typing in both stay visible
+  const tall = () => { document.documentElement.style.setProperty('--vh', (window.visualViewport?.height || innerHeight) + 'px'); if (app.classList.contains('work')) scrollTo(0, 0); };
+  (window.visualViewport || window).addEventListener('resize', tall); tall();
 
   // ---------- working on a toy ----------
   function workScreen() {
@@ -137,9 +151,9 @@
       : draw ? `<div class="tools"><button data-t="thin" aria-label="Thin pen"><i class="dot" style="width:9px;height:9px"></i></button><button data-t="thick" aria-label="Thick pen"><i class="dot" style="width:22px;height:22px"></i></button><button data-t="erase">Eraser</button><button data-undo>Undo</button></div>`
         : `<div class="swatches">${Art.PALETTE.map((q, i) => `<button data-c="${i}" aria-label="Colour ${i + 1}" style="background:${q}"></button>`).join('')}</div>
            <div class="tools"><button data-t="fill">Bucket</button><button data-t="brush">Brush</button><button data-t="fat">Big brush</button><button data-t="erase">Eraser</button><button data-undo>Undo</button></div>`;
-    const pad = '<div class="pad"><canvas width="1000" height="800"></canvas><div class="hurry"></div></div>', timer = '<div class="timer"><div></div></div>', button = '<button class="ship red">Ship it!</button>';
+    const pad = '<div class="pad"><canvas width="1000" height="800"></canvas><div class="hurry"></div></div>', timer = '<div class="kid"><canvas width="168" height="168" aria-hidden="true"></canvas><div class="timer" role="img" aria-label="How long this kid will still wait"><div></div></div></div>', button = '<button class="ship red">Ship it!</button>';
     // The wrapper types above the picture, so the keyboard doesn't cover either
-    to('work' + mine.order, wrap ? `<h2 class="center">What on earth is this?</h2>${timer}<div class="name">${tools}${button}</div>${pad}` : `${card(top, 'letter')}${timer}${pad}${tools}${button}`, 'work');
+    to('work' + mine.order, wrap ? `<h2 class="center">What on earth is this?</h2>${timer}<div class="name">${tools}${button}</div>${pad}` : `${card(top, 'letter')}${timer}${pad}${tools}${button}`, 'work ' + station);
 
     const cv = $('.pad canvas'), x = cv.getContext('2d');
     const ops = station !== 'wrap' && Array.isArray(mine.draft) ? mine.draft : [];
@@ -149,6 +163,7 @@
     if (station === 'paint') {
       const s = $('#soggy'), fit = () => { const w = s.clientWidth || 300, r = Math.min(3, devicePixelRatio || 1); s.width = w * r; s.height = 72 * r; const q = s.getContext('2d'); q.scale(r, r); const len = mine.smudge.reduce((n, p) => n + (p.h || p.t.length), 0); const two = len > 26; Paper.smudged(q, mine.smudge, w / 2, two ? 31 : 45, two ? 26 : 30, two ? w * .8 : w - 10); };
       fit(); Paper.fonts.then(() => { if (job === mine) fit(); });
+      addEventListener('resize', function again() { if (job === mine) fit(); else removeEventListener('resize', again); });
     }
 
     let dirty = false, cur = null, tool = draw ? 'thin' : 'fill', colour = 0;
@@ -210,16 +225,18 @@
     }
     $('.ship').onclick = ship;
 
-    const bar = $('.timer'), fill = $('.timer div'), hurry = $('.hurry'), total = Math.max(1, mine.limit);
+    // The only clock is the kid's patience, and it's shared with whoever has the toy next
+    const bar = $('.timer'), fill = $('.timer div'), hurry = $('.hurry'), face = $('.kid canvas').getContext('2d'), look = Paper.kidLook(mine.look);
+    let felt = '';
     let lastDraft = Date.now();
     (function tick() {
       if (job !== mine) return;
-      const left = mine.deadline - now(), kid = mine.expires - now();
-      fill.style.transform = `scaleX(${Math.max(0, Math.min(1, left / total))})`;
-      bar.classList.toggle('low', left < 5000);
+      const kid = mine.expires - now(), p = Math.max(0, Math.min(1, kid / (mine.expires - mine.arrived))), mood = p < .15 ? 'furious' : p < .36 ? 'angry' : 'normal';
+      fill.style.transform = `scaleX(${p})`;
+      bar.classList.toggle('low', p < .36);
+      if (mood !== felt) { felt = mood; face.clearRect(0, 0, 168, 168); Paper.person(face, { x: 84, y: 236, s: .76, look, mood, open: mood === 'normal' ? 0 : 16 }); }
       hurry.textContent = kid < 10000 && kid > 0 ? `The kid leaves in ${Math.ceil(kid / 1000)}!` : '';
       if (dirty && Date.now() - lastDraft > 1500) { dirty = false; lastDraft = Date.now(); socket.emit('draft', { order: mine.order, work: work() }); }
-      if (left <= 0) ship();
       setTimeout(tick, 100);
     })();
   }

@@ -4,13 +4,15 @@ A co-op game for 3–8 elves, about 25 minutes. Kids order ridiculous toys. Each
 
 ## How to play
 1. **Lobby.** Everyone joins and types in toy ideas (up to 20 each). They're mixed in with the 150 built-in toys, and every idea turns up during the game. The VIP can switch the talking voices off.
-2. **Three shifts:** December 1st, Mid-December, Christmas Eve. Each has less time per job, less patience and soggier letters. On their phone, players pick a bin:
+2. **Three shifts:** December 1st, Mid-December, Christmas Eve. Each has more kids, less patience and soggier letters. On their phone, players pick a bin:
 
-| Station | What the player gets | What they do | Time |
-|---|---|---|---|
-| Draw | The whole letter | Sketch it: black pen, eraser, undo | 20s (15s on Christmas Eve) |
-| Paint | The sketch and a smudged letter | Colour it in: no black, so the lines can't be redrawn | 25s (20s) |
-| Wrap | Only the painted toy | Write what it is on the gift tag | 15s |
+| Station | What the player gets | What they do |
+|---|---|---|
+| Draw | The whole letter | Sketch it: black pen, eraser, undo |
+| Paint | The sketch and a smudged letter | Colour it in: no black, so the lines can't be redrawn |
+| Wrap | Only the painted toy | Write what it is on the gift tag |
+
+   Jobs have no time limit. The only clock is the kid's patience, which covers all three stations, so a slow drawing leaves the painter and wrapper less time. On the TV, each kid stands at the station their present is at: on the shelves while it waits, at the bench beside whoever is working on it. Letters come in faster than anyone can clear them, so expect piles and shouting.
 
    Nobody can work on the same toy twice. If a kid's patience runs out, they leave with nothing, along with whatever was being made for them. How many kids come depends on the last shift: a team that hands out no coal gets a bigger rush next time, and a team that drowns gets a smaller one. New letters stop when the timer hits zero, and the shift ends when every kid has gone.
 3. **Gallery.** Every toy is revealed one at a time (the drawing and its tag pop out just as the elf says the wrapper's caption), then the kids who got coal, then the score. Nothing moves until the VIP presses the button on their phone: **Skip** jumps to the end of the animation, then **Next toy** moves on.
@@ -21,7 +23,8 @@ A co-op game for 3–8 elves, about 25 minutes. Kids order ridiculous toys. Each
 
 ## Words
 - **Letter**: a kid's request for one toy.
-- **Bin**: the toys waiting for a station.
+- **Bin**: the toys waiting for a station (the TV shows them as kids on shelves).
+- **Bench**: the bottom of a station on the TV, where elves work.
 - **Sack**: where wrapped toys wait for the gallery.
 - **Tag**: the name the wrapper gives a toy.
 - **Coal**: what a kid gets when their patience runs out.

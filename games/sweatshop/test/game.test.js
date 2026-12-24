@@ -5,7 +5,8 @@ const test = require('node:test');
 const assert = require('node:assert');
 const { startHub, connect } = require('../../../test/helpers');
 const SLUG = 'sweatshop';
-require('../lib/config').SHIFTS[0].load = .5; // few enough kids that every toy is one the test's players typed
+require('../lib/config').SHIFTS[0].load = .25;
+require('../lib/config').SHIFTS[0].patience = 100; // few enough kids that every toy is one the test's players typed
 const LINE = [{ k: 's', c: 0, w: 10, p: [10, 10, 200, 200] }];
 
 async function room(t, hub, names = ['Ana', 'Ben', 'Cal']) {
@@ -61,7 +62,7 @@ test('sweatshop: a shift and its gallery over sockets, and nobody sees a toy nam
   assert.deepStrictEqual(r.job.sketch, LINE);
   await b.call('ship', { order, work: [] });
   r = await c.call('claim', { station: 'wrap' });
-  assert.deepStrictEqual(Object.keys(r.job).sort(), ['deadline', 'draft', 'expires', 'limit', 'now', 'order', 'paint', 'sketch', 'station'].sort());
+  assert.deepStrictEqual(Object.keys(r.job).sort(), ['arrived', 'draft', 'expires', 'look', 'now', 'order', 'paint', 'sketch', 'station'].sort());
   await c.call('ship', { order, work: 'zeb in a blendr' });
   assert.deepStrictEqual(leaks, []);
   watching = false;
