@@ -23,6 +23,7 @@ Each built trap earns its inventor one trophy. There is no second place. After t
 
 ## Notes for agents
 
+- Each player has two ids: a secret `id` that only their own phone holds (it rejoins with it) and a public `pub` that every view, ballot and drawing key uses. Never put the secret id in a view, or anyone could read it off a ballot and join as that player. Skips (`advance`, `pitchDone`) carry the `step` they were pressed on, so a double tap or a held key skips once.
 - `server.js` owns all state. `lib/rules.js` holds the pure rules (room and item dealing, drawing cleanup, vote tally) and `lib/content.js` the rooms, items, twists and pitch cards.
 - Drawings are vector strokes on a 1000×750 sheet: `{ c: colour index or -1 to erase, w: brush, p: [x, y, …] }`. The server cleans and caps them in `cleanDrawing`. They are left out of the `state` view and go out once in an `art` event (keyed `round:playerId`) when pitching starts and when a client (re)connects, so votes and timers don't resend them.
 - Phones send `draft` about a second after each stroke and on the last tick of the clock, so a timeout or a reload keeps the drawing. A reconnecting phone gets its draft back in a `mine` event.

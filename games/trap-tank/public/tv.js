@@ -21,9 +21,10 @@
     if (e.key === 'f' || e.key === 'F') { if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen?.().catch(() => {}); }
     if ((e.key === ' ' || e.key === 'Enter') && s) {
       e.preventDefault();
+      if (e.repeat) return; // a held key is one press
       if (s.phase === 'lobby') socket.emit('start', {}, () => {});
       else if (s.phase === 'final') socket.emit('again', {}, () => {});
-      else socket.emit('advance', {}, () => {});
+      else socket.emit('advance', { step: s.step }, () => {});
     }
   });
 

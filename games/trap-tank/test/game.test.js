@@ -16,8 +16,9 @@ async function lobby(t, names = ['Ana', 'Ben', 'Cy']) {
   const phones = [];
   for (const name of names) {
     const p = await connect(hub, SLUG, room);
-    p.id = (await p.call('join', { name })).id;
-    assert.ok(p.id, `${name} joins`);
+    p.secret = (await p.call('join', { name })).id; // kept on the phone, used to rejoin
+    assert.ok(p.secret, `${name} joins`);
+    p.id = (await p.next('state', (s) => s.me)).me.id; // the public id every view uses
     phones.push(p);
   }
   t.after(() => [tv, ...phones].forEach((s) => s.close()));
@@ -156,7 +157,7 @@ test('trap-tank: a phone that reloads mid-drawing gets its drawing back', async 
   const again = await connect(hub, SLUG, room);
   t.after(() => again.close());
   const mine = again.next('mine');
-  assert.strictEqual((await again.call('join', { id: b.id })).id, b.id);
+  assert.strictEqual((await again.call('join', { id: b.secret })).id, b.secret);
   const m = await mine;
   assert.deepStrictEqual(m.strokes, DOODLE);
   assert.strictEqual(m.trap, 'Half Done');
@@ -168,7 +169,7 @@ test('trap-tank: a phone that reloads mid-drawing gets its drawing back', async 
   await tv.next('state', (s) => s.vipId === b.id);
   const a2 = await connect(hub, SLUG, room);
   t.after(() => a2.close());
-  await a2.call('join', { id: a.id });
+  await a2.call('join', { id: a.secret });
   await tv.next('state', (s) => s.vipId === a.id);
 });
 
@@ -217,4 +218,54 @@ test('trap-tank: late joiners wait, and two rooms do not affect each other', asy
   const s2 = await phase(tv2, 'lobby', (s) => s.players.length === 1);
   assert.strictEqual(s2.players.length, 1);
   assert.match((await z.call('start')).error, /at least 3/);
+});
+
+test('trap-tank: a double tap or a held key skips one pitch, not two', async (t) => {
+  const { tv, phones } = await lobby(t);
+  const [a] = phones;
+  await a.call('start');
+  await a.call('advance');
+  await phase(tv, 'draw');
+  for (const p of phones) await p.call('submit', { strokes: DOODLE, trap: 'T' });
+  const first = await phase(tv, 'pitch', (s) => s.pitch.idx === 0);
+  const pitcher = phones.find((p) => p.id === first.pitch.pid);
+  await Promise.all([pitcher.call('pitchDone', { step: first.step }), pitcher.call('pitchDone', { step: first.step }), a.call('advance', { step: first.step })]);
+  const second = await phase(tv, 'pitch', (s) => s.pitch.idx === 1);
+  await new Promise((r) => setTimeout(r, 100));
+  const now = await tv.next('state');
+  assert.strictEqual(now.pitch.idx, 1, 'only one pitch was skipped');
+  assert.strictEqual(now.step, second.step);
+});
+
+test('trap-tank: no view leaks a secret id, and nobody can vote or join as someone else', async (t) => {
+  const { hub, room, tv, phones } = await toVote(t);
+  const [a, b] = phones;
+  const views = [await tv.next('state'), ...(await Promise.all(phones.map((p) => p.next('state'))))];
+  for (const v of views) for (const p of phones) assert.ok(!JSON.stringify(v).includes(p.secret), 'secret ids stay on their own phone');
+  // Joining with a public id read off the ballot doesn't take anyone over
+  const thief = await connect(hub, SLUG, room);
+  t.after(() => thief.close());
+  assert.ok((await thief.call('join', { id: b.id })).error);
+  assert.match((await a.call('vote', { pid: a.id })).error, /own/);
+});
+
+test('trap-tank: a phone that drops in the lobby keeps its place, and blank pads are refused', async (t) => {
+  const { hub, room, tv, phones: [a, b, c] } = await lobby(t);
+  a.close();
+  await tv.next('state', (s) => s.players.find((p) => p.id === a.id)?.connected === false);
+  const back = await connect(hub, SLUG, room);
+  t.after(() => back.close());
+  assert.strictEqual((await back.call('join', { id: a.secret })).id, a.secret, 'same player after a lobby drop');
+  const st = await tv.next('state', (s) => s.players.every((p) => p.connected));
+  assert.strictEqual(st.vipId, a.id, 'and still the VIP');
+  await back.call('start');
+  await back.call('advance');
+  await phase(tv, 'draw');
+  assert.match((await b.call('submit', { strokes: [{ c: -1, w: 30, p: [10, 10, 50, 50] }], trap: 'Ghost Trap' })).error, /Draw/, 'eraser-only is a blank pad');
+  await b.call('draft', { trap: 'Name Only' });
+  await back.call('submit', { strokes: DOODLE, trap: 'Real' });
+  await c.call('submit', { strokes: DOODLE, trap: 'Also Real' });
+  await back.call('advance');
+  const pitch = await phase(tv, 'pitch');
+  assert.strictEqual(pitch.pitch.total, 2, 'a named but empty pad is not pitched');
 });

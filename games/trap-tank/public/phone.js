@@ -21,9 +21,22 @@
     res(r || {});
   }));
 
-  socket.on('connect', () => { if (myId) send('join', { id: myId }).then((r) => { if (r.error || !r.id) { myId = null; render(true); } }); });
+  socket.on('connect', () => {
+    if (!myId) return;
+    send('join', { id: myId }).then((r) => {
+      if (r.error || !r.id) { myId = null; render(true); return; }
+      // Strokes drawn while the connection was down never reached the server: send them now
+      if (s?.phase === 'draw' && drawRound === s.round && strokes.length) sendDraft(true);
+    });
+  });
   socket.on('art', (a) => { Object.assign(art, a); fillSheets(); });
-  socket.on('mine', (m) => { strokes = m.strokes || []; trap = m.trap || ''; drawRound = m.round; redrawPad(); const n = $('#trapname'); if (n) n.value = trap; });
+  // The server's copy of this round's drawing, sent on rejoin. Only used when this page has nothing
+  // newer of its own (a reload), never over strokes drawn during a short drop.
+  socket.on('mine', (m) => {
+    if (drawRound === m.round && strokes.length) return;
+    strokes = m.strokes || []; trap = trap || m.trap || ''; drawRound = m.round;
+    redrawPad(); const n = $('#trapname'); if (n) n.value = trap;
+  });
   socket.on('state', (next) => {
     const prevRound = s?.round;
     s = next;
@@ -40,7 +53,8 @@
     app.querySelectorAll('[data-art]').forEach((el) => { const c = el.querySelector('canvas'); if (c && art[el.dataset.art]) Art.render(c, art[el.dataset.art]); });
   }
   const vipNext = (label) => (s.isVip ? `<button class="ghost vip" id="advance">${label}</button>` : '');
-  const bindNext = () => { const b = $('#advance'); if (b) b.onclick = () => send('advance'); };
+  // Skips carry the step they were pressed on, so a double tap can't skip two things
+  const bindNext = () => { const b = $('#advance'); if (b) b.onclick = () => { b.disabled = true; send('advance', { step: s.step }); }; };
 
   // The clock pill and last-second draft
   setInterval(() => {
@@ -130,7 +144,7 @@
           <div class="card-secret"><h2>🤫 Work this in</h2><p>${esc(s.mine?.card || '')}</p></div>
           <p class="center"><span class="pill" data-clock></span></p>
           <button class="big gold" id="done" style="margin-top:auto">I'm done pitching</button><p class="err" id="err"></p>`;
-        $('#done').onclick = () => send('pitchDone');
+        $('#done').onclick = () => { $('#done').disabled = true; send('pitchDone', { step: s.step }); };
         return;
       }
       app.innerHTML = `<p class="muted">Pitch ${p.idx + 1} of ${p.total} <span class="pill" data-clock style="float:right"></span></p>
@@ -181,7 +195,8 @@
   function sendDraft(now) {
     clearTimeout(draftTimer);
     const go = () => send('draft', { strokes, trap });
-    if (now) go(); else draftTimer = setTimeout(go, 900);
+    // In the last seconds there's no time to debounce: every change goes straight out
+    if (now || (endsAt && endsAt - Date.now() < 3000)) go(); else draftTimer = setTimeout(go, 900);
   }
   function setupPad() {
     const cv = $('#pad'), c = cv.getContext('2d');
