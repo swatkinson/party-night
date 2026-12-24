@@ -1,0 +1,13 @@
+{
+  "title": "Tree Topper",
+  "by": "James",
+  "tagline": "Draw ornaments, ugly sweaters and cookies. Swap words. Battle for the top of the tree.",
+  "description": "Everyone draws Christmas crafts on their phone and writes silly labels for them. Then you build entries out of each other's work and they battle two at a time on the TV, winner stays on. Three rounds: ornaments, knitted ugly sweaters and iced gingerbread. The best ornament ends up on top of the tree.",
+  "players": [3, 8],
+  "minutes": 18,
+  "accent": "#C8102E",
+  "tags": ["drawing", "christmas", "versus"],
+  "added": "2026-12-24",
+  "tv": "tv",
+  "phone": ""
+}
