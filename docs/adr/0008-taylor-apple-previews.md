@@ -1,4 +1,4 @@
-# 7. Taylor's Highly Specific Music Game plays Apple's song previews
+# 8. Taylor's Highly Specific Music Game plays Apple's song previews
 
 Date: 2026-12-24 · Status: accepted
 
