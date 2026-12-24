@@ -11,12 +11,12 @@ const PACKS = {
 };
 
 
-const BAND = 3.6;               // width of one scoring band (dial is 0..100)
+const BAND = 3.6;               // width of one scoring band (dial is 0..100); a slice is seven: 1 2 3 4 3 2 1
 const ERASER_W = 7;             // width of an eraser sliver
 const TWIST_CHANCE = process.env.DIALED_TWIST_CHANCE ? +process.env.DIALED_TWIST_CHANCE : 0.25;
 const TWISTS = ['emoji', 'sketch', 'sniper', 'rush', 'oneword'];
 const TWIST_SEQ = (process.env.DIALED_TWIST_SEQ || '').split(',').filter((t) => TWISTS.includes(t.trim())).map((t) => t.trim());
-const POWERUPS = ['double', 'eraser', 'peek', 'steal'];
+const POWERUPS = ['double', 'eraser', 'peek', 'zone'];
 const SPEED = Number(process.env.DIALED_SPEED) || 1; // tests: DIALED_SPEED=0.02
 const RUSH_MS = 30000 * SPEED;
 const WRITE_MS = 75000 * SPEED;             // everyone writes their clue at once
@@ -35,7 +35,7 @@ const DEFAULT_SETTINGS = {
   doubleRounds: 1,
   finale: true,
   twists: true,
-  powerups: { double: true, eraser: true, peek: true, steal: true },
+  powerups: { double: true, eraser: true, peek: true, zone: true },
 };
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -56,11 +56,21 @@ function writeJson(file, data) {
     fs.writeFileSync(file, JSON.stringify(data, null, 2));
   } catch (e) { console.error('save failed', e.message); }
 }
+// The dial is half of a circle with the same target on both halves, so it repeats every 100: a slice that
+// runs off one end comes back in at the other, and 0 and 100 are the same spot.
+const wrap = (v) => ((v % 100) + 100) % 100;
+const offset = (v, target) => +(wrap(v - target + 50) - 50).toFixed(2); // signed shortest way from the target, -50..50
+const distance = (v, target) => Math.abs(offset(v, target));
 function pointsFor(dist, band) {
-  if (dist <= band / 2) return 4;
-  if (dist <= band * 1.5) return 3;
-  if (dist <= band * 2.5) return 2;
-  return 0;
+  return dist <= band / 2 ? 4 : dist <= band * 1.5 ? 3 : dist <= band * 2.5 ? 2 : dist <= band * 3.5 ? 1 : 0;
+}
+// The average guess. When the slice shows at both ends of the dial, guesses near it at either end count as
+// side by side: 2 and 98 average to the very end, not to the middle.
+function averageGuess(values, target, band) {
+  const split = target < band * 3.5 || target > 100 - band * 3.5;
+  const flat = values.map((v) => (split && distance(v, target) <= 25 ? target + offset(v, target) : v));
+  const avg = flat.reduce((a, b) => a + b, 0) / flat.length;
+  return +(avg < 0 || avg > 100 ? wrap(avg) : avg).toFixed(1);
 }
 function sanitizeSettings(s) {
   const d = DEFAULT_SETTINGS;
@@ -89,6 +99,8 @@ class Game {
     this.settings = sanitizeSettings(readJson(this.files.settings, DEFAULT_SETTINGS));
     this.playerCards = readJson(this.files.cards, []);
     this.timers = new Set();
+    this.twistBag = []; // carries over from game to game
+    this.lastTwist = null;
     this.resetGame();
   }
 
@@ -260,7 +272,7 @@ class Game {
     let n = 0;
     for (let i = 0; i < s.normalRounds; i++) out.push({ kind: 'normal', mult: 1, label: `Round ${++n}` });
     for (let i = 0; i < s.doubleRounds; i++) out.push({ kind: 'double', mult: 2, label: `Round ${++n}` });
-    if (s.finale) out.push({ kind: 'finale', mult: 2, label: 'The Finale' });
+    if (s.finale) out.push({ kind: 'finale', mult: 3, label: 'The Finale' });
     return out;
   }
 
@@ -304,7 +316,7 @@ class Game {
     return card;
   }
 
-  newTarget(band) { return +(band * 2.5 + Math.random() * (100 - band * 5)).toFixed(1); }
+  newTarget() { return Math.floor(Math.random() * 1000) / 10; } // anywhere, the very ends included
 
   // ---------- flow ----------
   get round() { return this.rounds[this.roundIdx]; }
@@ -344,12 +356,17 @@ class Game {
 
   rollTwist() {
     if (TWIST_SEQ.length) return TWIST_SEQ[(this.twistSeqIdx = (this.twistSeqIdx ?? -1) + 1) % TWIST_SEQ.length]; // testing aid
-    return rnd(TWISTS);
+    // dealt from a shuffled bag: no twist comes back until all of them have been seen
+    if (!this.twistBag.length) {
+      this.twistBag = shuffle([...TWISTS]);
+      if (this.twistBag[0] === this.lastTwist) this.twistBag.reverse();
+    }
+    return (this.lastTwist = this.twistBag.shift());
   }
 
   addEntry(id, { target, twist = null } = {}) {
     const b = this.book, band = twist === 'sniper' ? BAND / 2 : BAND;
-    if (target === undefined) target = b.finale ? gapTarget(Object.values(b.entries).map((e) => e.target)) : this.newTarget(band);
+    if (target === undefined) target = b.finale ? gapTarget(Object.values(b.entries).map((e) => e.target)) : this.newTarget();
     b.entries[id] = { card: b.card || this.drawCard(), target, band, twist, clue: emptyClue(), draft: '', done: false };
   }
 
@@ -401,7 +418,7 @@ class Game {
     const e = this.myEntry(id);
     if (!e || e.done || this.book.finale) return; // the finale's card belongs to everyone
     e.card = this.drawCard();
-    e.target = this.newTarget(e.band);
+    e.target = this.newTarget();
     e.clue = emptyClue();
     e.draft = '';
     this.hooks.sfx('newCard');
@@ -613,17 +630,14 @@ class Game {
     if (this.phase !== 'clue' || !p || t.kind === 'finale' || this.isPsychic(id)) return { error: 'Not now' };
     if (!POWERUPS.includes(type) || !this.settings.powerups[type]) return { error: 'Not available' };
     if (!(p.inventory[type] > 0)) return { error: 'Already used' };
-    if (t.powers[id]) return { error: 'One power-up per turn' };
+    if (t.powers[id]) return { error: 'One power-up per clue' };
     const use = { type };
     if (type === 'eraser') {
       const v = Number(payload.value);
       if (!Number.isFinite(v)) return { error: 'Pick a spot' };
       use.value = clamp(+v.toFixed(1), ERASER_W / 2, 100 - ERASER_W / 2);
     }
-    if (type === 'steal') {
-      if (!payload.victim || payload.victim === id || !this.players.has(payload.victim)) return { error: 'Pick a player' };
-      use.victim = payload.victim;
-    }
+    if (type === 'zone') use.zone = Math.min(2, Math.floor(t.target / (100 / 3))); // which third the 4 is in: 0, 1 or 2
     p.inventory[type]--;
     t.powers[id] = use;
     this.hooks.sfx('powerup');
@@ -653,8 +667,8 @@ class Game {
     const rows = {};
     for (const id of ids) {
       const value = t.guesses[id];
-      const base = pointsFor(Math.abs(value - t.target), t.band) * sniper;
-      rows[id] = { id, value, base, pts: base, erasedBy: null, doubled: false, rushBonus: 0, stolen: 0, stoleGain: 0 };
+      const base = pointsFor(distance(value, t.target), t.band) * sniper;
+      rows[id] = { id, value, base, pts: base, erasedBy: null, doubled: false, rushBonus: 0 };
     }
     // erasers
     const erasers = Object.entries(t.powers).filter(([, u]) => u.type === 'eraser');
@@ -674,25 +688,13 @@ class Game {
     // clue-giver: what the average line scores
     let avg = null, psyPts = 0, mindMeld = false;
     if (ids.length) {
-      avg = +(ids.reduce((s, id) => s + t.guesses[id], 0) / ids.length).toFixed(1);
-      psyPts = pointsFor(Math.abs(avg - t.target), t.band) * sniper;
+      avg = averageGuess(ids.map((id) => t.guesses[id]), t.target, t.band);
+      psyPts = pointsFor(distance(avg, t.target), t.band) * sniper;
       if (ids.length >= 2 && ids.every((id) => rows[id].base > 0)) { mindMeld = true; psyPts += 2; }
     }
     const pts = {};
     for (const r of Object.values(rows)) pts[r.id] = r.pts;
     pts[t.psychicId] = (pts[t.psychicId] || 0) + psyPts;
-    // steals (sequential, half rounded up of victim's current turn points)
-    const steals = [];
-    for (const [by, u] of Object.entries(t.powers)) {
-      if (u.type !== 'steal') continue;
-      const have = pts[u.victim] || 0;
-      const take = Math.ceil(have / 2);
-      pts[u.victim] = have - take;
-      pts[by] = (pts[by] || 0) + take;
-      if (rows[u.victim]) rows[u.victim].stolen += take;
-      if (rows[by]) rows[by].stoleGain += take;
-      steals.push({ by, victim: u.victim, amount: take * t.mult });
-    }
     // round multiplier + apply
     const deltas = {};
     for (const [id, v] of Object.entries(pts)) {
@@ -705,7 +707,7 @@ class Game {
       psychic: { id: t.psychicId, base: psyPts, pts: deltas[t.psychicId] || 0 },
       guesses: Object.values(rows).map((r) => ({ ...r, final: deltas[r.id] || 0 })),
       powers: Object.entries(t.powers).map(([by, u]) => ({ by, ...u })),
-      steals, deltas,
+      deltas,
     };
     this.recordStats(t);
     this.phase = 'reveal';
@@ -716,7 +718,7 @@ class Game {
     for (const g of r.guesses) {
       const s = this.players.get(g.id)?.stats;
       if (!s) continue;
-      const dist = Math.abs(g.value - t.target);
+      const dist = distance(g.value, t.target);
       s.guesses++;
       s.totalDist += dist;
       if (dist > s.wildest) s.wildest = dist;
@@ -724,7 +726,6 @@ class Game {
       if (g.value >= 45 && g.value <= 55) s.fence++;
       if (g.erasedBy) s.victim++;
     }
-    for (const st of r.steals) { const s = this.players.get(st.victim)?.stats; if (s) s.victim++; }
     const ps = this.players.get(t.psychicId)?.stats;
     if (ps && r.avg !== null) { ps.clueTurns++; ps.cluePts += r.psychic.base; }
     this.history.push({ guesses: { ...t.guesses }, target: t.target });
@@ -856,27 +857,25 @@ class Game {
 
 const emptyClue = () => ({ text: '', emoji: [], sketch: [] });
 
-// Finale targets: n spots along the dial, in random order, kept as far apart as fits so that no two
-// players are after the same slice.
-const T_MIN = BAND * 2.5, T_MAX = 100 - BAND * 2.5;
+// Finale targets: n spots around the (circular) dial, in random order, kept as far apart as fits so that
+// no two players are after the same slice.
 function spreadTargets(n) {
-  const span = T_MAX - T_MIN;
-  const gap = n > 1 ? Math.min(BAND * 5, (0.8 * span) / (n - 1)) : 0;
-  const slack = span - gap * (n - 1);
+  const gap = Math.min(BAND * 7, 85 / n);
+  const slack = 100 - gap * n, start = Math.random() * 100;
   const cuts = Array.from({ length: n }, () => Math.random() * slack).sort((a, b) => a - b);
-  return shuffle(cuts.map((c, i) => +(T_MIN + c + i * gap).toFixed(1)));
+  return shuffle(cuts.map((c, i) => Math.floor(wrap(start + c + i * gap) * 10) / 10));
 }
 // ...and one more for a late joiner: the middle of the widest gap left
 function gapTarget(taken) {
   const xs = [...taken].sort((a, b) => a - b);
   if (!xs.length) return spreadTargets(1)[0];
-  const spots = [{ at: T_MIN, room: xs[0] - T_MIN }, { at: T_MAX, room: T_MAX - xs[xs.length - 1] }];
-  for (let i = 1; i < xs.length; i++) spots.push({ at: (xs[i - 1] + xs[i]) / 2, room: (xs[i] - xs[i - 1]) / 2 });
-  return +spots.sort((a, b) => b.room - a.room)[0].at.toFixed(1);
+  const gaps = xs.map((x, i) => ({ x, room: i + 1 < xs.length ? xs[i + 1] - x : xs[0] + 100 - x }));
+  const g = gaps.sort((a, b) => b.room - a.room)[0];
+  return Math.floor(wrap(g.x + g.room / 2) * 10) / 10;
 }
 
 function newStats() {
   return { guesses: 0, totalDist: 0, wildest: 0, bullseyes: 0, fence: 0, victim: 0, clueTurns: 0, cluePts: 0 };
 }
 
-module.exports = { Game, BAND, POWERUPS, TWISTS, spreadTargets, gapTarget };
+module.exports = { Game, BAND, POWERUPS, TWISTS, spreadTargets, gapTarget, pointsFor, distance, averageGuess };

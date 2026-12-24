@@ -242,10 +242,6 @@
       [72, 74, 76, 79, 81, 84, 86, 88, 91, 93, 96].forEach(function (m, i) { bell(o, t + i * 0.045, m, 0.5, 0.04 + i * 0.006); });
       noise(o, t, { f: 900, f2: 8000, q: 2, a: 0.5, v: 0.05, d: 0.25 });
     },
-    steal: function (o, t) {
-      noise(o, t, { f: 5000, f2: 800, glide: 0.18, q: 1.5, a: 0.03, v: 0.22, d: 0.17 });
-      tone(o, t + 0.18, { type: 'triangle', f: 150, f2: 62, glide: 0.35, a: 0.01, v: 0.32, d: 0.42, lp: 500 });
-    },
     erase: function (o, t) {
       for (var i = 0; i < 4; i++) {
         tone(o, t + i * 0.11, { f: 900 + Math.random() * 500, f2: 1300 + Math.random() * 500, glide: 0.08, a: 0.01, v: 0.07, d: 0.09, vib: [25, 60] });

@@ -48,7 +48,7 @@ test('dialedin: everyone writes at once, seeing only their own card and target',
   const views = [];
   for (const p of g.phones) views.push(await writing(p));
   for (const v of views) {
-    assert.ok(v.write.mine.target >= 9 && v.write.mine.target <= 91);
+    assert.ok(v.write.mine.target >= 0 && v.write.mine.target < 100);
     assert.strictEqual(v.write.mine.done, false);
   }
   assert.strictEqual(new Set(views.map((v) => JSON.stringify(v.write.mine.card))).size, 3, 'a card each');
@@ -133,7 +133,7 @@ test('dialedin: the finale: one card, a target each, a line for every clue', asy
   assert.deepStrictEqual(v[0].card, v[1].card);
   assert.deepStrictEqual(v[1].card, v[2].card);
   const ts = v.map((m) => m.target).sort((a, b) => a - b);
-  assert.ok(ts[1] - ts[0] >= 17.9 && ts[2] - ts[1] >= 17.9, `slices don't overlap: ${ts}`);
+  assert.ok(ts[1] - ts[0] >= 25 && ts[2] - ts[1] >= 25 && ts[0] + 100 - ts[2] >= 25, `slices don't overlap: ${ts}`);
   await ana.call('newCard'); // ignored: the card is shared
   assert.deepStrictEqual((await ana.next('state')).write.mine.card, v[0].card);
   for (const p of g.phones) await p.call('clueSubmit', { text: `clue ${p.name}` });
@@ -154,11 +154,11 @@ test('dialedin: the finale: one card, a target each, a line for every clue', asy
     no = r.turn.no;
     assert.strictEqual(r.turn.target, target[r.turn.psychicId]);
     assert.strictEqual(r.turn.results.guesses.length, 2);
-    for (const q of g.phones) assert.strictEqual(r.turn.results.deltas[q.id], q.id === r.turn.psychicId ? 12 : 8, 'double points');
+    for (const q of g.phones) assert.strictEqual(r.turn.results.deltas[q.id], q.id === r.turn.psychicId ? 18 : 12, 'triple points');
     await g.tv.call('next');
   }
   const end = await g.tv.next('state', (x) => x.phase === 'final');
-  assert.deepStrictEqual(end.players.map((p) => p.score), [28, 28, 28]);
+  assert.deepStrictEqual(end.players.map((p) => p.score), [42, 42, 42]);
 });
 
 test('dialedin: finale slices stay apart for any number of players', () => {
@@ -166,11 +166,12 @@ test('dialedin: finale slices stay apart for any number of players', () => {
   for (let n = 1; n <= 12; n++) for (let k = 0; k < 50; k++) {
     const xs = spreadTargets(n).sort((a, b) => a - b);
     assert.strictEqual(xs.length, n);
-    assert.ok(xs[0] >= 9 && xs[n - 1] <= 91);
-    const min = n > 1 ? Math.min(18, 65.6 / (n - 1)) - 0.2 : 0;
+    assert.ok(xs[0] >= 0 && xs[n - 1] < 100);
+    const min = Math.min(25.2, 85 / n) - 0.2;
     for (let i = 1; i < n; i++) assert.ok(xs[i] - xs[i - 1] >= min, `${n} players: ${xs}`);
+    if (n > 1) assert.ok(xs[0] + 100 - xs[n - 1] >= min, `around the ends: ${xs}`);
     const extra = gapTarget(xs);
-    assert.ok(extra >= 9 && extra <= 91 && !xs.includes(extra));
+    assert.ok(extra >= 0 && extra < 100 && !xs.includes(extra));
   }
 });
 
@@ -218,8 +219,49 @@ test('dialedin: a phone that drops while writing gets a moment, then the round g
   assert.strictEqual(game.view(late).phase, 'clue', 'a late joiner can guess right away');
 });
 
+test('dialedin: 1 2 3 4 3 2 1, wrapping around the ends', (t) => {
+  const { pointsFor, distance, averageGuess } = require('../game');
+  const pts = (v, target) => pointsFor(distance(v, target), 3.6);
+  assert.deepStrictEqual([50, 51.8, 55, 58.5, 62.5, 63].map((v) => pts(v, 50)), [4, 4, 3, 2, 1, 0]);
+  // a target on the very end: the 4 is at both ends, and the numbers count down from each
+  assert.deepStrictEqual([0, 100, 4, 96, 8, 92, 12, 88, 50].map((v) => pts(v, 0)), [4, 4, 3, 3, 2, 2, 1, 1, 0]);
+  // guesses at both ends of a wrapped slice average to the end, not the middle
+  assert.strictEqual(averageGuess([2, 98], 0, 3.6) % 100, 0);
+  assert.strictEqual(averageGuess([4, 98], 0, 3.6), 1);
+  assert.strictEqual(averageGuess([96, 2], 99, 3.6), 99);
+  assert.strictEqual(averageGuess([10, 90], 50, 3.6), 50, 'an ordinary target keeps the plain average');
+  // through the engine: both ends score, and it's a Mind Meld
+  const { game, ids: [a, b, c] } = engine(t, ['Ana', 'Ben', 'Cy']);
+  game.beginTurn({ psychicId: a, card: { left: 'Cold', right: 'Hot' }, target: 0, clue: { text: 'x', emoji: [], sketch: [] } });
+  game.lock(b, 1); game.lock(c, 99);
+  assert.deepStrictEqual(game.turn.results.deltas, { [a]: 6, [b]: 4, [c]: 4 });
+});
+
+test('dialedin: Hot Zone tells only its player which third the 4 is in', (t) => {
+  const { game, ids: [a, b, c] } = engine(t, ['Ana', 'Ben', 'Cy'], { powerups: { zone: true } });
+  for (const [target, zone] of [[0, 0], [33.3, 0], [33.4, 1], [66.6, 1], [66.7, 2], [99.9, 2]]) {
+    game.players.get(b).inventory.zone = 1;
+    game.beginTurn({ psychicId: a, card: { left: 'Cold', right: 'Hot' }, target, clue: { text: 'x', emoji: [], sketch: [] } });
+    assert.deepStrictEqual(game.usePower(b, 'zone'), { ok: true });
+    assert.deepStrictEqual(game.view(b).turn.myPower, { type: 'zone', zone });
+    assert.ok(!JSON.stringify([game.view(c).turn, game.view(null, true).turn]).includes('zone'));
+  }
+  assert.ok(game.usePower(c, 'steal', { victim: b }).error, 'Steal is gone');
+});
+
+test('dialedin: every twist comes up before any repeats', (t) => {
+  const { game } = engine(t, ['Ana', 'Ben']);
+  let last = null;
+  for (let k = 0; k < 40; k++) {
+    const five = Array.from({ length: 5 }, () => game.rollTwist());
+    assert.strictEqual(new Set(five).size, 5);
+    assert.notStrictEqual(five[0], last);
+    last = five[4];
+  }
+});
+
 test('dialedin: How to play: the VIP and TV drive it, stale auto-advances are ignored', async (t) => {
-  const g = await setupGame(t, ['Ana', 'Ben'], { twists: true, powerups: { double: true, eraser: false, peek: false, steal: false } });
+  const g = await setupGame(t, ['Ana', 'Ben'], { twists: true, powerups: { double: true, eraser: false, peek: false, zone: false } });
   const [vip, other] = g.phones;
   await other.call('tutorial', { action: 'start' });
   assert.strictEqual((await g.tv.next('state')).tutorial, null, 'only the VIP or TV can start it');

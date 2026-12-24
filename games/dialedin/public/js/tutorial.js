@@ -14,7 +14,7 @@
     double: ['Double Down', 'doubles your points for that clue.'],
     eraser: ['Eraser', 'blanks out a slice of the dial. Anyone else who guesses there scores zero.'],
     peek: ['Peek', "lets you see everyone else's needles move, live, on your phone."],
-    steal: ['Steal', 'takes half of another player\'s points from that clue.'],
+    zone: ['Hot Zone', 'shows you which third of the dial the four is in.'],
   };
   const num = (n) => ['zero', 'one', 'two', 'three', 'four', 'five'][n] || String(n);
   const plural = (n, w) => `${num(n)} ${w}${n === 1 ? '' : 's'}`;
@@ -32,8 +32,10 @@
         phone: 'Type a clue for your spot. Here: “Coffee”. Stuck? Tap “New card” before you send it.' },
       { id: 'guess', title: 'Everyone else turns the dial', say: ['Then the clues come up on the TV, one at a time.', "When it's somebody else's clue, drag the needle on your phone to where you think it belongs, then tap Lock in.", 'Try it now on your phone!'],
         phone: 'Try it! Drag the needle to where “Coffee” goes between Cold and Hot, then tap Lock in.', practice: true },
-      { id: 'reveal', title: 'Then the dial opens', say: ["Once everyone's locked in, the dial opens.", 'The closer you are to the middle of the target, the more you score.', 'Four points for the middle, then three, then two.'],
-        phone: 'The closer you are to the middle of the target, the more you score: 4, 3 or 2.' },
+      { id: 'reveal', title: 'Then the dial opens', say: ["Once everyone's locked in, the dial opens.", 'The closer you are to the middle of the target, the more you score.', 'Four points for the middle, then three, two, and one at the edges.'],
+        phone: 'The closer you are to the middle of the target, the more you score: 4, 3, 2 or 1.' },
+      { id: 'wrap', title: 'Targets can wrap around', say: ['Sometimes the target sits right at one end of the dial. Then the rest of it pokes out at the other end.', 'Both ends count! So if you see it on both sides, either side scores.'],
+        phone: 'A target at one end of the dial carries on at the other end. Both sides score.' },
       { id: 'giver', title: 'Good clues score too', say: ["Whoever wrote the clue scores wherever the average of everyone's guesses lands. That's this dashed line.", "And if every single guesser scores, that's a Mind Meld: two bonus points for the writer."],
         phone: 'When it is your clue, you score where the average guess lands, plus 2 if everyone scores.' },
       { id: 'turns', title: 'One round', say: ['So in a round, everybody writes a clue at the same time.', "Then we play them all, one by one. When every clue's been guessed, the round is over."],
@@ -43,9 +45,9 @@
     const parts = [normal && plural(normal, 'normal round'), dbl && plural(dbl, 'double points round')].filter(Boolean);
     const sayRounds = [`This game has ${parts.length ? parts.join(', and ') : 'no regular rounds'}${s.finale ? ', and then the Finale.' : '.'}`];
     if (dbl) sayRounds.push('In a double points round, every point counts twice.');
-    out.push({ id: 'rounds', title: 'The rounds', say: sayRounds, phone: 'Scores carry over between rounds. Double rounds and the Finale count twice.' });
+    out.push({ id: 'rounds', title: 'The rounds', say: sayRounds, phone: 'Scores carry over between rounds. Double rounds count twice, and the Finale three times.' });
     if (s.finale) {
-      out.push({ id: 'finale', title: 'The Finale', say: ['In the Finale, everyone gets the same scale, but each of you has a different secret target.', 'You all write a clue for your own target.', "Then you place a line for every other player's clue, all on the one dial. And it's all worth double."],
+      out.push({ id: 'finale', title: 'The Finale', say: ['In the Finale, everyone gets the same scale, but each of you has a different secret target.', 'You all write a clue for your own target.', "Then you place a line for every other player's clue, all on the one dial. And it's all worth triple."],
         phone: 'Same scale for everyone, a different target each. Place one line for every other player\'s clue.' });
     }
     if (s.twists) {

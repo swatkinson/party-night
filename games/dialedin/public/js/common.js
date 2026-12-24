@@ -80,27 +80,39 @@
 
     clear(...names) { for (const n of names) this.layers[n].innerHTML = ''; }
 
+    // The slice: 1 2 3 4 3 2 1. The dial repeats every 100, so whatever runs off one end shows at the other.
     setTarget(target, band, opts = {}) {
       const g = this.layers.bands; g.innerHTML = '';
       if (target == null) return;
       const phone = this.variant === 'phone';
-      const colors = phone ? { 2: '#F8E4D2', 3: '#F4CDB2', 4: '#BFE0DA' } : { 2: '#F5C658', 3: '#F39A5F', 4: '#EE6A3A' };
-      const numColor = phone ? { 2: '#B9805A', 3: '#B9805A', 4: T } : { 2: INK, 3: INK, 4: INK };
+      const colors = phone ? { 1: '#FBF0DC', 2: '#F8E4D2', 3: '#F4CDB2', 4: '#BFE0DA' } : { 1: '#FADF9E', 2: '#F5C658', 3: '#F39A5F', 4: '#EE6A3A' };
+      const numColor = phone ? { 1: '#B9805A', 2: '#B9805A', 3: '#B9805A', 4: T } : { 1: INK, 2: INK, 3: INK, 4: INK };
       const mult = opts.sniper ? 2 : 1;
       const r0 = phone ? 70 : 90, r1 = R - 12;
-      [[-2.5, 2], [-1.5, 3], [-0.5, 4], [0.5, 3], [1.5, 2]].forEach(([o, n]) => {
-        const a = target + o * band, b = a + band;
-        mk('path', { d: wedge(a, b, r0, r1), fill: colors[n], stroke: PAPER, 'stroke-width': 2 }, g);
-        const [nx, ny] = pt(a + band / 2, r1 - (phone ? 46 : 34));
-        const fs = band < 3 ? (phone ? 22 : 18) : (phone ? 34 : 28);
+      for (const turn of [-100, 0, 100]) [1, 2, 3, 4, 3, 2, 1].forEach((n, i) => {
+        const from = target + turn + (i - 3.5) * band, a = Math.max(0, from), b = Math.min(100, from + band);
+        if (b - a < 0.05) return;
+        mk('path', { d: wedge(a, b, r0, r1), fill: colors[n], stroke: phone && n === 1 ? '#EAD3B4' : PAPER, 'stroke-width': 2 }, g);
+        if (b - a < band * 0.4) return; // a sliver: no room for its number
+        const [nx, ny] = pt((a + b) / 2, r1 - (phone ? 46 : 34));
+        const fs = (band < 3 ? (phone ? 22 : 18) : (phone ? 34 : 28)) * (b - a < band * 0.8 ? 0.75 : 1);
         tx(g, n * mult, { x: nx, y: ny, 'font-size': fs, 'font-weight': 700, fill: numColor[n] });
       });
+    }
+
+    // Hot Zone: the third of the dial that holds the 4 (0 left, 1 middle, 2 right; null clears it)
+    setZone(zone) {
+      const g = this.layers.bands; g.innerHTML = '';
+      if (zone == null) return;
+      const a = zone * 100 / 3;
+      mk('path', { d: wedge(a, a + 100 / 3, 70, R - 10), fill: M, opacity: 0.35 }, g);
+      for (const v of [a, a + 100 / 3]) if (v > 1 && v < 99) { const [x1, y1] = pt(v, 70), [x2, y2] = pt(v, R - 10); mk('line', { x1, y1, x2, y2, stroke: M, 'stroke-width': 5, 'stroke-dasharray': '14 10' }, g); }
     }
 
     // plain coloured slices, one per player (the tutorial's finale step): [{value, band, color}]
     setSlices(list) {
       const g = this.layers.bands; g.innerHTML = '';
-      for (const x of list) for (const [w, o] of [[2.5, 0.25], [1.5, 0.35], [0.5, 0.6]]) mk('path', { d: wedge(x.value - w * x.band, x.value + w * x.band, 90, R - 12), fill: x.color, opacity: o }, g);
+      for (const x of list) for (const [w, o] of [[3.5, 0.2], [2.5, 0.25], [1.5, 0.3], [0.5, 0.55]]) mk('path', { d: wedge(x.value - w * x.band, x.value + w * x.band, 90, R - 12), fill: x.color, opacity: o }, g);
     }
 
     // The cover is an upper half-disc that swings clockwise around the hub when it opens, so it wipes
@@ -342,6 +354,9 @@
     }
   }
   window.Dial = Dial;
+  // for the tutorial's examples; the real scoring is the server's (pointsFor in game.js)
+  window.dialPoints = (dist, band = 3.6) => (dist <= band / 2 ? 4 : dist <= band * 1.5 ? 3 : dist <= band * 2.5 ? 2 : dist <= band * 3.5 ? 1 : 0);
+  window.splitTarget = (target, band) => target < band * 3.5 || target > 100 - band * 3.5; // shows at both ends
 
   // ---------- sketch canvas (shared by TV + phones) ----------
   window.SketchView = class {
@@ -403,12 +418,12 @@
     double: { name: 'Double Down', short: 'Double', desc: '2× your points on this clue' },
     eraser: { name: 'Eraser', short: 'Eraser', desc: 'Blank a sliver of the dial — anyone else guessing there gets 0' },
     peek: { name: 'Peek', short: 'Peek', desc: "See everyone's needles live on your phone" },
-    steal: { name: 'Steal', short: 'Steal', desc: 'Take half of a player\'s points on this clue' },
+    zone: { name: 'Hot Zone', short: 'Hot Zone', desc: 'See which third of the dial the 4 is in' },
   };
   window.POWER_ICON = {
     double: '<svg viewBox="0 0 24 24"><path d="M4 9.5a3 3 0 0 1 6 0c0 2.2-6 4.6-6 8h6"/><path d="M13.5 11l5.5 6.5M19 11l-5.5 6.5"/></svg>',
     eraser: '<svg viewBox="0 0 24 24"><path d="M15 4l5 5-9.5 9.5H6L3.5 16z"/><path d="M10 9l5 5"/><path d="M6 18.5h14"/></svg>',
     peek: '<svg viewBox="0 0 24 24"><path d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>',
-    steal: '<svg viewBox="0 0 24 24"><path d="M9 14L4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg>',
+    zone: '<svg viewBox="0 0 24 24"><path d="M3 18a9 9 0 0 1 18 0z"/><path d="M12 18L7.5 10.2M12 18l4.5-7.8"/><path d="M12 3v2.5"/></svg>',
   };
 })();

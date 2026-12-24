@@ -128,7 +128,7 @@
         <div class="panel"><div class="label">Rounds</div>
           <div class="line">Normal${step('normalRounds', s.normalRounds)}</div>
           <div class="line">Double points${step('doubleRounds', s.doubleRounds)}</div>
-          <div class="line"><span>Finale<small>Same card, a line for every clue, 2×</small></span><button class="toggle${s.finale ? ' on' : ''}" data-tog="finale" aria-label="Finale"></button></div>
+          <div class="line"><span>Finale<small>Same card, a line for every clue, 3×</small></span><button class="toggle${s.finale ? ' on' : ''}" data-tog="finale" aria-label="Finale"></button></div>
         </div>
         <div class="panel"><div class="line"><span>Twists<small>About 1 clue in 4</small></span><button class="toggle${s.twists ? ' on' : ''}" data-tog="twists" aria-label="Twists"></button></div></div>
         <div class="panel"><div class="label">Power-ups · one each</div><div class="chips">
@@ -212,7 +212,7 @@
           if (locked) { locked = false; d.locked = false; d.setTarget(null); $('tLock').textContent = 'Lock in'; $('tHint').textContent = 'Drag the needle, then lock in'; return; }
           locked = true; d.locked = true; vib(35);
           d.setTarget(TARGET, 3.6);
-          const dist = Math.abs(aim - TARGET), pts = dist <= 1.8 ? 4 : dist <= 5.4 ? 3 : dist <= 9 ? 2 : 0;
+          const dist = Math.abs(aim - TARGET), pts = dialPoints(dist);
           $('tHint').innerHTML = pts ? `<span class="lockedmsg">Nice! That would score <b>${pts}</b> ✓</span>` : 'So close… that would score 0. Have another go!';
           $('tLock').textContent = 'Try again';
         };
@@ -242,7 +242,7 @@
         <div class="foot"><button class="btn block" id="wcAdd">Add card</button></div>`,
       mount: () => {
         d = new Dial($('wcDial'), 'phone');
-        d.setTarget(62, 3.6 * 1.6);
+        d.setTarget(62, 3.6);
         const upd = () => { $('pl').textContent = '← ' + ($('wl').value.trim() || 'Left'); $('pr').textContent = ($('wr').value.trim() || 'Right') + ' →'; };
         $('wl').oninput = upd; $('wr').oninput = upd;
         $('wcBack').onclick = () => { ui.writing = false; render(); };
@@ -264,7 +264,7 @@
   function introView() {
     const r = st.round;
     const t = r.kind === 'finale' ? 'The Finale' : r.label;
-    const s = r.kind === 'finale' ? 'One card, a different target each · 2× points' : r.kind === 'double' ? 'Double points!' : 'Get ready…';
+    const s = r.kind === 'finale' ? 'One card, a different target each · 3× points' : r.kind === 'double' ? 'Double points!' : 'Get ready…';
     return { key: 'intro', cls: 'wait', html: () => `${TV_SVG}<div class="script">${esc(t)}</div><h1>${s}</h1><div class="sub">Eyes on the TV</div>` };
   }
   let twistTimer;
@@ -318,7 +318,7 @@
       html: () => `<div class="row spread"><span class="tag${fin || tw ? ' tang' : ''}">${fin ? 'The Finale' : tw ? `${TWIST_INFO[tw].icon} Twist: ${TWIST_INFO[tw].name}` : esc(st.round.label)}</span><span class="clock" id="fclock"></span></div>
         <h1>${head}</h1>${fin ? '<div class="sub">Everyone has this same card, but a different target</div>' : tw === 'rush' ? `<div class="sub">${esc(TWIST_INFO.rush.mine)}</div>` : ''}
         <div class="secret"><div class="label">🤫 Secret · only you can see this</div><div class="dialbox"${tw === 'sketch' ? ' style="width:52%;margin:0 auto"' : ''}><svg id="pDial"></svg></div>
-        <div class="ends" id="pEnds"></div></div>
+        <div class="ends" id="pEnds"></div><div class="split" id="pSplit">↔ It wraps around: both ends count!</div></div>
         ${tw === 'emoji' ? `<div class="emo slots" id="slots" style="justify-content:center;margin-top:12px"></div><div class="emogrid" id="emogrid">${EMOJI.map((e) => `<button>${e}</button>`).join('')}</div>` : ''}
         ${tw === 'sketch' ? '<div class="sk-pad"><canvas id="pad"></canvas></div><div class="sk-tools"><button class="btn ghost small" id="undo">↶ Undo</button><button class="btn ghost small" id="clear">Clear</button></div>' : ''}
         ${typed ? `<input type="text" id="clueIn" style="margin-top:14px" maxlength="${tw === 'oneword' ? 24 : 60}" placeholder="${tw === 'oneword' ? 'One word' : 'Your clue'}" autocomplete="off" enterkeyhint="send">` : ''}
@@ -370,6 +370,7 @@
         const m2 = st.write.mine, sig = `${m2.card.left}|${m2.card.right}|${m2.target}`;
         if (sig !== last) {
           d.setTarget(m2.target, m2.band, { sniper: tw === 'sniper' });
+          $('pSplit').classList.toggle('hidden', !splitTarget(m2.target, m2.band));
           $('pEnds').innerHTML = `<span>← ${esc(m2.card.left)}</span><span>${esc(m2.card.right)} →</span>`;
           if (last) { // a new card: start the clue over
             clearTimeout(draftT);
@@ -494,6 +495,7 @@
         d.locked = locked && mode !== 'eraser';
         // my eraser zone
         if (mode !== 'eraser') d.setErasers(t2.myPower?.type === 'eraser' ? [{ value: t2.myPower.value, width: t2.eraserWidth, color: '#EE6A3A', label: 'YOUR ERASER' }] : []);
+        d.setZone(t2.myPower?.type === 'zone' ? t2.myPower.zone : null);
         if (t2.myPower?.type !== 'peek') d.setGhosts([]);
         // power row
         main.querySelectorAll('[data-pw]').forEach((b) => {
@@ -530,29 +532,15 @@
     function usePower(k) {
       const t2 = st.turn;
       if (k === 'eraser') { mode = 'eraser'; eraserVal = Math.max(3.5, Math.min(96.5, 100 - aim)); d.locked = false; d.setEraserPreview(eraserVal, t2.eraserWidth); view.update(); return; }
-      if (k === 'steal') return stealSheet();
       const info = POWER_INFO[k];
       openSheet(`<button class="back" data-close>${BACK}</button><div class="confirm center"><div class="big-ic">${POWER_ICON[k]}</div><h1>${info.name}?</h1><div class="sub">${info.desc}. You only get one per game.</div></div>
         <div class="foot"><button class="btn block" id="pwGo">Use ${info.short}</button><div class="cancel" style="padding-top:4px"><button data-close>Cancel</button></div></div>`, () => {
         $('pwGo').onclick = async () => {
           const r = await emit('power', { type: k }); closeSheet();
-          if (r.error) toast(r.error); else { vib(40); toast(k === 'peek' ? 'Peeking… watch the ghost needles' : 'Double Down active!'); }
+          if (r.error) toast(r.error); else { vib(40); toast({ peek: 'Peeking… watch the ghost needles', zone: 'The 4 is in the glowing third!' }[k] || 'Double Down active!'); }
         };
       });
     }
-  }
-
-  function stealSheet() {
-    const others = st.players.filter((p) => p.id !== pid && (p.connected || p.score)).sort((a, b) => b.score - a.score);
-    const leadScore = others[0]?.score;
-    openSheet(`<button class="back" data-close>${BACK}</button><h1 style="font-size:36px;margin-top:22px">Steal from who?</h1><div class="sub">Take half their points on this clue</div>
-      <div class="victims">${others.map((p) => `<button class="victim${p.score === leadScore && p.score > 0 ? ' lead' : ''}" data-v="${p.id}">${p.score === leadScore && p.score > 0 ? '<span class="crown">♛</span>' : ''}<span class="dot" style="--c:${p.color}"></span><span class="n">${esc(p.name)}${p.score === leadScore && p.score > 0 ? '<small>LEADER</small>' : ''}${p.id === st.turn.psychicId ? '<small>THEIR CLUE</small>' : ''}</span><span class="s">${p.score}<small>pts</small></span></button>`).join('')}</div>
-      <div class="cancel"><button data-close>Cancel</button></div>`, (s) => {
-      s.querySelectorAll('[data-v]').forEach((b) => b.onclick = async () => {
-        const r = await emit('power', { type: 'steal', victim: b.dataset.v }); closeSheet();
-        if (r.error) toast(r.error); else { vib([30, 30, 60]); toast(`Stealing from ${nm(b.dataset.v)}… 😈`); }
-      });
-    });
   }
 
   // ---------- finale: one dial, a line for every other player's clue ----------
@@ -622,7 +610,7 @@
     if (r.guesses.some((g) => g.base >= top) || (n && r.guesses.every((g) => g.base === 0))) ms += 1900;
     if (t.kind === 'finale') ms += 4500; // the TV reads the clue out first
     if (r.mindMeld) ms += 2200;
-    for (const p of r.powers) ms += { steal: 3400, eraser: 2800, double: 2800, peek: 2400 }[p.type] || 0;
+    for (const p of r.powers) ms += { zone: 2400, eraser: 2800, double: 2800, peek: 2400 }[p.type] || 0;
     return ms;
   }
   function revealView() {
@@ -650,18 +638,14 @@
     }
     const myEr = r.powers.find((p) => p.by === pid && p.type === 'eraser');
     if (myEr) { const hit = r.guesses.filter((g) => g.erasedBy === pid).length; tags.push([hit ? `Your eraser hit ${hit}` : 'Your eraser hit nobody', hit ? 'good' : '']); }
-    for (const s of r.steals) {
-      if (s.by === pid) tags.push([s.amount ? `Stole ${s.amount} from ${nm(s.victim)}` : `${nm(s.victim)} had nothing to steal`, s.amount ? 'good' : '']);
-      if (s.victim === pid && s.amount) tags.push([`${nm(s.by)} stole ${s.amount}`, 'bad']);
-    }
-    if (t.mult > 1) tags.push(['2× round', '']);
+    if (t.mult > 1) tags.push([`${t.mult}× round`, '']);
     const why = psy ? 'Your clue' : mine ? (t.kind === 'finale' ? `Your line for “${esc(t.clue.text)}”` : 'Your guess') : 'This clue';
     const canNext = psy || isVip();
     if (holdTurn === t.no && holdUntil && !revealView.vibbed) { revealView.vibbed = t.no; vib(delta > 0 ? [40, 30, 90] : 25); }
     return {
       key: 'rv-' + t.no, cls: 'rv',
       html: () => `<div class="big${delta ? '' : ' zero'}">${delta > 0 ? '+' : ''}${delta}</div>
-        <div class="why">${why}${t.mult > 1 ? ' · <b>double points</b>' : ''}</div>
+        <div class="why">${why}${t.mult > 1 ? ` · <b>${t.mult === 3 ? 'triple' : 'double'} points</b>` : ''}</div>
         <div class="tags">${tags.map(([s, c]) => `<span class="${c}">${esc(s)}</span>`).join('')}</div>
         ${board(r.deltas)}
         <div class="foot">${canNext ? '<button class="btn block" id="next">Next ▸</button>' : '<div class="hint">Waiting for the next one<span class="dots3"><i></i><i></i><i></i></span></div>'}</div>`,
