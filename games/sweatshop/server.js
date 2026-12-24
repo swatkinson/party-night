@@ -33,7 +33,7 @@ function setup(ctx) {
       v.bins = waiting();
       v.spots = g.spots;
     }
-    if (g.phase === 'gallery') Object.assign(v, { step: g.step, steps: g.steps.length, stage: g.stage, item: g.steps[g.step] });
+    if (g.phase === 'gallery') Object.assign(v, { step: g.step, toys: g.steps.filter((s) => s.type === 'toy').length, stage: g.stage, item: g.steps[g.step] });
     if (g.phase === 'final') v.final = g.final;
     return v;
   }

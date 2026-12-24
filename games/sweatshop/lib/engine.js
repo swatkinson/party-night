@@ -179,7 +179,7 @@ function createEngine({ judge, rng = Math.random, now: startNow = Date.now(), sp
     const points = Object.entries(tally).reduce((s, [k, n]) => s + n * cfg.POINTS[k], 0);
     const kids = g.orders.length;
     const share = kids ? missed.length / kids : 0;
-    const mood = !missed.length ? 'none' : share <= .15 ? 'few' : share <= .35 ? 'some' : 'lots';
+    const mood = points < kids * 3 && share <= .35 ? 'junk' : !missed.length ? 'none' : share <= .15 ? 'few' : share <= .35 ? 'some' : 'lots';
     const toys = made.map((o) => {
       const line = react[o.rating](), words = { toy: o.toy, tag: o.tag };
       return {

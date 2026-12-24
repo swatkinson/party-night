@@ -1,1 +1,28 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Santa's Sweatshop — TV</title>
+<style>
+html, body { margin: 0; height: 100%; background: #1c0f08; overflow: hidden; }
+body { display: grid; place-items: center; }
+canvas { display: block; }
+#sound { position: fixed; right: 2vw; bottom: 3vh; font: 700 clamp(16px, 1.7vw, 34px) system-ui, sans-serif; color: #2B1A10; background: #F2C230; border: 0; padding: .7em 1.1em; cursor: pointer; box-shadow: 4px 6px 0 rgba(0,0,0,.4); }
+#sound[hidden] { display: none; }
+#off { position: fixed; inset: 0 0 auto; padding: .6em; text-align: center; font: 700 clamp(16px, 1.6vw, 30px) system-ui, sans-serif; color: #fff; background: #A12220; }
+#off[hidden] { display: none; }
+</style>
+</head>
+<body>
+<canvas id="stage" width="1600" height="900"></canvas>
+<button id="sound">🔊 Click or press Space for sound</button>
+<div id="off" hidden>Lost the connection. Trying again…</div>
+<script src="../socket.io/socket.io.js"></script>
+<script src="party.js"></script>
+<script src="art.js"></script>
+<script src="paper.js"></script>
+<script src="voice.js"></script>
 <script src="tv.js"></script>
+</body>
+</html>

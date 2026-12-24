@@ -179,6 +179,7 @@ const SANTA = {
   none: ['Ho ho ho! Not one lump of coal! Beautiful work, elves!', "Now THAT'S a workshop! Somebody get these elves a cookie."],
   few: ['Ho ho... hmm. A few kids are crying, but only a few.', "Not bad, elves. I've already forgotten the sad ones.", 'Good hustle. Some coal went out, but coal builds character.'],
   some: ["I've seen better work from the reindeer.", 'Ho. Ho. Hmm. I had to buy more coal.', "That's a lot of angry letters, elves."],
+  junk: ['Everyone got a toy. Have you SEEN the toys?', "No, no, it's fine. We'll just tell them it's modern art.", 'I checked it twice. It was still garbage.', "Quick work, elves. Now let's talk about the word 'quality'."],
   lots: ["We'll talk about this at your performance review.", '...Ho. Ho. Ho.', "The coal mine sent me a thank-you card. That's not good."],
 };
 const GRADES = [

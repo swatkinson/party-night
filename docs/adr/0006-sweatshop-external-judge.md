@@ -7,7 +7,7 @@ Games must be self-contained: no outside services at runtime and no secrets. San
 
 ## Decision
 The game's server asks Jev (`typesafe/jev-1.16`, a decision model that returns a score rather than text) through OpenRouter. This exception covers this game only.
-- The key comes from the server's environment. It is never in the repo or sent to a browser.
+- The key comes from the server's environment (`OPENROUTER_API_KEY`). It is never in the repo or sent to a browser.
 - Calls are capped per day, because anyone can open a room, and the key has its own spending limit.
 - If the key is missing, the cap is reached or the call fails, a word-matching fallback rates the toy. The game must always be playable without the service, including in local development and CI.
 
