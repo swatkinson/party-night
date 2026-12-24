@@ -89,8 +89,8 @@ const RULES = {
   startFish: 150, // each player's starting fish
   lateFish: (wave) => 120 + 45 * wave, // fish for someone who joins mid-game
   waveBonus: (wave) => 25 + 8 * wave, // fish for every player when a wave is cleared
-  firstBreak: 30, // seconds to build before wave 1
-  breakTime: 16, // seconds between waves
+  firstBreak: 25, // seconds to build before wave 1
+  breakTime: 14, // seconds between waves
   hpPerWave: 0.32, // penguin health grows this much per wave
   // and by team size: more players means more fish and more arms, but the 16 pads run out for big teams
   teamHp: [0.85, 1.85, 2.7, 3.55, 4.1, 4.65, 5.2, 5.75, 6.3, 6.85],
