@@ -37,7 +37,8 @@ function setup(ctx) {
     const m = r.matchup;
     if (!m) return null;
     const v = { stage: m.stage, index: m.index, of: m.of, a: entryView(r, m.a, art), b: entryView(r, m.b, art) };
-    v.streak = r.history.filter((h) => h[h.winner] === m.a).length; // how many the champion has seen off
+    // How many the champion had seen off before this matchup
+    v.streak = r.history.filter((h) => h[h.winner] === m.a).length - (m.stage === 'result' && m.winner === 'a' ? 1 : 0);
     if (m.stage === 'result') Object.assign(v, { tally: m.tally, winner: m.winner, tie: m.tie });
     return v;
   }

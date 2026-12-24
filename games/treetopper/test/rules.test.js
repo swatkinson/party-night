@@ -179,7 +179,9 @@ test('rules: VIP leaving hands it on, a leaver never blocks, late joiners are au
   e.leave(ids[0]);
   assert.strictEqual(g.vip, ids[1], 'next connected player is VIP');
   for (const id of ids.slice(1)) for (const s of [0, 1]) e.submitDrawing(id, s, DOT);
-  assert.strictEqual(g.phase, 'write', 'the one who left is not waited for');
+  assert.strictEqual(g.phase, 'draw', 'a dropped phone gets a grace period');
+  later(cfg.GRACE + 1);
+  assert.strictEqual(g.phase, 'write', 'the one who left is not waited for after it');
   const late = e.join(null, 'Late');
   assert.ok(late.audience);
   assert.ok(e.submitLabel(late.id, 'hi').error, 'audience doesn\'t write');

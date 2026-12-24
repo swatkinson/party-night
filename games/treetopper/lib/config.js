@@ -30,5 +30,6 @@ module.exports = {
     crown: 300, // to the assembler, artist and writer of the round's final champion
   },
   REACT: { burst: 6, refillMs: 450 }, // reactions per player: a bucket of 6, one back every 0.45 s
+  GRACE: 15, // a dropped phone (locked, reloading) still counts as here this long before a step stops waiting for it
   TICK_MS: 200,
 };

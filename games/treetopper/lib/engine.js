@@ -65,6 +65,7 @@ function createEngine({ rand = Math.random } = {}) {
     const p = player(pid);
     if (!p) return;
     p.connected = false;
+    p.leftAt = clock;
     if (g.phase === 'lobby') g.players = g.players.filter((x) => x !== p);
     ensureVip();
     if (g.phase !== 'lobby') checkEarly(); // the one everybody was waiting for just left
@@ -320,14 +321,16 @@ function createEngine({ rand = Math.random } = {}) {
     if (g.phase === 'assemble') return !!p.entry;
     return false;
   }
-  // A step ends as soon as everyone who is still here has finished it
+  // A step ends as soon as everyone who is still here has finished it. Someone who dropped a moment
+  // ago (a locked phone, a reload) still counts as here for GRACE seconds, so a blip doesn't end the step.
+  const present = (p) => p.connected || clock - (p.leftAt || 0) < cfg.GRACE * 1000 / cfg.SPEED;
   function checkEarly() {
     if (STEPS.includes(g.phase)) {
-      const here = makers().filter((p) => p.connected);
-      if (here.length && here.every(stepDone)) endStep();
+      const here = makers().filter(present);
+      if (here.length && here.every(stepDone)) { endStep(); return true; }
     } else if (g.phase === 'showdown' && R().matchup?.stage === 'vote') {
-      const m = R().matchup, here = voters().filter((p) => p.connected);
-      if (here.length && here.every((p) => m.votes[p.id])) closeVote();
+      const m = R().matchup, here = voters().filter(present);
+      if (here.length && here.every((p) => m.votes[p.id])) { closeVote(); return true; }
     }
   }
   function endStep() {
@@ -360,6 +363,8 @@ function createEngine({ rand = Math.random } = {}) {
     clock = now;
     let changed = false;
     for (let guard = 0; guard < 4 && g.ends && clock >= g.ends; guard++) { endStep(); changed = true; }
+    // A grace period may just have run out
+    if (g.phase !== 'lobby' && g.players.some((p) => !p.connected) && checkEarly()) changed = true;
     return changed;
   }
   const time = () => clock;
