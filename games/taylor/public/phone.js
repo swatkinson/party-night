@@ -50,6 +50,7 @@
           <button id="start">${f ? 'Play again' : "Everyone's in. Start!"}</button>
           ${f ? '<button class="ghost" id="lobby">Back to lobby</button>' : ''}`;
       } else html += `<div class="wait"><p class="muted">${f ? 'The VIP can start another game.' : 'The 👑 VIP starts the game.'}</p></div>`;
+      if (f) html += PARTY.backButton();
     } else if (s.phase === 'intro') {
       html += `${head(s)}<div class="wait"><div class="big">${s.round.icon}</div><div class="label">Round ${s.round.n} of ${s.round.of}</div><h1>${esc(s.round.name)}</h1><p class="muted">${esc(s.round.blurb)}</p></div>${vipSkip(s)}`;
     } else if (s.phase === 'loading') {

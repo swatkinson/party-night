@@ -275,7 +275,7 @@
     b.textContent = next; b.classList.toggle('red', S.stage === 'playing');
   }
   function finalScreen() {
-    if (!to('final' + S.me.vip, `<div class="grow"></div>${card(`<p>Final score</p><h1 style="font-size:76px">${S.final.total < 0 ? '−' : ''}${Math.abs(S.final.total)}</h1><h2>${esc(S.final.title)}</h2>`, 'center')}<div class="grow"></div>${S.me.vip ? '<button id="again">Back to the lobby</button>' : '<p class="center">The boss elf can start another game.</p>'}`)) return;
+    if (!to('final' + S.me.vip, `<div class="grow"></div>${card(`<p>Final score</p><h1 style="font-size:76px">${S.final.total < 0 ? '−' : ''}${Math.abs(S.final.total)}</h1><h2>${esc(S.final.title)}</h2>`, 'center')}<div class="grow"></div>${S.me.vip ? '<button id="again">Back to the lobby</button>' : '<p class="center">The boss elf can start another game.</p>'}${PARTY.backButton()}`)) return;
     if ($('#again')) $('#again').onclick = () => act('lobby');
   }
   render();

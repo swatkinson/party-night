@@ -90,7 +90,7 @@
     } else if (s.phase === 'tally') {
       app.innerHTML = `<div style="margin:auto;text-align:center"><h1>${s.last?.winner === me.id ? 'You survived!' : s.last?.name ? esc(s.last.name) + ' survived' : 'Nobody survived'}</h1><h2>${me.wins} of ${s.target}</h2></div>`;
     } else {
-      app.innerHTML = `<div class="me" style="margin:auto"><canvas width="400" height="370"></canvas><h1 style="text-align:center">${s.last?.winner === me.id ? 'You win!' : esc(s.last?.name || '') + ' wins'}</h1></div>${s.isVip ? '<button class="main" id="go">Play again</button><button id="lob">Back to lobby</button>' : ''}${err}`;
+      app.innerHTML = `<div class="me" style="margin:auto"><canvas width="400" height="370"></canvas><h1 style="text-align:center">${s.last?.winner === me.id ? 'You win!' : esc(s.last?.name || '') + ' wins'}</h1></div>${s.isVip ? '<button class="main" id="go">Play again</button><button id="lob">Back to lobby</button>' : ''}${PARTY.backButton()}${err}`;
       bunny(); on('go', () => send('start')); on('lob', () => send('lobby'));
     }
   }

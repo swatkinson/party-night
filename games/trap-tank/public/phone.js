@@ -185,7 +185,8 @@
       const champ = s.champions.includes(s.me.id);
       app.innerHTML = `<div class="huge" style="margin-top:20px">${champ ? '🏆' : '🎄'}</div><h1 class="center">${champ ? 'Master Trapsmith!' : 'Christmas is saved'}</h1>
         <div class="box">${s.standings.map((p) => `<p style="display:flex;justify-content:space-between"><span>${esc(p.name)}</span><span>🏆 ${p.trophies}</span></p>`).join('')}</div>
-        ${s.isVip ? '<button class="big gold vip" id="again">Play again</button>' : '<p class="muted center">The VIP can start another game.</p>'}`;
+        ${s.isVip ? '<button class="big gold vip" id="again">Play again</button>' : '<p class="muted center">The VIP can start another game.</p>'}
+        ${PARTY.backButton()}`;
       const b = $('#again'); if (b) b.onclick = () => send('again');
     },
   };

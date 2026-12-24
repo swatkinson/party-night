@@ -44,6 +44,7 @@ label.wide{position:relative;overflow:hidden;cursor:pointer;border-radius:14px;f
 </style></head><body>
 <main><div id="bar"></div><div id="judge"></div><div id="play"></div><div id="after"></div><div id="foot"></div></main>
 <div class="off" id="off" hidden role="status"></div>
+<script src="party.js"></script>
 <script>
 "use strict";
 const $=i=>document.getElementById(i),esc=t=>String(t??"").replace(/[&<>"']/g,c=>"&#"+c.charCodeAt(0)+";");
@@ -99,9 +100,9 @@ function draw(){
   document.body.className=m==="impq"||m==="give"&&V.stage!=="reveal"?"back"+(V.type==="draw"&&V.d==="draw"?" drawing":""):"";
   const feel=[m,V.qid,V.mine,V.stage,V.judge&&V.judge.length].join();if(feel!==felt){felt=feel;if(m==="right")buzzPhone([40,60,120]);else if(m==="give"&&(V.stage==="prep"||V.judge.length)||V.mine||m==="impask"||m==="impguess")buzzPhone(80);else if(m==="buzz"&&V.no)buzzPhone([60,50,60])}
   const goBtn=V.go?`<button class="gold wide" data-go="1" ${V.live&&!V.hold?"":"disabled"}>${esc(V.go)}</button>${V.live?"":"<p>First press <b>Start the game</b> on the PC.</p>"}`:V.cont?`<p>Waiting for ${esc(V.cont)} to carry on.</p>`:"";
-  const s=m==="type"?"type|"+V.qid:[m,!!V.left,V.qid,V.stage,V.d,V.head,V.text,V.go,V.hold,V.live,V.no,V.x,V.pic,V.title,V.pts,V.clue,V.yt,V.foul,V.asked,V.to,V.mine,V.again,V.lie,V.rule].join("|");
+  const s=m==="type"?"type|"+V.qid:[m,!!V.left,V.qid,V.stage,V.d,V.head,V.text,V.go,V.hold,V.live,V.no,V.x,V.pic,V.title,V.pts,V.clue,V.yt,V.foul,V.asked,V.to,V.mine,V.again,V.lie,V.rule,V.over].join("|");
   if(s!==screen){screen=s;let h="";
-    if(m==="wait")h=`<div class="mid"><h1>${esc(V.head)}</h1><p>${esc(V.text)}</p>${goBtn}</div>`;
+    if(m==="wait")h=`<div class="mid"><h1>${esc(V.head)}</h1><p>${esc(V.text)}</p>${goBtn}${V.over?PARTY.backButton():""}</div>`;
     const agb=`<button class="wide" data-ag="1">They already asked that</button>`;
     if(m==="impq")h=`<div class="clock" id="ck"><b></b></div><div class="secret"><h1>${esc(V.title)}</h1><p>Movie, ${esc(V.by)}</p></div>`+(V.d==="look"?`<h1>${V.lie?"You're the imposter":"You're telling the truth"}</h1><p>${V.lie?`Mislead ${esc(V.who)} with your answers, without getting caught. The others don't know it's you.`:`Answer ${esc(V.who)} honestly. One of the others is the imposter.`}</p>`
       :V.d==="qa"?(V.mine?`<h1>${esc(V.who)} is asking you</h1><p>${V.lie?"You're the imposter: mislead them.":"Tell the truth."} Say it out loud and tap it.</p><div class="pair ans3"><button class="yes" data-y="y">Yes</button><button class="no" data-y="n">No</button><button data-y="s">Sort of</button></div>`:`<h1>${esc(V.who)} is asking ${esc(V.to)}</h1><p>${V.lie?"You're the imposter. Keep a straight face.":"You tell the truth. Is anyone lying?"}</p>`)+agb

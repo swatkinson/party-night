@@ -308,7 +308,8 @@
       <div class="vip">${state.isVip ? `<h3>VIP: the TV</h3>
         <button class="btn alt" id="sj">${state.showJoin ? 'Hide' : 'Show'} the join code on the TV</button>
         <button class="btn alt" id="mu">${state.music ? 'Turn off' : 'Turn on'} the music box</button>` : '<div class="note">The VIP (first one in) can hide the join code and turn off the music.</div>'}</div>
-      <div class="note">You've burned ${state.me.burned} thing${state.me.burned === 1 ? '' : 's'} and helped find ${state.me.combos} combo${state.me.combos === 1 ? '' : 's'}.</div>`;
+      <div class="note">You've burned ${state.me.burned} thing${state.me.burned === 1 ? '' : 's'} and helped find ${state.me.combos} combo${state.me.combos === 1 ? '' : 's'}.</div>
+      ${PARTY.backButton()}`;
     const sj = document.getElementById('sj'), mu = document.getElementById('mu');
     if (sj) sj.onclick = () => send('settings', { showJoin: !state.showJoin });
     if (mu) mu.onclick = () => send('settings', { music: !state.music });

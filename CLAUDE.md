@@ -8,7 +8,7 @@ Read `CONTEXT.md` for the vocabulary (TV, phone, VIP, room, …) and `docs/adr/`
 
 ```
 server.js            the hub: discovers games/*, opens rooms, serves the menu and /join
-lib/                 rooms.js (rooms and room codes), qr.js (join QR), games.js (validation), net.js, jev.js (judging text)
+lib/                 rooms.js (rooms and room codes), qr.js (join QR), games.js (validation), net.js, jev.js (judging text), party-client.js (the browser half of party.js)
 hub/public/          the menu (hero + carousel filtered by tag) and join.html (type a room code), pads.js (controllers) and pads.html (controller check), home-screen icons and manifest.webmanifest
 games/<slug>/        one folder per game: the only place a new game's code goes
 templates/game/      the starter game that `npm run new-game` copies
@@ -47,7 +47,7 @@ The hub owns rooms, so a game never creates or tracks them:
 - `ctx.dataDir`: a writable folder that survives deploys, shared by all rooms of the game (created on first write). Use it for things that must persist across games, such as player-written content. Never write inside the repo.
 - `ctx.log(...)`: logging with the game and room in front.
 
-In the browser, every room serves `party.js` (from the hub), which sets `window.PARTY = { slug, room, base, joinUrl }` and `PARTY.socket()`, which connects to the room. Pages load `<script src="../socket.io/socket.io.js"></script>` and `<script src="party.js"></script>` (both relative), then call `const socket = PARTY.socket()`.
+In the browser, every room serves `party.js` (from the hub), which sets `window.PARTY = { slug, room, base, joinUrl }` and adds two helpers: `PARTY.socket()`, which connects to the room, and `PARTY.backButton()`, the phone's way back to `/join` (rule 6). Pages load `<script src="../socket.io/socket.io.js"></script>` and `<script src="party.js"></script>` (both relative), then call `const socket = PARTY.socket()`.
 
 ### Rules every game follows
 1. **Relative URLs only** in pages, CSS and scripts: `href="style.css"`, `src="socket.io/socket.io.js"`, `fetch("api/x")`, `url(fonts/x.woff2)`. Connect with `PARTY.socket()`. A room is served under `/<slug>/<CODE>/`, so a leading `/` points at the hub, not the room. `npm run check` rejects root-absolute URLs.
@@ -55,11 +55,12 @@ In the browser, every room serves `party.js` (from the hub), which sets `window.
 3. **TV page** (`<slug>/tv`): the shared screen on a TV across a room. Make it big, readable from the couch and animated. Lay it out on a fixed 1600×900 stage scaled to the window, as in the template. Show the join QR code, the room code (big), the URL and the players in the lobby. Don't assume a mouse: the host may have only a remote or a keyboard (Space/Enter to advance, F for fullscreen).
 4. **Phone page** (`<slug>/`): what players hold. Design for portrait phones first, with big touch targets, no hover-only controls and no zooming. People join by typing a name. Store the player's id in localStorage under a key prefixed with the slug, so a refresh or a dropped connection rejoins as the same player.
 5. **The VIP** (the first player in) starts the game and changes settings from their phone. The TV can do the same.
-6. **Robust to real life.** Phones lock, lose Wi-Fi and reload, so mid-game reconnects must restore the player. Someone leaving mustn't freeze a round (use timers, skip or let the VIP force it). Late joiners wait for the next game or join as spectators.
-7. **Self-contained.** No external CDNs, fonts or APIs at runtime: put fonts in `public/` (OFL or similar, and note the licence in the README). Make sounds with Web Audio, or include small files. Browsers block audio until a click, so give the TV a "click to enable sound" moment. The one outside service a game may use is Jev, from the server and with an offline fallback: see *Jev* below.
-8. **Original work.** Games may borrow genres and mechanics (a Wavelength-style or Jackbox-style game is fine), but never copy another game's name, characters, art, music, card text or levels.
-9. **Stay inside your folder.** A new game touches only `games/<slug>/` (and, if it really needs one, a generic helper in `lib/` with a test). Don't change the hub, the menu, other games, CI or the deploy as part of making a game unless the request is about those.
-10. **Dependencies**: prefer none. If one is unavoidable, add it to the root `package.json` with `npm install <pkg>`, commit `package-lock.json`, and say why in the PR.
+6. **A way out at the end.** The phone's last screen (final scores, podium, game over) shows `${PARTY.backButton()}` to every player, VIP or not, below the "play again" controls. It returns the HTML of a "Join another game" link to `/join`, already styled, and takes the text colour around it; restyle `.party-back` in the game's CSS if needed. Party Night runs full screen from a phone's home screen, where there's no browser back button, so without it players are stuck. Don't show it mid-round, where a stray tap would drop someone. A game with no ending puts it somewhere out of the way (see `yule-log`). Don't build your own link. `npm run check` fails a game whose phone page never calls it.
+7. **Robust to real life.** Phones lock, lose Wi-Fi and reload, so mid-game reconnects must restore the player. Someone leaving mustn't freeze a round (use timers, skip or let the VIP force it). Late joiners wait for the next game or join as spectators.
+8. **Self-contained.** No external CDNs, fonts or APIs at runtime: put fonts in `public/` (OFL or similar, and note the licence in the README). Make sounds with Web Audio, or include small files. Browsers block audio until a click, so give the TV a "click to enable sound" moment. The one outside service a game may use is Jev, from the server and with an offline fallback: see *Jev* below.
+9. **Original work.** Games may borrow genres and mechanics (a Wavelength-style or Jackbox-style game is fine), but never copy another game's name, characters, art, music, card text or levels.
+10. **Stay inside your folder.** A new game touches only `games/<slug>/` (and, if it really needs one, a generic helper in `lib/` with a test). Don't change the hub, the menu, other games, CI or the deploy as part of making a game unless the request is about those.
+11. **Dependencies**: prefer none. If one is unavoidable, add it to the root `package.json` with `npm install <pkg>`, commit `package-lock.json`, and say why in the PR.
 
 ### Jev: judging text by meaning
 Any game's server can ask **Jev**, a small decision model, about text: does this answer mean the same as that one, which category does it fit, how good is it on a scale? It returns numbers and choices, never prose, so it can't write content. Use it when matching words isn't good enough; don't use it for what plain code can decide. The key is already on the live server, so there's nothing to set up.

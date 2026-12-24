@@ -25,4 +25,10 @@ test('__SLUG__: players join, the VIP starts, taps count', async (t) => {
   const s = await tv.next('state', (st) => st.taps === 2);
   assert.strictEqual(s.phase, 'playing');
   assert.strictEqual(s.players.find((p) => p.name === 'Ben').score, 2);
+
+  assert.ok((await b.call('finish')).error, 'only the VIP can end it');
+  await a.call('finish');
+  assert.strictEqual((await b.next('state', (st) => st.phase === 'over')).me.score, 2);
+  await a.call('backToLobby');
+  await tv.next('state', (st) => st.phase === 'lobby');
 });

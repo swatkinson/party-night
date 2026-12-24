@@ -22,7 +22,7 @@ function setup(ctx) {
 
   // ---------- state ----------
   const game = {
-    phase: 'lobby', // lobby → playing → (back to lobby)
+    phase: 'lobby', // lobby → playing → over → lobby
     players: [], // { id, name, connected, score }
     vipId: null, // first player in: can start the game from their phone
     taps: 0,
@@ -84,6 +84,7 @@ function setup(ctx) {
       if (game.players.length < 1) return { error: 'Need at least one player' };
       game.phase = 'playing';
       game.taps = 0;
+      for (const p of game.players) p.score = 0;
     });
 
     // Example action: replace with the real game's moves
@@ -92,6 +93,12 @@ function setup(ctx) {
       if (game.phase !== 'playing' || !p) return { error: 'Not now' };
       p.score += 1;
       game.taps += 1;
+    });
+
+    on('finish', () => {
+      if (!isVip()) return { error: 'Only the VIP can do that' };
+      if (game.phase !== 'playing') return { error: 'Not now' };
+      game.phase = 'over';
     });
 
     on('backToLobby', () => {
