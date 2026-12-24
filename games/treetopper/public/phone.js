@@ -10,7 +10,7 @@
   const store = { get: (k) => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch {} } };
   const socket = PARTY.socket();
   const art = new Map(); // drawing id → { ops, shape, kind }
-  let me = store.get(KEY), S = null, screen = '', skew = 0, resume = null;
+  let me = store.get(KEY), S = null, screen = '', skew = 0, resume = null, drawing = null;
   const now = () => Date.now() + skew;
 
   const send = (event, data = {}) => new Promise((res) => socket.timeout(6000).emit(event, data, (err, r) => res(err ? { error: 'No answer. Check your Wi-Fi and try again.' } : r || {})));
@@ -21,13 +21,16 @@
   socket.on('connect', async () => {
     document.getElementById('off').hidden = true;
     if (!me) return render();
-    const r = await send('join', { id: me, name: '' });
-    if (!r.id) { me = null; S = null; screen = ''; render(); }
+    const r = await send('join', { id: me, name: store.get(NAME) || '' });
+    if (r.id) { if (r.id !== me) { me = r.id; store.set(KEY, me); } } else { me = null; S = null; screen = ''; render(); }
   });
   socket.on('disconnect', () => { document.getElementById('off').hidden = false; });
   socket.on('gone', () => { me = null; S = null; screen = ''; render(); });
   socket.on('art', (list) => { for (const d of list) art.set(d.id, d); if (S) { screen = screen.startsWith('assemble') || screen.startsWith('vote') ? '' : screen; render(); } });
-  socket.on('resume', (r) => { resume = r; if (screen.startsWith('draw')) { screen = ''; render(); } });
+  socket.on('resume', (r) => {
+    if (screen === `draw${r.round}-${r.slot}` && drawing && drawing.count() > 0) return; // local strokes are newer
+    resume = r; if (screen.startsWith('draw')) { screen = ''; render(); }
+  });
   socket.on('state', (s) => { S = s; skew = s.now - Date.now(); render(); });
 
   function to(name, html, cls = '') {
@@ -140,6 +143,7 @@
     const work = Art.canvas(SZ, SZ), temp = Art.canvas(SZ, SZ), clip = Art.canvas(SZ, SZ);
     const replay = () => { work.getContext('2d').clearRect(0, 0, SZ, SZ); for (const op of ops) Art.draw(work, kind, op); };
     replay();
+    drawing = { count: () => ops.length };
     let cur = null, tool = kind === 'cookie' ? 'pipe' : 'pen', colour = 0, size = 1, dirty = false;
     const knit = $('.knit'), kx = knit?.getContext('2d');
     let knitDue = 0;
@@ -191,10 +195,14 @@
     $('[data-clear]').onclick = () => { if (cur || !ops.length) return; cleared = ops; ops = []; replay(); show(); dirty = true; toast('Cleared. Undo brings it back.', 1500); };
     pick();
 
-    const point = (e) => { const r = cv.getBoundingClientRect(); return [Math.round((e.clientX - r.left) / r.width * SZ), Math.round((e.clientY - r.top) / r.height * (SZ + OFF)) - OFF]; };
+    const lim = (v) => Math.max(-20, Math.min(SZ + 20, v)); // the server's clamp, so the cap sits where the TV puts it
+    const point = (e) => { const r = cv.getBoundingClientRect(); return [lim(Math.round((e.clientX - r.left) / r.width * SZ)), lim(Math.round((e.clientY - r.top) / r.height * (SZ + OFF)) - OFF)]; };
+    const INK = 20000; // lib/art.js MAX_NUMBERS: the server keeps nothing past this
+    const used = () => ops.reduce((n, o) => n + (o.p ? o.p.length : 0), 0) + (cur ? cur.op.p.length : 0);
     const clampXY = ([x, y]) => [Math.max(0, Math.min(SZ - 1, x)), Math.max(0, Math.min(SZ - 1, y))];
     cv.onpointerdown = (e) => {
-      if (cur || ops.length >= 300) { if (ops.length >= 300) toast("That's all the ink there is!"); return; }
+      const full = ops.length >= 300 || used() >= INK - 2;
+      if (cur || full) { if (full) toast("That's all the ink there is! Undo frees some up."); return; }
       e.preventDefault();
       const [px, py] = point(e);
       if (tool === 'fill') {
@@ -212,7 +220,7 @@
       for (const q of (e.getCoalescedEvents?.() || []).concat(e)) {
         const [px, py] = point(q), n = op.p.length;
         if (Math.hypot(px - op.p[n - 2], py - op.p[n - 1]) < (op.k === 'k' ? 8 : 4)) continue;
-        if (op.p.length < 1200) op.p.push(px, py);
+        if (op.p.length < 1200 && used() < INK) op.p.push(px, py);
       }
       if (!show.queued) { show.queued = true; requestAnimationFrame(() => { show.queued = false; show(); }); }
     };
@@ -231,7 +239,8 @@
     };
     (function saveDraft() {
       if (screen !== key) return;
-      if (dirty && !sent) { dirty = false; socket.emit('draft', { slot, ops }); }
+      // dirty clears only once the server has the draft, so strokes made offline go up after reconnecting
+      if (dirty && !sent && socket.connected) { dirty = false; socket.timeout(5000).emit('draft', { slot, ops }, (err, r) => { if (err || !r || r.error) dirty = true; }); }
       setTimeout(saveDraft, 1500);
     })();
   }

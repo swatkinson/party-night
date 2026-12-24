@@ -36,11 +36,11 @@ function createEngine({ rand = Math.random } = {}) {
     g.vip = (makers().find((p) => p.connected) || g.players.find((p) => p.connected))?.id || null;
   }
 
-  function enter(phase, seconds) {
+  function enter(phase, seconds, key = phase) {
     g.phase = phase;
     g.seq++;
     g.startedAt = clock;
-    const t = seconds == null ? 0 : seconds * (g.relaxed && cfg.RELAXED_STEPS.includes(phase) ? cfg.RELAXED : 1) / cfg.SPEED;
+    const t = seconds == null ? 0 : seconds * (g.relaxed && cfg.RELAXED_STEPS.includes(key) ? cfg.RELAXED : 1) / cfg.SPEED;
     g.ends = seconds == null ? 0 : clock + Math.round(t * 1000);
   }
   const T = (k) => cfg.TIMES[k];
@@ -51,7 +51,9 @@ function createEngine({ rand = Math.random } = {}) {
     if (back) { back.connected = true; ensureVip(); return { id: back.id }; }
     const nm = String(rawName ?? '').replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, cfg.NAME_MAX);
     if (!nm) return { error: 'Type your name' };
-    if (g.players.some((p) => p.name.toLowerCase() === nm.toLowerCase())) return { error: 'Someone already has that name' };
+    const same = g.players.find((p) => p.name.toLowerCase() === nm.toLowerCase());
+    if (same && g.phase !== 'lobby' && !same.connected) { same.connected = true; ensureVip(); return { id: same.id, audience: same.audience }; }
+    if (same) return { error: 'Someone already has that name' };
     const audience = g.phase !== 'lobby' || makers().length >= cfg.MAX_PLAYERS;
     if (audience && g.players.filter((p) => p.audience).length >= cfg.MAX_AUDIENCE) return { error: 'The room is full' };
     const used = new Set(g.players.map((p) => p.n));
@@ -245,7 +247,7 @@ function createEngine({ rand = Math.random } = {}) {
   function nextMatchup() {
     const r = R();
     r.matchup = { a: r.champ, b: r.order[r.next], votes: {}, stage: 'vote', tally: null, winner: null, tie: false, index: r.next, of: r.order.length - 1 };
-    enter('showdown', T('vote'));
+    enter('showdown', T('vote'), 'vote');
   }
   function vote(pid, side) {
     const p = player(pid), m = R()?.matchup;

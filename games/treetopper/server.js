@@ -135,8 +135,9 @@ function setup(ctx) {
     const pid = () => socket.data.playerId;
     const boss = (fn) => (data) => (socket.data.tv || (pid() && pid() === g.vip) ? fn(data) : { error: 'Only the VIP can do that' });
 
-    on('tv:hello', () => { socket.data.tv = true; });
+    on('tv:hello', () => { if (socket.data.playerId) return { error: 'Phones cannot be the TV' }; socket.data.tv = true; });
     on('join', (d) => {
+      if (socket.data.tv) return { error: 'The TV cannot join as a player' };
       const r = engine.join(typeof d.id === 'string' ? d.id : null, d.name);
       if (r.id) {
         socket.data.playerId = r.id;

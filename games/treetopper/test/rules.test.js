@@ -218,3 +218,33 @@ test('rules: relaxed timers and sweater choices', () => {
   const en2 = e.entry(e.player(ids[1]).entry);
   assert.deepStrictEqual([en2.colour, en2.layout], [0, LAYOUTS[0].id], 'bad choices fall back');
 });
+
+test('rules: relaxed timers stretch the showdown vote too', () => {
+  const G = game();
+  const { e, g } = G;
+  e.setRelaxed(true);
+  e.start();
+  while (g.phase !== 'showdown') e.advance();
+  assert.strictEqual(g.ends - e.time(), cfg.TIMES.vote * 1.5 * 1000);
+});
+
+test('rules: once the ink budget cuts a stroke, later fills are dropped', () => {
+  const long = Array.from({ length: 1200 }, (_, i) => (i * 7) % 600);
+  const ops = Array.from({ length: 20 }, () => ({ k: 's', c: 1, w: 12, p: long })).concat({ k: 'f', c: 2, x: 300, y: 300 });
+  const out = clean('ornament', ops);
+  assert.ok(out.reduce((n, o) => n + (o.p ? o.p.length : 0), 0) <= 20000);
+  assert.ok(!out.some((o) => o.k === 'f'), 'no fill after a cut outline');
+  assert.ok(clean('ornament', [DOT[0], { k: 'f', c: 2, x: 5, y: 5 }]).some((o) => o.k === 'f'), 'fills stay when nothing was cut');
+});
+
+test('rules: mid-game, a dropped player can take their seat back by name', () => {
+  const G = game();
+  const { e, g, ids } = G;
+  e.start();
+  e.leave(ids[2]);
+  const r = e.join(null, 'cal');
+  assert.strictEqual(r.id, ids[2], 'same seat, same id');
+  assert.strictEqual(e.player(ids[2]).connected, true);
+  assert.ok(e.join(null, 'Ben').error, 'a connected player keeps their name');
+  assert.notStrictEqual(g.phase, 'lobby');
+});

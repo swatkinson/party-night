@@ -30,6 +30,9 @@ test('treetopper: a whole game over sockets, with reconnects, a late joiner and 
 
   // VIP-only actions
   assert.ok((await b.call('start')).error, 'only the VIP starts');
+  assert.ok((await b.call('tv:hello')).error, 'a phone cannot make itself the TV');
+  assert.ok((await b.call('advance', {})).error, 'so it still cannot skip steps');
+  assert.ok((await tv.call('join', { name: 'Telly' })).error, 'the TV cannot join as a player');
   assert.ok((await b.call('relaxed', { on: true })).error);
   assert.ok((await a.call('relaxed', { on: true })).ok);
   await tv.next('state', (s) => s.relaxed === true);
