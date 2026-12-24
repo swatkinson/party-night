@@ -1,15 +1,15 @@
 # Party Night — instructions for coding agents
 
-Party Night is a collection of party games played on a TV with phones as controllers. It is live at **https://party.swatkinson.com**. The menu at `/` lists every game, and each game lives under its own path (`/dialedin`, `/carol`, …). Spencer and his brother James use this repo to make new games by asking an agent like you. **A merged PR deploys to the live site within a few minutes**, so the work has to be complete and tested before it lands.
+Party Night is a collection of party games played on a TV with phones as controllers. It is live at **https://party.swatkinson.com**. The menu at `/` lists every game. Each time a TV opens a game, it gets its own **room** with a 4-letter code (`/dialedin/KQPJ/tv`), so any number of groups can play at once. Spencer and his brother James use this repo to make new games by asking an agent like you. **A merged PR deploys to the live site within a few minutes**, so the work has to be complete and tested before it lands.
 
 Read `CONTEXT.md` for the vocabulary (TV, phone, VIP, room, …) and `docs/adr/` for why things are built this way.
 
 ## How the repo works
 
 ```
-server.js            the hub: discovers games/*, mounts each at /<slug>, serves the menu
-lib/                 helpers games may use: socket.js (Socket.IO), qr.js (join QR), games.js (validation)
-hub/public/          the menu (Big Picture-style home + "All games" library). Driven by /api/games
+server.js            the hub: discovers games/*, opens rooms, serves the menu and /join
+lib/                 rooms.js (rooms and room codes), qr.js (join QR), games.js (validation), net.js
+hub/public/          the menu (hero + carousel filtered by tag) and join.html (type a room code)
 games/<slug>/        one folder per game: the only place a new game's code goes
 templates/game/      the starter game that `npm run new-game` copies
 test/                hub tests + helpers (startHub, connect) for game tests
@@ -25,25 +25,34 @@ A game is a folder `games/<slug>/`. The slug is the URL (`/<slug>/`), so use low
 
 | File | What it is |
 |---|---|
-| `game.json` | Menu info: `title`, `by`, `tagline` (≤90 chars), `description` (≤400), `players` `[min, max]`, `minutes`, `accent` `#rrggbb`, `tags`, `added` (YYYY-MM-DD), `tv` and `phone` paths relative to the game (normally `"tv"` and `""`). |
+| `game.json` | Menu info: `title`, `by` (the menu also shows it as a filterable tag), `tagline` (≤90 chars), `description` (≤400), `players` `[min, max]`, `minutes`, `accent` `#rrggbb`, `tags` (short, lowercase, reuse existing ones where they fit: they're the menu's filters), `added` (YYYY-MM-DD), `tv` and `phone` paths relative to a room (normally `"tv"` and `""`). |
 | `cover.svg` | Portrait cover art, `viewBox="0 0 600 900"`. See *Cover art*. |
-| `server.js` | `module.exports = { setup }`, where `setup(ctx)` registers routes on `ctx.router` and returns nothing. |
+| `server.js` | `module.exports = { setup }`. The hub calls `setup(ctx)` **once per room**: everything in it is one room's state. It registers routes on `ctx.router` and listens on `ctx.io`. |
 | `public/` | The TV page, the phone page and their assets. |
 | `test/*.test.js` | At least one test that plays through the game's main loop. |
 | `README.md` | Rules, scoring and controls for humans, plus anything a future agent must know. |
 
-`ctx` gives the game:
-- `ctx.router`: an Express router mounted at `/<slug>`. Register every route on it.
-- `ctx.base`: `"/<slug>"`.
-- `ctx.publicUrl`: the full public URL of the game, e.g. `https://party.swatkinson.com/<slug>`. Put this in the join QR code: `ctx.router.get('/qr.png', qrRoute(ctx.publicUrl + '/'))`.
-- `ctx.server`: the shared `http.Server`. For Socket.IO always use `createIo(ctx)` from `lib/socket.js`. It puts the socket under the game's prefix and leaves other games' WebSockets alone. Never call `new Server()` yourself.
-- `ctx.dataDir`: a writable folder that survives deploys (created on first write). Use it for anything that must persist, such as player-written content or settings. Never write inside the repo.
-- `ctx.log(...)`: logging with the game's name in front.
+### Rooms
+The hub owns rooms, so a game never creates or tracks them:
+- **Opening a room:** opening `/<slug>/tv` creates a room with a 4-letter code, calls the game's `setup(ctx)` for it, and redirects the TV to `/<slug>/<CODE>/tv`. Every room is a fresh, independent copy of the game.
+- **Joining:** phones join at `/<slug>/<CODE>/`, which is what the TV's QR code encodes. Anyone can also type the code at `/join`. An unknown code sends people to `/join` with a message.
+- **Closing:** a room closes after 30 minutes with no connections and no requests. Then the `ctx.onClose` callbacks run and its sockets disconnect.
+
+`ctx` gives the game, for one room:
+- `ctx.room`: the code, e.g. `"KQPJ"`. Show it big on the TV's lobby next to the QR code.
+- `ctx.base`: `"/<slug>/<CODE>"`, and `ctx.publicUrl`: the full public URL of the room, e.g. `https://party.swatkinson.com/<slug>/KQPJ`. Put `ctx.publicUrl` in the join QR code: `ctx.router.get('/qr.png', qrRoute(ctx.publicUrl + '/'))`.
+- `ctx.router`: an Express router mounted at the room's base. Register every route on it.
+- `ctx.io`: the room's Socket.IO namespace. Use `ctx.io.on('connection', …)`, `ctx.io.emit(…)`, and `ctx.io.sockets` (a Map of the room's sockets). Never create a Socket.IO server yourself.
+- `ctx.onClose(fn)`: cleanup when the room closes, e.g. clearing timers.
+- `ctx.dataDir`: a writable folder that survives deploys, shared by all rooms of the game (created on first write). Use it for things that must persist across games, such as player-written content. Never write inside the repo.
+- `ctx.log(...)`: logging with the game and room in front.
+
+In the browser, every room serves `party.js` (from the hub), which sets `window.PARTY = { slug, room, base, joinUrl }` and `PARTY.socket()`, which connects to the room. Pages load `<script src="../socket.io/socket.io.js"></script>` and `<script src="party.js"></script>` (both relative), then call `const socket = PARTY.socket()`.
 
 ### Rules every game follows
-1. **Relative URLs only** in pages, CSS and scripts: `href="style.css"`, `src="socket.io/socket.io.js"`, `fetch("api/x")`, `url(fonts/x.woff2)`. Connect Socket.IO with `io({ path: new URL('socket.io', location.href).pathname })`. A game is served under `/<slug>/`, so a leading `/` points at the hub, not the game. `npm run check` rejects root-absolute URLs.
+1. **Relative URLs only** in pages, CSS and scripts: `href="style.css"`, `src="socket.io/socket.io.js"`, `fetch("api/x")`, `url(fonts/x.woff2)`. Connect with `PARTY.socket()`. A room is served under `/<slug>/<CODE>/`, so a leading `/` points at the hub, not the room. `npm run check` rejects root-absolute URLs.
 2. **The server is the authority.** Keep the game state on the server. Send each client a view with only what it may see (the phones never get the answer or other players' secrets), and treat everything from a phone as untrusted: validate it, clamp it, and ignore it when it's not that player's turn. (Name That Carol is an exception: its logic runs in the TV page, inherited from James's original.)
-3. **TV page** (`<slug>/tv`): the shared screen on a TV across a room. Make it big, readable from the couch and animated. Lay it out on a fixed 1600×900 stage scaled to the window, as in the template. Show the join QR code, the URL and the players in the lobby. Don't assume a mouse: the host may have only a remote or a keyboard (Space/Enter to advance, F for fullscreen).
+3. **TV page** (`<slug>/tv`): the shared screen on a TV across a room. Make it big, readable from the couch and animated. Lay it out on a fixed 1600×900 stage scaled to the window, as in the template. Show the join QR code, the room code (big), the URL and the players in the lobby. Don't assume a mouse: the host may have only a remote or a keyboard (Space/Enter to advance, F for fullscreen).
 4. **Phone page** (`<slug>/`): what players hold. Design for portrait phones first, with big touch targets, no hover-only controls and no zooming. People join by typing a name. Store the player's id in localStorage under a key prefixed with the slug, so a refresh or a dropped connection rejoins as the same player.
 5. **The VIP** (the first player in) starts the game and changes settings from their phone. The TV can do the same.
 6. **Robust to real life.** Phones lock, lose Wi-Fi and reload, so mid-game reconnects must restore the player. Someone leaving mustn't freeze a round (use timers, skip or let the VIP force it). Late joiners wait for the next game or join as spectators.
@@ -64,14 +73,15 @@ When someone asks for a new game:
 2. **Scaffold** with `npm run new-game -- <slug> "<Title>" "<Their name>"`. This copies `templates/game/`, a working lobby → play → lobby game with tests, and you build from there.
 3. **Build it** in `games/<slug>/`: `game.json`, real cover art, the server logic, the TV page, the phone page, a README with the rules, and tests. Aim for a game someone wants to play at a party, not a tech demo: polish the TV screen, add sound and animation, and write enough content (prompts, cards, questions) for several games without repeats.
 4. **Run it.** `npm run dev`, then open `http://localhost:8400/<slug>/tv` and the phone page in a couple of browser tabs or windows (one per player). Play a full game. If you can drive a browser, take screenshots of the TV and a phone and look at them.
-5. **Test it.** `npm run check && npm test` must pass. Add tests for the rules and scoring, the VIP-only actions, rejected bad input, and a reconnect mid-game. `test/helpers.js` gives you `startHub({ only: ['<slug>'] })` and `connect(hub, '<slug>')` for fake TVs and phones.
-6. **Land it** (see below), then give the person the links: `https://party.swatkinson.com/<slug>/tv` for the TV, and the menu at `https://party.swatkinson.com`.
+5. **Test it.** `npm run check && npm test` must pass. Add tests for the rules and scoring, the VIP-only actions, rejected bad input, and a reconnect mid-game. `test/helpers.js` gives you `startHub({ only: ['<slug>'] })`, `hub.createRoom('<slug>')` (returns the code) and `connect(hub, '<slug>', code)` for fake TVs and phones. Include a test that two rooms don't affect each other.
+6. **Land it** (see below), then give the person the links: `https://party.swatkinson.com/<slug>/tv` opens a new room on a TV, and the menu is at `https://party.swatkinson.com`.
 
 Changing an existing game works the same way: read its README and tests first, keep its tests passing, and add tests for what you changed.
 
 ## Landing changes (how it gets to the live site)
 - Never commit to `main` directly. Create a branch (`game/<slug>`, or `fix/<what>`), commit, push, and open a PR with `gh pr create`. In the description, say what the game is and how you tested it.
-- Then turn on auto-merge: `gh pr merge --auto --squash --delete-branch`. GitHub merges the PR once the **test** check passes (it runs `npm ci`, `npm run check`, `npm test` on the server's runner), and the merge deploys automatically.
+- The repo is public, but only Spencer and James can push or merge. Never put secrets, passwords, private addresses or personal details in it.
+- Then turn on auto-merge: `gh pr merge --auto --squash --delete-branch`. GitHub merges the PR once the **test** check passes (it runs `npm ci`, `npm run check` and `npm test` on GitHub's machines), and the merge deploys automatically.
 - If the check fails, read the log (`gh pr checks`, `gh run view --log-failed`), fix it, and push again. Auto-merge stays on.
 - After it merges, the **deploy** job puts it live and checks it. Confirm with `gh run list --branch main --limit 1`, then open `https://party.swatkinson.com/api/health`: it lists the loaded games and the deployed commit.
 - If something is broken live, fix it forward with a new PR. The deploy keeps the previous release if the new one fails its health check.

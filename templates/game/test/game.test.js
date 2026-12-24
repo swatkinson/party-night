@@ -7,10 +7,11 @@ const { startHub, connect } = require('../../../test/helpers');
 test('__SLUG__: players join, the VIP starts, taps count', async (t) => {
   const hub = await startHub({ only: ['__SLUG__'] });
   t.after(hub.close);
-  const tv = await connect(hub, '__SLUG__');
+  const room = await hub.createRoom('__SLUG__'); // what happens when a TV opens /__SLUG__/tv
+  const tv = await connect(hub, '__SLUG__', room);
   await tv.call('tv:hello');
-  const a = await connect(hub, '__SLUG__');
-  const b = await connect(hub, '__SLUG__');
+  const a = await connect(hub, '__SLUG__', room);
+  const b = await connect(hub, '__SLUG__', room);
   t.after(() => [tv, a, b].forEach((s) => s.close()));
 
   assert.ok((await a.call('join', { name: 'Ana' })).id);

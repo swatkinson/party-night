@@ -18,17 +18,26 @@ async function startHub({ only } = {}) {
     url,
     dataDir,
     get: (p, opts) => fetch(url + p, { redirect: 'manual', ...opts }),
+    // Opens the game's TV URL like a TV would; resolves with the new room's code
+    createRoom: async (slug) => {
+      const r = await fetch(`${url}/${slug}/tv`, { redirect: 'manual' });
+      const m = (r.headers.get('location') || '').match(new RegExp(`^/${slug}/([A-Z]{4})/`));
+      if (!m) throw new Error(`/${slug}/tv did not redirect into a room (status ${r.status})`);
+      return m[1];
+    },
     close: () => new Promise((resolve) => {
+      hub.rooms.stop();
       for (const c of sockets) c.destroy();
       hub.server.close(() => { fs.rmSync(dataDir, { recursive: true, force: true }); resolve(); });
     }),
   };
 }
 
-// A fake TV or phone for a Socket.IO game. call(event, data) resolves with the ack; next(event, test)
-// resolves with the next matching message (including the latest one already received).
-function connect(hub, slug, { timeout = 3000 } = {}) {
-  const socket = io(hub.url, { path: `/${slug}/socket.io`, transports: ['websocket'], forceNew: true });
+// A fake TV or phone in one room of a Socket.IO game. call(event, data) resolves with the ack;
+// next(event, test) resolves with the next matching message (including the latest one already received).
+function connect(hub, slug, room, { timeout = 3000 } = {}) {
+  if (!/^[A-Z]{4}$/.test(room || '')) throw new Error('connect(hub, slug, room): pass the room code from hub.createRoom(slug)');
+  const socket = io(`${hub.url}/${room}`, { path: `/${slug}/socket.io`, transports: ['websocket'], forceNew: true });
   const last = {};
   const waiters = [];
   socket.onAny((event, data) => {

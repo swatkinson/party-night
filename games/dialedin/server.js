@@ -1,20 +1,21 @@
-// Dialed In (by Spencer). Server-authoritative: game.js is the state machine, and this file wires
-// Socket.IO events to it and sends each client its own view. TV: {base}/tv. Phones: {base}/.
+// Dialed In (by Spencer). setup(ctx) runs once per room (the hub gives each TV its own room).
+// Server-authoritative: game.js is the state machine, and this file wires Socket.IO events to it and
+// sends each client its own view. TV: {base}/tv. Phones: {base}/.
 const express = require('express');
 const fs = require('fs');
 const path = require('path');
-const { createIo } = require('../../lib/socket');
 const { qrRoute } = require('../../lib/qr');
 const { Game } = require('./game');
 
 function setup(ctx) {
   const { router, base } = ctx;
-  const io = createIo(ctx);
+  const io = ctx.io; // this room's Socket.IO namespace
 
   // Pages use root-absolute asset paths ("/css/…"); prefix them and tell the scripts the base path
   const page = (name) => {
     const html = fs.readFileSync(path.join(__dirname, 'public', name), 'utf8')
       .replace(/(href|src)="\//g, `$1="${base}/`)
+      .replace(`src="${base}/socket.io/`, `src="/${ctx.slug}/socket.io/`) // Socket.IO is per game, not per room
       .replace('<head>', `<head>\n<script>window.BASE=${JSON.stringify(base)}</script>`);
     return (_req, res) => res.type('html').send(html);
   };
@@ -32,7 +33,7 @@ function setup(ctx) {
     setImmediate(() => {
       pending = false;
       game.ensureVip();
-      for (const s of io.sockets.sockets.values()) {
+      for (const s of io.sockets.values()) {
         if (s.data.isTv) s.emit('state', { ...game.view(null, true), joinUrl: ctx.publicUrl });
         else if (s.data.playerId) s.emit('state', game.view(s.data.playerId, false));
       }
@@ -43,10 +44,11 @@ function setup(ctx) {
     update: broadcast,
     sketch: (delta) => io.emit('sketch', delta),
     aims: (ids, aims) => {
-      for (const s of io.sockets.sockets.values()) if (ids.includes(s.data.playerId)) s.emit('aims', aims);
+      for (const s of io.sockets.values()) if (ids.includes(s.data.playerId)) s.emit('aims', aims);
     },
-    sfx: (name) => { for (const s of io.sockets.sockets.values()) if (s.data.isTv) s.emit('sfx', name); },
+    sfx: (name) => { for (const s of io.sockets.values()) if (s.data.isTv) s.emit('sfx', name); },
   }, { dataDir: ctx.dataDir });
+  ctx.onClose(() => game.clearTimers());
 
   const isVip = (s) => s.data.playerId && s.data.playerId === game.vipId;
   const canControl = (s) => s.data.isTv || isVip(s);
@@ -103,7 +105,7 @@ function setup(ctx) {
     socket.on('disconnect', () => {
       const id = me();
       if (!id) return;
-      const still = [...io.sockets.sockets.values()].some((s) => s !== socket && s.data.playerId === id);
+      const still = [...io.sockets.values()].some((s) => s !== socket && s.data.playerId === id);
       if (!still) { game.disconnect(id); broadcast(); }
     });
   });

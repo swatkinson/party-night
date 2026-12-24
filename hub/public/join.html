@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#14121C">
+<title>Join a room · Party Night</title>
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/menu.css">
+<style>
+  body.join { height: auto; min-height: 100vh; overflow: auto; }
+  .jwrap { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 24px 20px 40px; text-align: center; }
+  .jgame { display: flex; align-items: center; gap: 14px; margin-bottom: 22px; }
+  .jgame img { width: 54px; border-radius: 8px; box-shadow: 0 6px 20px #0008; }
+  .jgame div { text-align: left; font-weight: 700; font-size: 22px; }
+  .jgame small { display: block; color: var(--muted); font-weight: 500; font-size: 15px; }
+  .jwrap h1 { font-size: clamp(30px, 7vw, 52px); margin: 0; font-weight: 800; }
+  .jwrap p { color: var(--muted); font-size: 18px; margin: 10px 0 26px; max-width: 32ch; }
+  form { display: flex; flex-direction: column; gap: 14px; width: min(340px, 100%); }
+  #code { font: inherit; font-weight: 800; font-size: 54px; letter-spacing: .35em; text-indent: .35em; text-align: center; text-transform: uppercase;
+          width: 100%; padding: 14px 0; border-radius: 22px; border: 3px solid var(--line); background: var(--panel); color: var(--ink); outline: none; }
+  #code:focus { border-color: var(--accent); }
+  form .btn { font: inherit; font-weight: 700; justify-content: center; background: var(--accent); color: #fff; font-size: 20px; padding: 16px; border: 0; }
+  .jwrap .msg { min-height: 1.5em; color: #FF8A80; font-weight: 600; margin: 0; }
+</style>
+</head>
+<body class="join">
+<header class="top">
+  <a class="brand" href="/" aria-label="Party Night home"><span class="b1">PARTY</span><span class="b2">Night</span></a>
+</header>
+<main class="jwrap">
+  <div class="jgame" id="game" hidden><img id="gCover" alt=""><div id="gTitle"></div></div>
+  <h1>Join a room</h1>
+  <p id="hint">Type the 4-letter room code shown on the TV.</p>
+  <form id="f" autocomplete="off">
+    <input id="code" maxlength="4" inputmode="text" autocapitalize="characters" spellcheck="false" aria-label="Room code" placeholder="····">
+    <p class="msg" id="msg" role="alert"></p>
+    <button class="btn">Join as player</button>
+  </form>
+</main>
+<script>
+(() => {
+  const q = new URLSearchParams(location.search);
+  const $ = (id) => document.getElementById(id);
+  const code = $('code');
+  const msg = (t) => { $('msg').textContent = t; };
+  if (q.get('code')) code.value = q.get('code').toUpperCase().slice(0, 4);
+  if (q.get('missing')) msg(`Room ${code.value} isn't open. Check the code on the TV.`);
+  const slug = q.get('game');
+  if (slug) fetch('/api/games').then((r) => r.json()).then((list) => {
+    const g = list.find((x) => x.slug === slug);
+    if (!g) return;
+    document.documentElement.style.setProperty('--accent', g.accent);
+    $('gCover').src = g.cover;
+    $('gTitle').innerHTML = '';
+    $('gTitle').append(g.title);
+    const s = document.createElement('small'); s.textContent = `by ${g.by}`; $('gTitle').append(s);
+    $('game').hidden = false;
+    $('hint').textContent = `Type the room code on the TV. No code yet? Someone opens ${g.title} on the TV first.`;
+  });
+  async function go() {
+    const c = code.value.trim().toUpperCase();
+    if (!/^[A-Z]{4}$/.test(c)) return msg('Room codes are 4 letters.');
+    msg('');
+    const r = await fetch('/api/rooms/' + c).catch(() => null);
+    if (!r || !r.ok) return msg(`Room ${c} isn't open. Check the code on the TV.`);
+    location.href = (await r.json()).url;
+  }
+  code.addEventListener('input', () => { code.value = code.value.replace(/[^a-z]/gi, '').toUpperCase(); msg(''); if (code.value.length === 4) go(); });
+  $('f').addEventListener('submit', (e) => { e.preventDefault(); go(); });
+  if (!q.get('missing') && code.value.length === 4) go();
+  code.focus();
+})();
+</script>
+</body>
+</html>

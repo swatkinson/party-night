@@ -1,6 +1,6 @@
 // Dialed In: TV screen
 (function () {
-  const socket = io({ path: (window.BASE || '') + '/socket.io' });
+  const socket = PARTY.socket(); // this room's channel (party.js is served by the hub)
   let st = null, offset = 0;
   const now = () => Date.now() + offset;
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -138,6 +138,7 @@
   // ---------- lobby ----------
   function renderLobby() {
     $('joinUrl').textContent = (st.joinUrl || location.host).replace(/^https?:\/\//, '');
+    $('roomCode').textContent = PARTY.room;
     const ps = st.players;
     const roster = ps.map((p) => `<div class="pcard${p.connected ? '' : ' away'}" data-id="${p.id}"><span class="dot" style="--c:${p.color}"></span><span class="nm">${esc(p.name)}</span>${p.id === st.vipId ? '<span class="vip">♛ VIP</span>' : ''}</div>`).join('')
       + (ps.length < 12 ? `<div class="pcard more"><span class="dot"></span>${ps.length ? 'Room for more…' : 'Waiting for players…'}</div>` : '');
