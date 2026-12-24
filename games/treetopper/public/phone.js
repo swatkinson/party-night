@@ -362,7 +362,7 @@
   }
   function podiumScreen() {
     const st = S.standing, vip = S.me.vip;
-    if (!to('podium' + vip, `<div class="lights"></div><div class="grow"></div>${card(st ? `<p>You finished</p><h1 class="big" style="color:var(--red)">${ord(st.rank)}</h1><p style="margin-top:6px">with ${st.score} points</p>` : '<h1>What a show!</h1><p style="margin-top:8px">Stay for the next game.</p>', 'center')}<div class="grow"></div>${vip ? '<button class="green" id="again">Play again</button>' : '<p class="center">The VIP can start another game.</p>'}`)) return;
+    if (!to('podium' + vip, `<div class="lights"></div><div class="grow"></div>${card(st ? `<p>You finished</p><h1 class="big" style="color:var(--red)">${ord(st.rank)}</h1><p style="margin-top:6px">with ${st.score} points</p>` : '<h1>What a show!</h1><p style="margin-top:8px">Stay for the next game.</p>', 'center')}<div class="grow"></div>${vip ? '<button class="green" id="again">Play again</button>' : '<p class="center">The VIP can start another game.</p>'}${PARTY.backButton()}`)) return;
     if ($('#again')) $('#again').onclick = () => act('lobby');
   }
 

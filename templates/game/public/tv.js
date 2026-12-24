@@ -23,6 +23,10 @@
     } else if (s.phase === 'playing') {
       stage.innerHTML = `<h1>Tap your phones!</h1><div class="big">${s.taps}</div>
         <div class="players">${s.players.map((p) => `<div class="player">${esc(p.name)}: ${p.score}</div>`).join('')}</div>`;
+    } else if (s.phase === 'over') {
+      const ranked = [...s.players].sort((a, b) => b.score - a.score);
+      stage.innerHTML = `<h1>That's the game!</h1><div class="big">${esc(ranked[0]?.name)} wins</div>
+        <div class="players">${ranked.map((p) => `<div class="player">${esc(p.name)}: ${p.score}</div>`).join('')}</div>`;
     }
   });
 })();

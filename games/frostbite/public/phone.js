@@ -103,6 +103,7 @@
       ${r && r.won ? `<div class="stars">${'★'.repeat(r.stars)}<span class="dim">${'★'.repeat(3 - r.stars)}</span></div>` : `<p class="muted">They got in on wave ${r ? r.wave : '?'}.</p>`}
       ${mine ? `<div class="award me" style="--c:${mine.color}"><span>You are the</span><b>${esc(mine.title)}</b><span>${esc(mine.why)}${mine.value ? ` · ${mine.value}` : ''}</span></div>` : ''}
       ${S.isVip ? '<button class="big" id="again">Play again</button>' : '<p class="muted">The VIP can start another game.</p>'}
+      ${PARTY.backButton()}
       <p id="err" class="err"></p></div>`;
     const b = document.getElementById('again');
     if (b) b.onclick = () => send('lobby');

@@ -39,8 +39,15 @@
       if (b) b.onclick = () => send('start');
     } else if (state.phase === 'playing') {
       app.innerHTML = `<h1>${esc(me.name)}: ${me.score}</h1><button class="tapbtn" id="tap">Tap!</button>
-        ${state.isVip ? '<button id="lobby" style="background:var(--panel)">Back to lobby</button>' : ''}<p class="err">${esc(error)}</p>`;
+        ${state.isVip ? '<button id="finish" style="background:var(--panel)">End the game</button>' : ''}<p class="err">${esc(error)}</p>`;
       document.getElementById('tap').onclick = () => send('tap');
+      const f = document.getElementById('finish');
+      if (f) f.onclick = () => send('finish');
+    } else if (state.phase === 'over') {
+      // Every game's last phone screen ends with PARTY.backButton(), so players can leave for the next game
+      app.innerHTML = `<h1>${me.score} point${me.score === 1 ? '' : 's'}!</h1>
+        ${state.isVip ? '<button id="lobby">Play again</button>' : '<p class="muted">The VIP can start another game.</p>'}
+        ${PARTY.backButton()}<p class="err">${esc(error)}</p>`;
       const l = document.getElementById('lobby');
       if (l) l.onclick = () => send('backToLobby');
     }

@@ -672,7 +672,7 @@
       html: () => `<div class="place">${place === 1 ? 'You won!' : `You came ${ord(place)}`}</div><div class="pts">${P(pid).score} points</div>
         ${myAwards.length ? `<div class="tags rv" style="margin-top:12px">${myAwards.map((a) => `<span class="good" style="background:var(--mustard);border-radius:999px;padding:7px 14px;font-weight:600;display:inline-block;margin:4px">🏆 ${esc(a.title)}</span>`).join('')}</div>` : ''}
         ${board(null)}
-        <div class="foot">${isVip() ? '<button class="btn block" id="again">Play again</button>' : '<div class="hint">Thanks for playing! The VIP can start another game.</div>'}</div>`,
+        <div class="foot">${isVip() ? '<button class="btn block" id="again">Play again</button>' : '<div class="hint">Thanks for playing! The VIP can start another game.</div>'}${PARTY.backButton()}</div>`,
       mount: () => { if ($('again')) $('again').onclick = () => emit('backToLobby'); },
     };
   }

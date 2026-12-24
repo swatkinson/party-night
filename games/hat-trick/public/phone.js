@@ -99,6 +99,7 @@
       app.innerHTML = `${hdr}<div class="center"><div class="muted">Game over! You came</div>
         <div class="huge">${s.place === 1 ? '🏆' : ORD(s.place)}</div><p>${me.score} points</p></div>
         ${vipBar('<button class="big" id="again">Play again</button><button class="alt" id="lobby">Back to lobby</button>')}
+        ${PARTY.backButton()}
         <p class="err">${esc(error)}</p>`;
       const a = document.getElementById('again');
       if (a) a.onclick = () => send('start');

@@ -4,6 +4,14 @@ const fs = require('fs');
 const path = require('path');
 const games = require('../lib/games');
 
+// True when any page script except the TV's (tv.html, tv.js, …) uses the hub's back button
+function phoneHasBackButton(pub) {
+  if (!fs.existsSync(pub)) return false;
+  return fs.readdirSync(pub, { recursive: true, withFileTypes: true })
+    .filter((e) => e.isFile() && /\.(html|js)$/.test(e.name) && !/^tv\b/.test(e.name))
+    .some((e) => fs.readFileSync(path.join(e.parentPath || e.path, e.name), 'utf8').includes('PARTY.backButton('));
+}
+
 let bad = 0;
 const warn = [];
 for (const g of games.all()) {
@@ -26,6 +34,8 @@ for (const g of games.all()) {
         if (m) errors.push(`${path.relative(g.dir, f)}: root-absolute URL or bare io() near "${m[0]}" — use relative URLs (see CLAUDE.md)`);
       }
     }
+    // Players need a way out of a finished game (see CLAUDE.md → The game contract, rule 6)
+    if (!phoneHasBackButton(pub)) errors.push('the phone page never calls PARTY.backButton() — show it on the last screen of the game (see CLAUDE.md)');
   }
   if (errors.length) {
     bad++;

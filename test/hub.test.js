@@ -58,6 +58,20 @@ test('the site can be added to a home screen with its own icon', async (t) => {
   }
 });
 
+test('party.js gives phones a back button to the join page', async (t) => {
+  const hub = await startHub({ only: ['dialedin'] });
+  t.after(hub.close);
+  const js = await (await hub.get(`/dialedin/${await hub.createRoom('dialedin')}/party.js`)).text();
+  const styles = [];
+  const document = { getElementById: (id) => styles.find((s) => s.id === id), createElement: () => ({}), head: { prepend: (s) => styles.push(s) } };
+  const window = {};
+  const PARTY = new Function('window', 'document', 'io', js.replace('window.PARTY=', 'const PARTY=window.PARTY=') + '\nreturn PARTY;')(window, document, (ns, o) => ({ ns, o }));
+  assert.match(PARTY.backButton(), /^<a class="party-back" href="\/join">/);
+  PARTY.backButton();
+  assert.strictEqual(styles.length, 1, 'its styles are added once');
+  assert.deepStrictEqual(PARTY.socket({ forceNew: true }), { ns: '/' + PARTY.room, o: { path: '/dialedin/socket.io', forceNew: true } });
+});
+
 test('rooms: unknown codes go to the join page, codes are unique, idle rooms close', async (t) => {
   const hub = await startHub({ only: ['dialedin'] });
   t.after(hub.close);

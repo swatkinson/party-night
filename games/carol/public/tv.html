@@ -500,7 +500,7 @@ const app=document.getElementById("app");
       scores:[...S.players].sort((a,b)=>total(b.id)-total(a.id)).map(x=>({id:x.id,host:!!x.host,name:x.name,total:total(x.id),on:live(x),me:x===p,c:colOf(x.id)})),qr:showQR,skip:S.phase==="turn"&&g!==p&&!live(g)?gn:""};
     if(S.phase==="lobby"){v.head="You're in!";const ready=live(HP())&&crew().some(live);v.text=!HP()?"Nobody has joined as the host yet. The host can tap I'm the host, under Fix something.":!ready?"Waiting for more players.":"When everyone's name is listed below, start the game.";v.go=ready?"Everyone's here, start":""}
     else if(S.phase==="round"){v.head=R().name;v.text=R().how+(R().imp?" The wheel picks who guesses.":R().who?" The wheel picks who gives each clue.":g===p?" You run this round from your phone.":"");v.go=spun()?"Spin the wheel":g===p||!live(g)?"Start the round":""}
-    else if(S.phase==="final"){v.head=S.winner?(winners().length===1?winners()[0]+" wins!":winText()):"That's the game!";v.text=`You finished with ${v.total} point${v.total===1?"":"s"}.`;v.go=S.winner?"":"Announce the winner"}
+    else if(S.phase==="final"){v.head=S.winner?(winners().length===1?winners()[0]+" wins!":winText()):"That's the game!";v.text=`You finished with ${v.total} point${v.total===1?"":"s"}.`;v.go=S.winner?"":"Announce the winner";v.over=!!S.winner}
     else if(Q&&Q.stage==="spin"){v.head="Watch the wheel!";v.text=R().imp?"It's picking who guesses.":"It's picking who gives the clue."}
     else if(Q&&Q.type==="imp")impView(p,Q,d,gn,v)
     else if(Q&&Q.by===p.id){Object.assign(v,{mode:"give",type:Q.type,stage:Q.stage,clue:Q.clue,qid:S.turns+"."+Q.id,title:d.t,by:d.by||"",kind:KIND[d.k],d:Q.d,left:Q.end?Math.max(0,Q.end-Date.now()):0,pic:!!pic,round:R().name,
