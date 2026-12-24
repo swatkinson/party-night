@@ -10,5 +10,6 @@ add(path.join(root, 'test'));
 for (const g of fs.readdirSync(path.join(root, 'games'))) add(path.join(root, 'games', g, 'test'));
 const only = process.argv.slice(2);
 const pick = only.length ? files.filter((f) => only.some((o) => f.includes(`${path.sep}${o}${path.sep}`) || f.includes(o))) : files;
+delete process.env.OPENROUTER_API_KEY; // tests must never call Jev (docs/adr/0007)
 const r = spawnSync(process.execPath, ['--test', '--test-concurrency=1', '--test-force-exit', ...pick], { stdio: 'inherit', cwd: root });
 process.exit(r.status ?? 1);

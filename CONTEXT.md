@@ -14,4 +14,5 @@
 - **Round / turn**: a game's units of play. Each game defines its own in its README.
 - **Cover**: a game's portrait box art in the menu.
 - **Hub**: the single server that hosts the menu, the join page and every room of every game.
+- **Jev**: the outside decision model a game's server can ask to judge text by meaning, through `lib/jev.js`.
 - **Tag**: a word that groups games in the menu (`music`, `clues`). Whoever made a game (`by`) is also a tag.
