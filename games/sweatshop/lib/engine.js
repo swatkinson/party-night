@@ -181,10 +181,11 @@ function createEngine({ judge, rng = Math.random, now: startNow = Date.now(), sp
     const share = kids ? missed.length / kids : 0;
     const mood = points < kids * 3 && share <= .35 ? 'junk' : !missed.length ? 'none' : share <= .15 ? 'few' : share <= .35 ? 'some' : 'lots';
     const toys = made.map((o) => {
-      const line = react[o.rating](), words = { toy: o.toy, tag: o.tag };
+      const line = react[o.rating](), give = o.tag ? gives() : blanks(), words = { toy: o.toy, tag: o.tag };
       return {
         type: 'toy', kid: o.kid, toy: o.toy, tag: o.tag, sketch: o.sketch, paint: o.paint, smudge: o.smudge, workers: o.workers, rating: o.rating, points: cfg.POINTS[o.rating], score: o.score,
-        ask: C.fill(asks(), words), give: C.fill(o.tag ? gives() : blanks(), words),
+        ask: C.fill(asks(), words), give: C.fill(give.replace('{!}', ''), words),
+        reveal: give.indexOf('{'), // where in `give` the caption starts: the TV shows the drawing as the elf says it
         react: typeof line === 'string' ? { say: C.fill(line, words) } : { act: line.act },
       };
     });

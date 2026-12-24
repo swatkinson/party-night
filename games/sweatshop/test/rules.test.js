@@ -130,6 +130,10 @@ test('scoring, and the gallery waits for the button', async () => {
   assert.strictEqual(r.okay, 2);
   assert.strictEqual(r.points, 2 * 5 - 7 * r.coal);
   assert.strictEqual(r.okay + r.coal, r.kids);
+  for (const toy of g.steps.filter((i) => i.type === 'toy')) {
+    assert.ok(toy.reveal > 0 && !toy.give.includes('{'), toy.give);
+    if (toy.tag) assert.match(toy.give.slice(toy.reveal), /^(an? )?hat/i, 'the drawing appears on the caption');
+  }
   x.go(120_000);
   assert.strictEqual(g.step, 0, 'nothing moves by itself');
   x.e.advance({ step: 0, stage: 'playing' });
