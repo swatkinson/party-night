@@ -73,6 +73,7 @@ function createServer({ port = Number(process.env.PORT) || 8400, publicUrl = pro
     if (!qrCache.has(g.slug)) qrCache.set(g.slug, await qrPng(PUBLIC + g.phone, { dark: '#14121C' }));
     res.type('png').send(qrCache.get(g.slug));
   });
+  app.get('/favicon.ico', (_req, res) => res.redirect(301, '/favicon.svg'));
   // Links from before the menu existed
   app.get(['/tv', '/play'], (req, res) => res.redirect(301, '/dialedin' + req.path));
   app.use(express.static(path.join(__dirname, 'hub', 'public'), { extensions: ['html'] }));
