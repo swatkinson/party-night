@@ -97,6 +97,12 @@
       });
     }
 
+    // plain coloured slices, one per player (the tutorial's finale step): [{value, band, color}]
+    setSlices(list) {
+      const g = this.layers.bands; g.innerHTML = '';
+      for (const x of list) for (const [w, o] of [[2.5, 0.25], [1.5, 0.35], [0.5, 0.6]]) mk('path', { d: wedge(x.value - w * x.band, x.value + w * x.band, 90, R - 12), fill: x.color, opacity: o }, g);
+    }
+
     // The cover is an upper half-disc that swings clockwise around the hub when it opens, so it wipes
     // off the dial from left to right. Everything on it stays in the upper half: the clip is the dial's
     // own semicircle, so anything drawn below the hub would swing into view.
@@ -346,6 +352,20 @@
       this.c.width = r.width * dpr; this.c.height = r.height * dpr;
       this.redraw();
     }
+    // Draws the strokes back in the order they were drawn
+    play(strokes, ms = 2600) {
+      const all = strokes.map((s) => s.slice()), total = all.reduce((n, s) => n + s.length, 0), t0 = performance.now();
+      cancelAnimationFrame(this.raf);
+      const step = () => {
+        const x = Math.min(1, (performance.now() - t0) / ms);
+        let left = Math.ceil(total * x);
+        this.strokes = [];
+        for (const s of all) { if (left <= 0) break; this.strokes.push(s.slice(0, left)); left -= s.length; }
+        this.redraw();
+        if (x < 1) this.raf = requestAnimationFrame(step);
+      };
+      step();
+    }
     set(strokes) { this.strokes = strokes.map((s) => s.slice()); this.redraw(); }
     apply(d) {
       if (d.clear) this.strokes = [];
@@ -373,17 +393,17 @@
   };
 
   window.TWIST_INFO = {
-    emoji: { name: 'Emoji', icon: '☺', line: (n) => `${n} gives the clue in emoji only — up to 3!` },
-    sketch: { name: 'Sketch', icon: '✎', line: (n) => `${n} must draw the clue — no letters or numbers!` },
-    sniper: { name: 'Sniper', icon: '◎', line: () => 'The target is half as wide — and worth double points!' },
-    rush: { name: 'Rush', icon: '⏱', line: () => '30 seconds on the clock. First correct lock-in gets +1!' },
-    oneword: { name: 'One Word', icon: '❝', line: (n) => `${n} gets exactly ONE word. Choose wisely.` },
+    emoji: { name: 'Emoji', icon: '☺', line: (n) => `${n}'s clue is emoji only — up to 3!`, mine: 'Your clue has to be emoji — up to 3' },
+    sketch: { name: 'Sketch', icon: '✎', line: (n) => `${n} had to draw the clue — no letters or numbers!`, mine: 'You have to draw your clue — no letters or numbers' },
+    sniper: { name: 'Sniper', icon: '◎', line: () => 'The target is half as wide — and worth double points!', mine: 'Your target is half as wide — and worth double' },
+    rush: { name: 'Rush', icon: '⏱', line: () => '30 seconds on the clock. First correct lock-in gets +1!', mine: 'Everyone gets just 30 seconds to guess yours' },
+    oneword: { name: 'One Word', icon: '❝', line: (n) => `${n} got exactly ONE word.`, mine: 'Your clue has to be exactly ONE word' },
   };
   window.POWER_INFO = {
-    double: { name: 'Double Down', short: 'Double', desc: '2× your points this turn' },
+    double: { name: 'Double Down', short: 'Double', desc: '2× your points on this clue' },
     eraser: { name: 'Eraser', short: 'Eraser', desc: 'Blank a sliver of the dial — anyone else guessing there gets 0' },
     peek: { name: 'Peek', short: 'Peek', desc: "See everyone's needles live on your phone" },
-    steal: { name: 'Steal', short: 'Steal', desc: 'Take half of a player\'s points this turn' },
+    steal: { name: 'Steal', short: 'Steal', desc: 'Take half of a player\'s points on this clue' },
   };
   window.POWER_ICON = {
     double: '<svg viewBox="0 0 24 24"><path d="M4 9.5a3 3 0 0 1 6 0c0 2.2-6 4.6-6 8h6"/><path d="M13.5 11l5.5 6.5M19 11l-5.5 6.5"/></svg>',

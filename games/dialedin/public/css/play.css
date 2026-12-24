@@ -82,9 +82,9 @@ h1 .o { color: var(--tang); } h1 .t { color: var(--teal); }
 .emo { display: flex; gap: 10px; margin-top: 8px; }
 .emo span { font-size: 40px; width: 58px; height: 58px; border-radius: 16px; background: var(--paper); display: grid; place-items: center; box-shadow: 0 3px 0 rgba(30, 133, 132, .12); }
 .emo span.e { background: none; border: 2px dashed var(--line); box-shadow: none; }
-.sk-mirror { width: 46%; aspect-ratio: 1; float: right; margin: 0 0 4px 10px; }
+.sk-mirror { width: 46%; aspect-ratio: 1; align-self: center; margin: 8px 0 4px; }
 .sk-mirror canvas, .sk-pad canvas { width: 100%; height: 100%; background: #fff; border-radius: 14px; display: block; box-shadow: 0 4px 0 rgba(30, 133, 132, .14); touch-action: none; }
-.sk-pad { width: 100%; aspect-ratio: 1; max-height: 36dvh; max-width: 36dvh; margin: 8px auto 0; position: relative; }
+.sk-pad { width: 100%; aspect-ratio: 1; max-height: 26dvh; max-width: 26dvh; margin: 8px auto 0; position: relative; }
 .sk-tools { display: flex; gap: 10px; justify-content: center; margin-top: 8px; }
 
 /* power-ups */
@@ -105,8 +105,8 @@ h1 .o { color: var(--tang); } h1 .t { color: var(--teal); }
 .row { display: flex; gap: 10px; }
 .row input { flex: 1; min-width: 0; font-size: 19px; padding: 12px 14px; }
 .row .btn { min-height: 52px; font-size: 18px; padding: 0 18px; }
-.emogrid { display: grid; grid-template-columns: repeat(8, 1fr); gap: 4px; max-height: 26dvh; overflow-y: auto; background: var(--paper); border-radius: 18px; padding: 8px; margin-top: 10px; box-shadow: 0 4px 0 rgba(30, 133, 132, .12); }
-.emogrid button { font-size: 28px; aspect-ratio: 1; border-radius: 10px; }
+.emogrid { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 4px; max-height: 26dvh; overflow-y: auto; background: var(--paper); border-radius: 18px; padding: 8px; margin-top: 10px; box-shadow: 0 4px 0 rgba(30, 133, 132, .12); }
+.emogrid button { padding: 0; font-size: 26px; aspect-ratio: 1; border-radius: 10px; }
 .emogrid button:active { background: var(--cream); }
 .emo.slots span { cursor: pointer; }
 
@@ -139,10 +139,26 @@ h1 .o { color: var(--tang); } h1 .t { color: var(--teal); }
 .brow .d.z { color: #B9AC92; } .brow .d.neg { color: #D9467A; }
 .brow .dot { width: 14px; height: 14px; }
 
-/* finale writing */
+/* writing clues */
+.row.spread { justify-content: space-between; align-items: center; }
+.clock.hurry { color: #D9467A; }
+.emo.center { justify-content: center; }
+.linkbtn.center { align-self: center; }
+
+/* finale: a line for every clue */
+.lines .kicker { display: flex; align-items: center; gap: 8px; margin-top: 14px; }
+.lchips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; justify-content: center; }
+.lchips > * { display: inline-flex; align-items: center; gap: 8px; max-width: 100%; border-radius: 999px; padding: 6px 11px 6px 8px; background: var(--paper); border: 2px solid var(--line); font-size: 15px; font-weight: 600; }
+.lchips .n { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 118px; }
+.lines > .dialbox { margin-top: 0; } .lines .clueline { min-height: 60px; } /* the dial stays put from clue to clue */
+.lchips .on { border-color: var(--tang); box-shadow: 0 3px 0 rgba(238, 106, 58, .3); }
+.lchips b { color: var(--teal); } .lchips .own { opacity: .6; border-style: dashed; background: none; } .lchips small { color: var(--muted); }
+
+/* the secret card */
 .secret { background: var(--ink); color: var(--paper); border-radius: 22px; padding: 14px 16px 10px; margin-top: 10px; }
 .secret .label { color: #B9AC92; font-size: 12px; }
 .secret .dialbox { margin-top: 4px; }
+@media (max-height: 720px) { .secret .dialbox { width: 74%; margin: 0 auto; } .secret .label { display: none; } }
 .secret .ends span:first-child { color: #7ED0CB; } .secret .ends span:last-child { color: #F7A27F; }
 .clock { font-size: 15px; font-weight: 700; color: var(--tang); }
 

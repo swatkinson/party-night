@@ -42,7 +42,6 @@ function setup(ctx) {
 
   const game = new Game({
     update: broadcast,
-    sketch: (delta) => io.emit('sketch', delta),
     aims: (ids, aims) => {
       for (const s of io.sockets.values()) if (ids.includes(s.data.playerId)) s.emit('aims', aims);
     },
@@ -82,16 +81,19 @@ function setup(ctx) {
     on('start', () => { if (canControl(socket)) game.start(); });
     on('tutorial', (d) => { if (canControl(socket)) game.tutorialAction(String(d.action || ''), d); });
 
-    // turn
+    // writing (everyone at once)
     on('newCard', () => game.newCard(me()));
-    on('clueText', (d) => game.setClueText(me(), d.text));
     on('clueEmoji', (d) => game.setClueEmoji(me(), d.list));
+    on('clueSubmit', (d) => game.submitClue(me(), d));
+    on('clueEdit', () => game.editClue(me()));
+
+    // guessing
     on('aim', (d) => game.aim(me(), d.value));
     on('lock', (d) => game.lock(me(), d.value));
     on('unlock', () => game.unlock(me()));
     on('power', (d) => game.usePower(me(), d.type, d));
-    on('finaleClue', (d) => game.finaleClue(me(), d.text));
-    on('finaleReroll', () => game.finaleReroll(me()));
+    on('linesLock', (d) => game.lockLines(me(), d.values));
+    on('linesUnlock', () => game.unlockLines(me()));
     on('next', () => {
       const psy = game.turn && game.turn.psychicId === me();
       if (canControl(socket) || (psy && game.phase === 'reveal')) game.advance();
@@ -100,8 +102,11 @@ function setup(ctx) {
     on('forceReveal', () => { if (canControl(socket)) game.forceReveal(); });
     on('backToLobby', () => { if (canControl(socket)) game.backToLobby(); });
 
-    // sketch strokes are high-frequency: no full-state broadcast
-    socket.on('sketch', (d) => { try { game.sketch(me(), d); } catch (e) { ctx.log('sketch', e); } });
+    // high-frequency and private until the clue is played: no full-state broadcast
+    const quiet = (ev, fn) => socket.on(ev, (d) => { try { fn(d || {}); } catch (e) { ctx.log(ev, e); } });
+    quiet('sketch', (d) => game.sketch(me(), d));
+    quiet('clueDraft', (d) => game.draftClue(me(), d.text));
+    quiet('lines', (d) => game.setLines(me(), d.values));
 
     socket.on('disconnect', () => {
       const id = me();
