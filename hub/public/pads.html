@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Controller check · Party Night</title>
+<link rel="icon" href="/favicon.svg">
+<style>
+  body{margin:0;min-height:100vh;box-sizing:border-box;padding:5vmin;background:#14121c;color:#f4f1ff;font:clamp(16px,2.4vmin,26px)/1.4 system-ui,sans-serif}
+  h1{margin:0;font-size:2em} a{color:#ffc857} p{max-width:60ch;color:#bbb4d4}
+  #pads{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:1em;margin-top:1.5em}
+  .pad{background:#221e30;border-radius:.8em;padding:1em}
+  .pad h2{margin:0;font-size:1.1em} .id{font-size:.65em;color:#a49cc0;overflow-wrap:anywhere}
+  .row{display:flex;gap:1em;align-items:center;margin-top:.8em}
+  .stick{position:relative;flex:none;width:5em;height:5em;border-radius:50%;background:#14121c}
+  .stick i{position:absolute;left:50%;top:50%;width:1.4em;height:1.4em;margin:-.7em;border-radius:50%;background:#ffc857}
+  .btns{display:flex;flex-wrap:wrap;gap:.35em}
+  .btns b{padding:.15em .55em;border-radius:.4em;background:#352f49;color:#bbb4d4;font-size:.75em}
+  .btns b.on{background:#ffc857;color:#14121c} .warn{color:#ff9f7a;font-size:.75em}
+</style>
+</head>
+<body>
+<h1>Controller check</h1>
+<p id="hint">Plug in or pair your controllers, then press a button on each. They stay hidden until you do. Press the bottom face button (A or ✕) to feel the rumble. <a href="/">Back to the menu</a></p>
+<div id="pads"></div>
+<script src="/pads.js"></script>
+<script>
+  const pads = PartyPads.create({ keyboard: true });
+  const box = document.getElementById('pads');
+  const cards = new Map();
+  pads.on('connect', (pad) => {
+    const el = document.createElement('section');
+    el.className = 'pad';
+    el.innerHTML = '<h2></h2><div class="id"></div><div class="warn"></div><div class="row"><div class="stick"><i></i></div><div class="stick"><i></i></div><div class="btns"></div></div>';
+    el.querySelector('h2').textContent = pad.keyboard ? pad.id : 'Controller ' + (pad.raw ? pad.raw.index + 1 : Number(pad.key.slice(3)) + 1);
+    el.querySelector('.id').textContent = pad.keyboard ? '' : pad.id;
+    for (const b of PartyPads.BUTTONS) { const e = document.createElement('b'); e.dataset.b = b; e.textContent = pad.label(b); el.querySelector('.btns').append(e); }
+    box.append(el);
+    cards.set(pad, el);
+  });
+  pads.on('disconnect', (pad) => { cards.get(pad)?.remove(); cards.delete(pad); });
+  pads.on('press', (pad, b) => { if (b === 'A') pad.rumble(0.8, 0.8, 250); });
+  (function draw() {
+    for (const [pad, el] of cards) {
+      const [l, r] = el.querySelectorAll('.stick i');
+      l.style.transform = `translate(${pad.stick.x * 1.8}em,${pad.stick.y * 1.8}em)`;
+      r.style.transform = `translate(${pad.aim.x * 1.8}em,${pad.aim.y * 1.8}em)`;
+      for (const b of el.querySelectorAll('.btns b')) b.classList.toggle('on', pad.down(b.dataset.b));
+      el.querySelector('.warn').textContent = pad.standard ? '' : 'This browser doesn’t know this controller’s layout, so its buttons may be mixed up.';
+    }
+    requestAnimationFrame(draw);
+  })();
+</script>
+</body>
+</html>

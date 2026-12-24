@@ -9,7 +9,7 @@ Read `CONTEXT.md` for the vocabulary (TV, phone, VIP, room, …) and `docs/adr/`
 ```
 server.js            the hub: discovers games/*, opens rooms, serves the menu and /join
 lib/                 rooms.js (rooms and room codes), qr.js (join QR), games.js (validation), net.js, jev.js (judging text)
-hub/public/          the menu (hero + carousel filtered by tag) and join.html (type a room code)
+hub/public/          the menu (hero + carousel filtered by tag) and join.html (type a room code), pads.js (controllers) and pads.html (controller check)
 games/<slug>/        one folder per game: the only place a new game's code goes
 templates/game/      the starter game that `npm run new-game` copies
 test/                hub tests + helpers (startHub, connect) for game tests
@@ -25,7 +25,7 @@ A game is a folder `games/<slug>/`. The slug is the URL (`/<slug>/`), so use low
 
 | File | What it is |
 |---|---|
-| `game.json` | Menu info: `title`, `by` (the menu also shows it as a filterable tag), `tagline` (≤90 chars), `description` (≤400), `players` `[min, max]`, `minutes`, `accent` `#rrggbb`, `tags` (short, lowercase, reuse existing ones where they fit: they're the menu's filters), `added` (YYYY-MM-DD), `tv` and `phone` paths relative to a room (normally `"tv"` and `""`). |
+| `game.json` | Menu info: `title`, `by` (the menu also shows it as a filterable tag), `tagline` (≤90 chars), `description` (≤400), `players` `[min, max]`, `minutes`, `accent` `#rrggbb`, `tags` (short, lowercase, reuse existing ones where they fit: they're the menu's filters), `added` (YYYY-MM-DD), optional `controllers` (true if the TV takes game controllers), `tv` and `phone` paths relative to a room (normally `"tv"` and `""`). |
 | `cover.svg` | Portrait cover art, `viewBox="0 0 600 900"`. See *Cover art*. |
 | `server.js` | `module.exports = { setup }`. The hub calls `setup(ctx)` **once per room**: everything in it is one room's state. It registers routes on `ctx.router` and listens on `ctx.io`. |
 | `public/` | The TV page, the phone page and their assets. |
@@ -88,6 +88,30 @@ const correct = a ? a.same.noul > 0.5 : matchWords(clue, guess);
 - **Never call it from tests.** `npm test` removes the key, so games run on the fallback. To test the Jev path, pass in a fake `{ ask: async () => ({ … }) }`, as `games/sweatshop/lib/judge.js` and its tests do.
 
 `docs/adr/0007` explains why it works this way.
+
+### Controllers
+A TV page can read game controllers plugged into (or paired with) the computer running the TV. Phones keep working next to them. The hub serves the library in every room: `<script src="pads.js"></script>` (relative, after `party.js`).
+
+```js
+const pads = PartyPads.create({ keyboard: true });       // keyboard: two extra players on WASD and the arrows
+const seats = pads.seats({                                // press A to join: one socket per controller
+  connect: () => PARTY.socket({ forceNew: true }),
+  join: (pad, n) => ({ name: 'Player ' + n }),            // sent as the `join` event; ack { id } or { error }
+  max: 8,
+});
+seats.on('press', (seat, button) => { if (button === 'START') seat.send('start'); });
+seats.on('state', (seat, state) => { /* what the server sent this player */ });
+// every frame, for each seat of seats.list(): seat.pad?.stick → { x, y } in -1..1, seat.pad?.down('X')
+```
+
+- **A seat is a player like any other.** It joins with its own socket, so the server needs no controller code, and the first one in can be the VIP. Your `join` handler must accept `{ id }` to rejoin.
+- **Buttons are named by position** (Xbox names: `A` bottom, `B` right, `X` left, `Y` top). Show them with `pad.glyph('A')`, which lights the right button on any brand, or `pad.label('A')` for what's printed on it.
+- **Drops are handled.** `lost` fires when a controller goes, and the next unseated controller to press A takes that seat back (`back`). Ids survive a TV reload.
+- **`pad.rumble(strong, weak, ms)`** is always safe to call.
+- **Limits:** Chrome shows at most 4 controllers, so let extra players use phones or the keyboard. A controller is hidden until a button is pressed. Pages need https or localhost. A controller press may not unlock sound, so keep the "click to enable sound" moment.
+- **Everything on the TV is public**, so never give controller players a secret.
+- **Fast games** feel laggy if each input goes to the server and back. In those, run the simulation in the TV page, read local controllers directly, and keep the room, players and scores on the server.
+- Set `"controllers": true` in `game.json` for the menu's badge. People can test theirs at `/pads`. In tests, drive `PartyPads.create({ auto: false, read, now })` with fakes, as `test/pads.test.js` does.
 
 ### Cover art
 `cover.svg` is the game's box art in the menu: a 600×900 portrait capsule, as in a game library. Make it look like a real game cover: a bold title treatment, strong colour, one memorable image, and readable at 200px wide. It's rendered with `<img>`, so:
