@@ -1,0 +1,13 @@
+{
+  "title": "Taylor's Highly Specific Music Game",
+  "by": "Spencer",
+  "tagline": "Name the 2010s hit from its chorus: backwards, slowed, muffled, or half a second of it.",
+  "description": "A name-that-tune for 2010s hits only. The TV plays the chorus (never the music video's skit) and everyone races to tap the right song on their phone. Rounds twist it: half-second snippets that grow, the singer removed, played backwards, slowed + reverb, through the wall of the party next door, and two songs at once.",
+  "players": [1, 12],
+  "minutes": 18,
+  "accent": "#FF2E93",
+  "tags": ["music", "buzzer", "trivia"],
+  "added": "2026-12-24",
+  "tv": "tv",
+  "phone": ""
+}
