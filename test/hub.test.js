@@ -39,6 +39,25 @@ test('hub serves the menu, the join page, the game list and every game', async (
   }
 });
 
+test('the site can be added to a home screen with its own icon', async (t) => {
+  const hub = await startHub({ only: ['dialedin'] });
+  t.after(hub.close);
+  for (const p of ['/', '/join']) {
+    const html = await (await hub.get(p)).text();
+    assert.match(html, /rel="manifest" href="\/manifest\.webmanifest"/, p);
+    assert.match(html, /rel="apple-touch-icon" href="\/apple-touch-icon\.png"/, p);
+  }
+  const res = await hub.get('/manifest.webmanifest');
+  assert.match(res.headers.get('content-type'), /manifest\+json/);
+  const icons = (await res.json()).icons.map((i) => [i.src, i.sizes]);
+  for (const [src, sizes] of [...icons, ['/apple-touch-icon.png', '180x180']]) {
+    const r = await hub.get(src);
+    assert.strictEqual(r.headers.get('content-type'), 'image/png', src);
+    const png = Buffer.from(await r.arrayBuffer());
+    assert.strictEqual(`${png.readUInt32BE(16)}x${png.readUInt32BE(20)}`, sizes, src);
+  }
+});
+
 test('rooms: unknown codes go to the join page, codes are unique, idle rooms close', async (t) => {
   const hub = await startHub({ only: ['dialedin'] });
   t.after(hub.close);
