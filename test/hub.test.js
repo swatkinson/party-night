@@ -42,14 +42,19 @@ test('hub serves the menu, the join page, the game list and every game', async (
 test('the site can be added to a home screen with its own icon', async (t) => {
   const hub = await startHub({ only: ['dialedin'] });
   t.after(hub.close);
-  for (const p of ['/', '/join']) {
-    const html = await (await hub.get(p)).text();
-    assert.match(html, /rel="manifest" href="\/manifest\.webmanifest"/, p);
-    assert.match(html, /rel="apple-touch-icon" href="\/apple-touch-icon\.png"/, p);
+  // iPhones open the manifest's start_url, not the page that was added, so each page has its own manifest
+  const icons = [];
+  for (const [page, manifest] of [['/', '/manifest.webmanifest'], ['/join', '/join.webmanifest']]) {
+    const html = await (await hub.get(page)).text();
+    assert.ok(html.includes(`rel="manifest" href="${manifest}"`), page);
+    assert.match(html, /rel="apple-touch-icon" href="\/apple-touch-icon\.png"/, page);
+    const res = await hub.get(manifest);
+    assert.match(res.headers.get('content-type'), /manifest\+json/);
+    const m = await res.json();
+    assert.strictEqual(m.start_url, page);
+    assert.strictEqual(m.id, page);
+    icons.push(...m.icons.map((i) => [i.src, i.sizes]));
   }
-  const res = await hub.get('/manifest.webmanifest');
-  assert.match(res.headers.get('content-type'), /manifest\+json/);
-  const icons = (await res.json()).icons.map((i) => [i.src, i.sizes]);
   for (const [src, sizes] of [...icons, ['/apple-touch-icon.png', '180x180']]) {
     const r = await hub.get(src);
     assert.strictEqual(r.headers.get('content-type'), 'image/png', src);
