@@ -174,3 +174,9 @@ h1 .o { color: var(--tang); } h1 .t { color: var(--teal); }
 
 .toast { position: fixed; left: 50%; top: calc(66px + env(safe-area-inset-top)); transform: translateX(-50%); pointer-events: none; box-shadow: 0 6px 18px rgba(0,0,0,.18); background: var(--ink); color: var(--paper); padding: 12px 22px; border-radius: 999px; font-weight: 600; z-index: 20; white-space: nowrap; animation: rise .25s ease-out; }
 .conn { position: fixed; inset: 0; z-index: 30; background: rgba(245, 236, 215, .92); display: grid; place-items: center; font-size: 24px; font-weight: 600; color: var(--teal); }
+
+/* how to play */
+.tut .tv { width: 140px; height: 110px; margin: 26px auto 6px; display: block; }
+.tut .hint { text-align: center; }
+.tut .sub { font-size: 18px; line-height: 1.4; }
+.tut #tLock { margin-top: 10px; }

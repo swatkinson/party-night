@@ -5,6 +5,7 @@
   'use strict';
   var KEY = 'dialedin:audio';
   var S = { volume: 0.8, music: 0.35, sfx: 0.8, muted: false };
+  var ducked = false; // music dips while the TV voice is talking
   try {
     var saved = JSON.parse(localStorage.getItem(KEY) || 'null');
     if (saved && typeof saved === 'object') {
@@ -54,7 +55,7 @@
     if (!ctx) return;
     var t = ctx.currentTime, tc = instant ? 0.001 : 0.04;
     master.gain.setTargetAtTime(S.muted ? 0 : S.volume, t, tc);
-    musicBus.gain.setTargetAtTime(S.music, t, tc);
+    musicBus.gain.setTargetAtTime(ducked ? S.music * 0.3 : S.music, t, instant ? tc : ducked ? 0.08 : 0.3);
     sfxBus.gain.setTargetAtTime(S.sfx, t, tc);
   }
 
@@ -496,6 +497,7 @@
     setMusicVolume: function (v) { S.music = clamp(v); save(); applyLevels(); },
     setSfxVolume: function (v) { S.sfx = clamp(v); save(); applyLevels(); },
     setMuted: function (m) { S.muted = !!m; save(); applyLevels(); },
+    duck: function (on) { if (ducked !== !!on) { ducked = !!on; applyLevels(); } },
     get muted() { return S.muted; },
     get unlocked() { return !!ctx && ctx.state === 'running'; },
     get levels() { return { volume: S.volume, music: S.music, sfx: S.sfx, muted: S.muted }; },

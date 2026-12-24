@@ -34,7 +34,27 @@
         <div class="srow"><span>Extras</span><b id="sExtras"></b></div>
       </div>
       <div class="waiting"><i></i><i></i><i></i><span id="lobbyWait"></span></div>
+      <div class="howto-hint">New to Dialed In? Press <b>H</b>, or tap <b>How to play</b> on the VIP's phone</div>
     </div>
+  </section>
+
+  <!-- HOW TO PLAY (in the lobby) -->
+  <section id="s-tutorial" class="screen">
+    <div class="tut-head"><div class="label" id="tutStep"></div><div class="tut-title" id="tutTitle"></div></div>
+    <div class="tut-main">
+      <div class="tut-visual">
+        <div class="tut-clue" id="tutClue"></div>
+        <div class="tut-dialwrap" id="tutDialWrap">
+          <svg id="tutDial" aria-label="Example dial"></svg>
+          <div class="ends"><span>← Cold</span><span>Hot →</span></div>
+          <div class="tut-secret hidden" id="tutSecret">🤫 Only the clue-giver's phone shows this</div>
+        </div>
+        <div class="tut-panel hidden" id="tutPanel"></div>
+      </div>
+      <div class="tut-caption card" id="tutCaption"></div>
+    </div>
+    <div class="tut-dots" id="tutDots"></div>
+    <div class="banner hidden" id="tutBanner"></div>
   </section>
 
   <!-- ROUND INTRO -->
@@ -122,6 +142,8 @@
 <script src="/party.js"></script>
 <script src="/audio.js"></script>
 <script src="/js/common.js"></script>
+<script src="/js/tutorial.js"></script>
+<script src="/js/voice.js"></script>
 <script src="/js/tv.js"></script>
 </body>
 </html>
