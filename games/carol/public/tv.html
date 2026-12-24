@@ -4,10 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Name That Carol</title>
-<style>@font-face{font-family:Abril;src:url(/f/abril.woff2) format("woff2");font-display:block}
-@font-face{font-family:Abril;src:url(/f/abril-ext.woff2) format("woff2");unicode-range:U+0100-02BA,U+1E00-1EFF;font-display:block}
-@font-face{font-family:Figtree;src:url(/f/figtree.woff2) format("woff2");font-weight:300 900;font-display:block}
-@font-face{font-family:Figtree;src:url(/f/figtree-ext.woff2) format("woff2");font-weight:300 900;unicode-range:U+0100-02BA,U+1E00-1EFF;font-display:block}
+<style>@font-face{font-family:Abril;src:url(f/abril.woff2) format("woff2");font-display:block}
+@font-face{font-family:Abril;src:url(f/abril-ext.woff2) format("woff2");unicode-range:U+0100-02BA,U+1E00-1EFF;font-display:block}
+@font-face{font-family:Figtree;src:url(f/figtree.woff2) format("woff2");font-weight:300 900;font-display:block}
+@font-face{font-family:Figtree;src:url(f/figtree-ext.woff2) format("woff2");font-weight:300 900;unicode-range:U+0100-02BA,U+1E00-1EFF;font-display:block}
 :root{--velvet:#8e1230;--fold:#4a0718;--night:#0c1d38;--dusk:#2f5583;--snow:#fbfaf6;--brass:#e9b949;--pine:#123f3a;--ink:#1b1420;--disp:Abril,Georgia,serif;--body:Figtree,"Segoe UI",sans-serif}
 *{box-sizing:border-box}[hidden]{display:none!important}
 body{margin:0;font-family:var(--body);color:var(--snow);background:var(--night);min-height:100vh}
@@ -88,7 +88,7 @@ canvas.cov{height:100%;max-width:100%;border-radius:calc(var(--u)*.5);min-height
 </head>
 <body>
 <div id="app"></div>
-<script src="/qrcode.js"></script>
+<script src="qrcode.js"></script>
 <script>
 "use strict";
 /* =====================================================================
@@ -360,7 +360,7 @@ async function tune(d,mode,vol=1){hush();const my=playNo,a=audio();let ns=d.n;if
 /* ---------- The theatre ---------- */
 let ink=[],pic=null,joinURL="";
 const qr=u=>{const q=qrcode(0,"M");q.addData(u);q.make();return q.createSvgTag({cellSize:4,margin:12,scalable:true})};
-const joinHTML=h=>joinURL?`<div class="join">${qr(joinURL)}<div><h1>${h}</h1><ol><li>Join the same Wi-Fi as this PC</li><li>Point your phone's camera at the code</li><li>Type your name</li></ol><p>No luck? Go to <b>${esc(joinURL.replace("http://",""))}</b> in your browser</p></div></div>`:`<div><h1>${h}</h1><p class="lead">This PC isn't on a network yet. Connect it to your Wi-Fi.</p></div>`;
+const joinHTML=h=>joinURL?`<div class="join">${qr(joinURL)}<div><h1>${h}</h1><ol><li>Use any Wi-Fi or mobile data</li><li>Point your phone's camera at the code</li><li>Type your name</li></ol><p>No luck? Go to <b>${esc(joinURL.replace("http://",""))}</b> in your browser</p></div></div>`:`<div><h1>${h}</h1><p class="lead">This PC isn't on a network yet. Connect it to your Wi-Fi.</p></div>`;
 function stroke(g,s,W){const p=s.p,k=W/1000;if(!p||!p.length)return;g.strokeStyle=g.fillStyle=s.c;g.lineWidth=s.w*k;g.lineCap=g.lineJoin="round";g.beginPath();
   if(p.length<3){g.arc(p[0]*k,p[1]*k,g.lineWidth/2,0,7);g.fill();return}
   g.moveTo(p[0]*k,p[1]*k);for(let i=2;i<p.length;i+=2)g.lineTo(p[i]*k,p[i+1]*k);g.stroke()}
@@ -519,7 +519,7 @@ const app=document.getElementById("app");
       else if(canBuzz(p)){v.mode="buzz";v.no=last?last.x:"";v.kind=KIND[d.k];v.left=Q.end?Math.max(0,Q.end-Date.now()):0}
       else{v.head="Time's up!";v.text=`${gn} is checking the last answers.`}}
     return v}
-  const post=ms=>ms.length&&fetch("/down",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(ms)}).catch(()=>{});
+  const post=ms=>ms.length&&fetch("down",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(ms)}).catch(()=>{});
   let sendQ=Promise.resolve();const down=ms=>{sendQ=sendQ.then(()=>post(ms))},tell=(cid,d)=>down([{to:cid,d}]);
   const pushAll=()=>down(S.players.filter(live).map(p=>({to:p.cid,d:{t:"view",v:phoneView(p)}})));
 
@@ -630,7 +630,7 @@ const app=document.getElementById("app");
       render()}}
   /* a music box plays while people join, and again at the end */
   let box=0,boxing=false;setInterval(async()=>{if(!single||!S.music||src||boxing||!(S.phase==="lobby"||S.phase==="final"&&S.winner&&Date.now()>boxAt))return;boxing=true;const L=["jingle","deck","wish","joy"];await tune(item(L[box++%L.length]),"box",.4);boxing=false},900);let boxAt=0;
-  let gone=false;const es=new EventSource("/tv/events");
+  let gone=false;const es=new EventSource("tv/events");
   es.onmessage=e=>{const m=JSON.parse(e.data);
     if(m.t==="roster"){online=new Set();down(m.ids.map(to=>({to,d:{t:"who"}})));render()}
     else if(m.t==="replaced"){gone=true;es.close();document.body.innerHTML='<p style="padding:40px;font-size:24px">The game is open in another tab. Close this one.</p>'}
@@ -638,8 +638,8 @@ const app=document.getElementById("app");
     else if(m.t==="msg")onMsg(m.id,m.d)};
   es.onerror=()=>{if(!gone){msg="Lost the connection to the NameThatCarol program. Check that its window is still open.";render()}};
   es.onopen=()=>{msg="";render()};
-  const setIP=x=>{ip=x;joinURL=x?`http://${x}:${port}`:"";render()};
-  const info=()=>fetch("/info").then(r=>r.json()).then(j=>{port=j.port;if(JSON.stringify(j.ips)!==JSON.stringify(ips)){ips=j.ips;$("ipsel").innerHTML=ips.map(x=>`<option>${esc(x)}</option>`).join("");let w="";try{w=localStorage.getItem("carol-ip")}catch(e){}const c=ips.includes(ip)?ip:ips.includes(w)?w:ips[0]||"";$("ipsel").value=c;setIP(c)}}).catch(()=>{});
+  const setIP=x=>{ip=x;joinURL=x?new URL(".",location.href).href:"";render()};
+  const info=()=>fetch("info").then(r=>r.json()).then(j=>{port=j.port;if(JSON.stringify(j.ips)!==JSON.stringify(ips)){ips=j.ips;$("ipsel").innerHTML=ips.map(x=>`<option>${esc(x)}</option>`).join("");let w="";try{w=localStorage.getItem("carol-ip")}catch(e){}const c=ips.includes(ip)?ip:ips.includes(w)?w:ips[0]||"";$("ipsel").value=c;setIP(c)}}).catch(()=>{});
   $("ipsel").onchange=e=>{try{localStorage.setItem("carol-ip",e.target.value)}catch(x){}setIP(e.target.value)};
   info();setInterval(info,10000);
   const A={single(){if(!rounds().length){msg="Choose at least one round first.";render();return}single=true;msg="";$("one").hidden=false;audio();render();document.documentElement.requestFullscreen().catch(()=>{})},beep(){sfx("tada")},
