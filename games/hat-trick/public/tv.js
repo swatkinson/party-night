@@ -7,7 +7,7 @@
   const FRAME_W = 1060;
   const FRAME_H = 640;
 
-  const fit = () => { stage.style.transform = `scale(${Math.min(innerWidth / 1600, innerHeight / 900)})`; };
+  const fit = () => { stage.style.transform = `translate(-50%, -50%) scale(${Math.min(innerWidth / 1600, innerHeight / 900)})`; };
   addEventListener('resize', fit);
   fit();
 
@@ -106,7 +106,7 @@
           <div class="prompt" id="prompt">Which anime is this?</div></div>
         <div class="play">
           <div class="left">
-            <div class="frame" id="frame" style="width:${FRAME_W}px;height:${FRAME_H}px"><img id="pic" alt="" draggable="false"><div class="frame-shade"></div>
+            <div class="frame" id="frame" style="width:${FRAME_W}px;height:${FRAME_H}px"><div class="win"><img id="pic" alt="" draggable="false"></div><div class="frame-shade"></div>
               <div class="answer-banner" id="banner"></div></div>
             <div class="timebar"><div id="timefill"></div></div>
           </div>
@@ -169,20 +169,31 @@
   }
 
   // ---------- the zoom: from the hat to the whole picture ----------
+  // The picture is seen through a peephole: a square window around the hat that widens to the
+  // whole frame while the picture zooms out, so even narrow portrait pictures start as a tight crop.
   function zoomAt(p, pic) {
     const { w, h, hat } = pic;
+    const win = FRAME_H + (FRAME_W - FRAME_H) * p; // window width; its height is the frame's
     const s0 = Math.min(FRAME_W / w, FRAME_H / h); // whole picture visible
-    const sCover = Math.max(FRAME_W / w, FRAME_H / h);
-    const sTight = Math.max(sCover, (FRAME_H * 0.5) / (2 * hat.r * w)); // hat fills about half the frame
+    const sFill = Math.max(FRAME_H / w, FRAME_H / h); // the square window full of picture
+    const sTight = Math.max(sFill, s0, FRAME_H / (2 * hat.r * w)); // the hat fills the window
     const scale = sTight * Math.pow(s0 / sTight, p);
     let cx = (hat.x + (0.5 - hat.x) * p) * w;
     let cy = (hat.y + (0.5 - hat.y) * p) * h;
-    // Keep the frame filled with picture while it's bigger than the frame
-    const hw = FRAME_W / 2 / scale;
+    // Keep the window filled with picture while the picture is bigger than it
+    const hw = win / 2 / scale;
     const hh = FRAME_H / 2 / scale;
     cx = hw * 2 >= w ? w / 2 : Math.min(Math.max(cx, hw), w - hw);
     cy = hh * 2 >= h ? h / 2 : Math.min(Math.max(cy, hh), h - hh);
-    return `translate(${FRAME_W / 2 - cx * scale}px, ${FRAME_H / 2 - cy * scale}px) scale(${scale})`;
+    const side = Math.max(0, (FRAME_W - Math.min(win, w * scale)) / 2);
+    return {
+      transform: `translate(${FRAME_W / 2 - cx * scale}px, ${FRAME_H / 2 - cy * scale}px) scale(${scale})`,
+      clip: `inset(0 ${side}px 0 ${side}px round 18px)`,
+    };
+  }
+  function place(img, z) {
+    img.style.transform = z.transform;
+    img.parentNode.style.clipPath = z.clip;
   }
 
   function frame() {
@@ -196,14 +207,14 @@
       const t = since();
       if (s.phase === 'guess') {
         const lin = Math.min(1, Math.max(0, (t - 1200) / (s.guessMs - 1200)));
-        img.style.transform = zoomAt(Math.pow(lin, 1.7), s.picture);
+        place(img, zoomAt(Math.pow(lin, 2), s.picture));
         const left = Math.max(0, 1 - t / s.guessMs);
         fill.style.width = left * 100 + '%';
         fill.classList.toggle('low', left < 0.3);
         const secLeft = Math.ceil((s.guessMs - t) / 1000);
         if (secLeft <= 5 && secLeft > 0 && secLeft !== lastTick) { lastTick = secLeft; SFX.tick(); }
       } else {
-        img.style.transform = zoomAt(1, s.picture);
+        place(img, zoomAt(1, s.picture));
         fill.style.width = Math.max(0, 1 - t / s.revealMs) * 100 + '%';
         fill.classList.add('reveal');
       }

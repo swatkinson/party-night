@@ -21,14 +21,14 @@ const STREAK_BONUS = 150;
 const DECK_DIR = path.join(__dirname, 'deck');
 // Extra wrong answers so the choices don't always come from the pictures in the deck
 const DECOYS = [
-  'Naruto', 'One Piece', 'Dragon Ball Z', 'Sailor Moon', 'Pokémon', 'Attack on Titan', 'Demon Slayer',
+  'Naruto', 'One Piece', 'Sailor Moon', 'Pokémon', 'Attack on Titan', 'Demon Slayer',
   'My Hero Academia', 'Jujutsu Kaisen', 'Spy x Family', 'Chainsaw Man', 'Death Note', 'Fullmetal Alchemist',
   'Hunter x Hunter', 'Bleach', 'Cowboy Bebop', 'Neon Genesis Evangelion', 'Sword Art Online', 'K-On!',
   'Lucky Star', 'Toradora!', 'Bocchi the Rock!', 'Kaguya-sama: Love Is War', 'Konosuba', 'Haikyu!!',
   'Mob Psycho 100', 'One Punch Man', 'Frieren', 'Oshi no Ko', 'Steins;Gate', 'Re:Zero', 'Gintama',
   'Doraemon', 'Detective Conan', 'Azumanga Daioh', 'Laid-Back Camp', 'Love Live!', 'Fruits Basket',
   'Ouran High School Host Club', 'Nichijou', 'Cardcaptor Sakura', 'Yu-Gi-Oh!', 'Tokyo Ghoul',
-  'The Melancholy of Haruhi Suzumiya', 'Kill la Kill', 'Dr. Stone', 'Blue Lock', 'Hellsing',
+  'Kill la Kill', 'Dr. Stone', 'Blue Lock', 'Hellsing',
 ];
 
 function loadDeck() {
