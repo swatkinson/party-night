@@ -19,9 +19,11 @@ const TWIST_SEQ = (process.env.DIALED_TWIST_SEQ || '').split(',').filter((t) => 
 const POWERUPS = ['double', 'eraser', 'peek', 'steal'];
 const SPEED = Number(process.env.DIALED_SPEED) || 1; // tests: DIALED_SPEED=0.02
 const RUSH_MS = 30000 * SPEED;
-const FINALE_WRITE_MS = 75000 * SPEED;
+const WRITE_MS = 75000 * SPEED;             // everyone writes their clue at once
+const LINES_MS = (clues) => (40000 + 15000 * clues) * SPEED; // finale: placing one line per clue
+const DROP_GRACE_MS = 10000 * SPEED;       // a phone that drops out still counts as "writing" for this long
 const INTRO_MS = 4200 * SPEED;
-const TWIST_MS = 5600 * SPEED;
+const TWIST_MS = 4800 * SPEED;
 const PLAYER_CARD_WEIGHT = 3;
 const MAX_PLAYERS = 12;
 const COLORS = ['#EE6A3A', '#D9467A', '#3D6CD6', '#8A55C9', '#3C9A5A', '#D99A12',
@@ -79,7 +81,7 @@ function sanitizeSettings(s) {
 
 class Game {
   constructor(hooks, { dataDir = path.join(__dirname, 'data') } = {}) {
-    this.hooks = hooks; // { update(), sketch(delta), aims(peekerIds, aims), sfx(name) }
+    this.hooks = hooks; // { update(), aims(peekerIds, aims), sfx(name) }
     this.files = { settings: path.join(dataDir, 'settings.json'), cards: path.join(dataDir, 'player-cards.json') };
     this.players = new Map();
     this.order = [];
@@ -111,13 +113,10 @@ class Game {
     this.phase = 'lobby';
     this.rounds = [];
     this.roundIdx = -1;
-    this.roundOrder = [];
-    this.turnIdx = -1;
     this.turnNo = 0;
     this.turn = null;
-    this.lastTwist = false;
     this.usedCards = new Set();
-    this.finale = null;
+    this.book = null; // this round's clues, see startWrite()
     this.awards = null;
     this.history = [];
     this.tutorial = null;
@@ -152,6 +151,7 @@ class Game {
     clearTimeout(p.dropTimer);
     p.connected = true;
     this.ensureVip();
+    if (this.phase === 'write' && !this.book.entries[p.id]) this.addEntry(p.id); // in time to write one too
     return { playerId: p.id };
   }
 
@@ -159,7 +159,7 @@ class Game {
     const p = this.players.get(id);
     if (!p) return;
     if (this.phase === 'lobby') this.removePlayer(id);
-    else { p.connected = false; this.onDisconnectedMidGame(id); }
+    else { p.connected = false; p.droppedAt = 0; this.onDisconnectedMidGame(); }
     this.ensureVip();
   }
 
@@ -173,6 +173,7 @@ class Game {
     const p = this.players.get(id);
     if (!p) return;
     p.connected = false;
+    p.droppedAt = Date.now();
     clearTimeout(p.dropTimer);
     p.dropTimer = setTimeout(() => {
       if (this.phase === 'lobby' && !p.connected && this.players.has(id)) {
@@ -181,20 +182,22 @@ class Game {
         this.hooks.update();
       }
     }, 30000);
-    this.onDisconnectedMidGame(id);
+    this.onDisconnectedMidGame();
     this.ensureVip();
   }
 
-  onDisconnectedMidGame(id) {
-    if (this.phase === 'clue') {
-      if (id === this.turn.psychicId) {
-        const no = this.turnNo;
-        this.later(20000, () => {
-          if (this.phase === 'clue' && this.turnNo === no && !this.players.get(id)?.connected) this.advance();
-        });
-      } else this.checkAllIn();
+  onDisconnectedMidGame() {
+    if (this.phase === 'clue') this.checkAllIn();
+    if (this.phase === 'write' || this.phase === 'lines') {
+      // phones lock and reload: give them a moment to come back before the round moves on without them
+      this.checkWritten(); this.checkLines();
+      this.later(DROP_GRACE_MS + 20, () => { this.checkWritten(); this.checkLines(); });
     }
-    if (this.phase === 'finaleWrite') this.checkFinaleWritten();
+  }
+  // connected, or dropped only moments ago
+  present(id) {
+    const p = this.players.get(id);
+    return !!p && (p.connected || Date.now() - (p.droppedAt || 0) < DROP_GRACE_MS);
   }
 
   // ---------- lobby ----------
@@ -313,40 +316,211 @@ class Game {
     this.turn = null;
     this.introEndsAt = Date.now() + INTRO_MS;
     this.hooks.sfx('roundIntro');
-    this.later(INTRO_MS, () => {
-      if (this.phase !== 'intro') return;
-      if (this.round.kind === 'finale') this.startFinaleWrite();
-      else {
-        this.roundOrder = this.connected().map((p) => p.id);
-        this.turnIdx = -1;
-        this.nextTurn();
-      }
-    });
+    this.later(INTRO_MS, () => { if (this.phase === 'intro') this.startWrite(); });
   }
 
-  nextTurn() {
-    while (true) {
-      this.turnIdx++;
-      if (this.turnIdx >= this.roundOrder.length) return this.nextRound();
-      const p = this.players.get(this.roundOrder[this.turnIdx]);
-      if (p && p.connected) break;
+  // Every round runs the same way: everyone writes a clue for their own secret target at the same time
+  // ('write'), then the clues are played one by one. In a regular round each player has their own card,
+  // and each clue is guessed and revealed in turn ('clue' > 'reveal'). In the finale everyone shares one
+  // card with a different target each, and places a line for every clue in one go ('lines') before the
+  // reveals.
+  startWrite() {
+    this.phase = 'write';
+    this.turn = null;
+    const finale = this.round.kind === 'finale';
+    this.book = {
+      finale, card: finale ? this.drawCard() : null,
+      entries: {}, endsAt: Date.now() + WRITE_MS, queue: [], idx: -1,
+      lines: {}, locked: new Set(),
+    };
+    const ids = shuffle(this.connected().map((p) => p.id));
+    const targets = finale ? spreadTargets(ids.length) : [];
+    const twisted = new Set(finale || !this.settings.twists ? [] : ids.filter(() => Math.random() < TWIST_CHANCE)
+      .slice(0, Math.max(1, Math.ceil(ids.length / 3)))); // most clues in a round stay twist-free
+    ids.forEach((id, i) => this.addEntry(id, { target: targets[i], twist: twisted.has(id) ? this.rollTwist() : null }));
+    const book = this.book;
+    this.later(WRITE_MS, () => { if (this.phase === 'write' && this.book === book) this.endWrite(); });
+  }
+
+  rollTwist() {
+    if (TWIST_SEQ.length) return TWIST_SEQ[(this.twistSeqIdx = (this.twistSeqIdx ?? -1) + 1) % TWIST_SEQ.length]; // testing aid
+    return rnd(TWISTS);
+  }
+
+  addEntry(id, { target, twist = null } = {}) {
+    const b = this.book, band = twist === 'sniper' ? BAND / 2 : BAND;
+    if (target === undefined) target = b.finale ? gapTarget(Object.values(b.entries).map((e) => e.target)) : this.newTarget(band);
+    b.entries[id] = { card: b.card || this.drawCard(), target, band, twist, clue: emptyClue(), draft: '', done: false };
+  }
+
+  myEntry(id) { return this.phase === 'write' ? this.book.entries[id] : null; }
+
+  // The clue is required: some text, at least one emoji, or something drawn
+  hasClue(e) {
+    if (e.twist === 'emoji') return e.clue.emoji.length > 0;
+    if (e.twist === 'sketch') return e.clue.sketch.some((s) => s.length);
+    return !!e.clue.text;
+  }
+
+  cleanClue(e, text) {
+    text = String(text || '').replace(/\s+/g, ' ').trim();
+    if (!text) return { error: 'Type a clue first' };
+    if (e.twist === 'oneword' && /\s/.test(text)) return { error: 'One word only!' };
+    return { text: text.slice(0, e.twist === 'oneword' ? 24 : 60) };
+  }
+
+  submitClue(id, { text } = {}) {
+    const e = this.myEntry(id);
+    if (!e || e.done) return { error: 'Not now' };
+    if (e.twist === 'emoji') { if (!this.hasClue(e)) return { error: 'Pick at least one emoji' }; }
+    else if (e.twist === 'sketch') { if (!this.hasClue(e)) return { error: 'Draw something first' }; }
+    else {
+      const r = this.cleanClue(e, text);
+      if (r.error) return r;
+      e.clue.text = r.text;
     }
-    let twist = this.settings.twists && !this.lastTwist && Math.random() < TWIST_CHANCE ? rnd(TWISTS) : null;
-    if (twist && TWIST_SEQ.length) twist = TWIST_SEQ[(this.twistSeqIdx = (this.twistSeqIdx || 0) + 1) % TWIST_SEQ.length]; // testing aid
-    this.lastTwist = !!twist;
-    this.beginTurn({ psychicId: this.roundOrder[this.turnIdx], card: this.drawCard(), twist });
+    e.done = true;
+    this.hooks.sfx('submit');
+    this.checkWritten();
+    return { ok: true };
   }
 
-  beginTurn({ psychicId, card, twist, target, clueText }) {
+  // Changed your mind? The clue can be reopened while others are still writing
+  editClue(id) {
+    const e = this.myEntry(id);
+    if (e?.done) { e.done = false; e.draft = e.clue.text; }
+  }
+
+  // What's typed so far, so a clue still goes in if the clock runs out before Send
+  draftClue(id, text) {
+    const e = this.myEntry(id);
+    if (e && !e.done) e.draft = String(text || '').slice(0, 60);
+  }
+
+  newCard(id) {
+    const e = this.myEntry(id);
+    if (!e || e.done || this.book.finale) return; // the finale's card belongs to everyone
+    e.card = this.drawCard();
+    e.target = this.newTarget(e.band);
+    e.clue = emptyClue();
+    e.draft = '';
+    this.hooks.sfx('newCard');
+  }
+
+  setClueEmoji(id, list) {
+    const e = this.myEntry(id);
+    if (!e || e.done || e.twist !== 'emoji') return;
+    e.clue.emoji = (Array.isArray(list) ? list : []).map((x) => String(x).slice(0, 16)).filter(Boolean).slice(0, 3);
+  }
+
+  sketch(id, msg) {
+    const e = this.myEntry(id);
+    if (!e || e.done || e.twist !== 'sketch') return;
+    const sk = e.clue.sketch;
+    if (msg?.clear) { e.clue.sketch = []; return; }
+    if (msg?.undo) { sk.pop(); return; }
+    const pts = (Array.isArray(msg?.pts) ? msg.pts : [])
+      .filter((p) => Array.isArray(p) && p.length === 2 && p.every((n) => Number.isFinite(+n)))
+      .map(([x, y]) => [clamp(+(+x).toFixed(4), 0, 1), clamp(+(+y).toFixed(4), 0, 1)])
+      .slice(0, 200);
+    if (!pts.length) return;
+    let stroke = msg.newStroke ? null : sk[sk.length - 1];
+    if (!stroke) {
+      if (sk.length >= 300) return;
+      stroke = [];
+      sk.push(stroke);
+    }
+    if (stroke.length > 3000) return;
+    stroke.push(...pts);
+  }
+
+  checkWritten() {
+    if (this.phase !== 'write') return;
+    const live = Object.keys(this.book.entries).filter((id) => this.present(id));
+    if (live.length && live.every((id) => this.book.entries[id].done)) this.endWrite();
+  }
+
+  endWrite() {
+    if (this.phase !== 'write') return;
+    const b = this.book;
+    for (const e of Object.values(b.entries)) {
+      const typed = !e.done && this.cleanClue(e, e.draft).text;
+      if (typed) e.clue.text = typed;
+    }
+    b.queue = shuffle(Object.keys(b.entries).filter((id) => this.hasClue(b.entries[id])));
+    // two twists in a row feel like too much: reshuffle a few times to keep them apart
+    const adjacent = () => b.queue.some((id, i) => i && b.entries[id].twist && b.entries[b.queue[i - 1]].twist);
+    for (let i = 0; i < 30 && adjacent(); i++) shuffle(b.queue);
+    b.idx = -1;
+    if (b.finale && b.queue.length) this.startLines(); else this.nextClue();
+  }
+
+  nextClue() {
+    const b = this.book;
+    b.idx++;
+    if (b.idx >= b.queue.length) return this.nextRound();
+    const id = b.queue[b.idx], e = b.entries[id];
+    this.beginTurn({ psychicId: id, card: e.card, twist: e.twist, target: e.target, band: e.band, clue: e.clue });
+    if (b.finale) { // the lines are already placed: straight to the reveal
+      for (const [pid, l] of Object.entries(b.lines)) if (pid !== id && l[id] !== undefined) this.turn.guesses[pid] = l[id];
+      this.reveal();
+    }
+  }
+
+  // ---------- finale: a line per clue ----------
+  startLines() {
+    const b = this.book;
+    this.phase = 'lines';
+    b.endsAt = Date.now() + LINES_MS(b.queue.length);
+    this.later(LINES_MS(b.queue.length), () => { if (this.phase === 'lines' && this.book === b) this.endLines(); });
+    this.checkLines();
+  }
+
+  linesFor(id) { return this.book.queue.filter((x) => x !== id); } // every clue but your own
+
+  // values: { authorId: 0..100 }. Kept as a draft until locked, and used as it is if the clock runs out.
+  setLines(id, values) {
+    if (this.phase !== 'lines' || !this.players.has(id) || this.book.locked.has(id)) return;
+    const mine = (this.book.lines[id] = this.book.lines[id] || {});
+    for (const a of this.linesFor(id)) {
+      const raw = values?.[a];
+      if (typeof raw === 'number' && Number.isFinite(raw)) mine[a] = clamp(+raw.toFixed(1), 0, 100);
+    }
+  }
+
+  lockLines(id, values) {
+    if (this.phase !== 'lines' || !this.players.get(id)?.connected) return { error: 'Not now' };
+    if (this.book.locked.has(id)) return { ok: true };
+    this.setLines(id, values);
+    if (this.linesFor(id).some((a) => this.book.lines[id]?.[a] === undefined)) return { error: 'Place a line for every clue' };
+    this.book.locked.add(id);
+    this.hooks.sfx('lock');
+    this.checkLines();
+    return { ok: true };
+  }
+
+  unlockLines(id) { if (this.phase === 'lines') this.book.locked.delete(id); }
+
+  checkLines() {
+    if (this.phase !== 'lines') return;
+    const live = this.order.filter((id) => this.present(id) && this.linesFor(id).length);
+    if (!live.length || live.every((id) => this.book.locked.has(id))) this.endLines();
+  }
+
+  endLines() {
+    if (this.phase !== 'lines') return;
+    this.phase = 'clue';
+    this.nextClue();
+  }
+
+  // ---------- a clue's turn ----------
+  beginTurn({ psychicId, card, twist = null, target, band = BAND, clue }) {
     this.turnNo++;
-    const band = twist === 'sniper' ? BAND / 2 : BAND;
     this.turn = {
       no: this.turnNo,
       kind: this.round.kind,
       mult: this.round.mult,
-      psychicId, card, twist, band,
-      target: target ?? this.newTarget(band),
-      clue: { text: clueText || '', emoji: [], sketch: [] },
+      psychicId, card, twist, band, target, clue,
       guesses: {}, lockOrder: [], aims: {}, powers: {},
       rushEndsAt: null, results: null,
     };
@@ -361,25 +535,12 @@ class Game {
 
   enterClue() {
     this.phase = 'clue';
-    this.startRushIfReady();
+    if (this.turn.twist === 'rush') this.startRush();
   }
 
-  // The clue is required: a typed clue, at least one emoji, or some of a sketch. Nobody can lock in
-  // before it's there (they can still move their needle).
-  clueReady(t = this.turn) {
-    if (!t) return false;
-    if (t.kind === 'finale') return true;
-    if (t.twist === 'emoji') return t.clue.emoji.length > 0;
-    if (t.twist === 'sketch') return t.clue.sketch.some((s) => s.length);
-    return !!t.clue.text;
-  }
-
-  // Rush's 30 seconds start once the clue is up, so typing it doesn't eat the guessers' time
-  startRushIfReady() {
-    const t = this.turn;
-    if (this.phase !== 'clue' || t.twist !== 'rush' || t.rushEndsAt || !this.clueReady()) return;
+  startRush() {
+    const t = this.turn, no = t.no;
     t.rushEndsAt = Date.now() + RUSH_MS;
-    const no = t.no;
     this.later(RUSH_MS, () => {
       if (this.phase !== 'clue' || this.turnNo !== no) return;
       for (const p of this.guessers()) {
@@ -400,69 +561,6 @@ class Game {
 
   // ---------- turn actions ----------
   isPsychic(id) { return this.turn && this.turn.psychicId === id; }
-
-  newCard(id) {
-    const t = this.turn;
-    if (this.phase !== 'clue' || !this.isPsychic(id) || t.kind === 'finale') return;
-    if (Object.keys(t.guesses).length || this.clueReady()) return;
-    t.card = this.drawCard();
-    t.target = this.newTarget(t.band);
-    t.clue = { text: '', emoji: [], sketch: [] };
-    this.hooks.sketch({ clear: true });
-    this.hooks.sfx('newCard');
-  }
-
-  setClueText(id, text) {
-    const t = this.turn;
-    if (this.phase !== 'clue' || !this.isPsychic(id) || t.kind === 'finale') return { error: 'Not now' };
-    if (t.twist === 'emoji' || t.twist === 'sketch') return { error: 'Not this turn' };
-    if (Object.keys(t.guesses).length) return { error: 'Guesses are already in' };
-    text = String(text || '').replace(/\s+/g, ' ').trim();
-    if (!text) return { error: 'Type a clue first' };
-    if (t.twist === 'oneword') {
-      if (!text) return { error: 'Type your word' };
-      if (/\s/.test(text)) return { error: 'One word only!' };
-      text = text.slice(0, 24);
-    } else text = text.slice(0, 60);
-    t.clue.text = text;
-    this.hooks.sfx('submit');
-    this.startRushIfReady();
-    return { ok: true };
-  }
-
-  setClueEmoji(id, list) {
-    const t = this.turn;
-    if (this.phase !== 'clue' || !this.isPsychic(id) || t.twist !== 'emoji') return;
-    if (Object.keys(t.guesses).length) return;
-    t.clue.emoji = (Array.isArray(list) ? list : []).map((e) => String(e).slice(0, 16)).slice(0, 3);
-  }
-
-  sketch(id, msg) {
-    const t = this.turn;
-    if (this.phase !== 'clue' || !this.isPsychic(id) || t.twist !== 'sketch') return;
-    const was = this.clueReady();
-    this.sketchStroke(t, msg);
-    if (this.clueReady() !== was) this.hooks.update(); // guessers can lock in once there's a drawing
-  }
-
-  sketchStroke(t, msg) {
-    if (msg?.clear) { t.clue.sketch = []; this.hooks.sketch({ clear: true }); return; }
-    if (msg?.undo) { t.clue.sketch.pop(); this.hooks.sketch({ undo: true }); return; }
-    const pts = (Array.isArray(msg?.pts) ? msg.pts : [])
-      .filter((p) => Array.isArray(p) && p.length === 2)
-      .map(([x, y]) => [clamp(+(+x).toFixed(4), 0, 1), clamp(+(+y).toFixed(4), 0, 1)])
-      .slice(0, 200);
-    if (!pts.length) return;
-    let stroke = msg.newStroke ? null : t.clue.sketch[t.clue.sketch.length - 1];
-    if (!stroke) {
-      if (t.clue.sketch.length >= 300) return;
-      stroke = [];
-      t.clue.sketch.push(stroke);
-    }
-    if (stroke.length > 3000) return;
-    stroke.push(...pts);
-    this.hooks.sketch({ newStroke: !!msg.newStroke, pts });
-  }
 
   aim(id, value) {
     const t = this.turn;
@@ -492,7 +590,6 @@ class Game {
   lock(id, value) {
     const t = this.turn;
     if (this.phase !== 'clue' || this.isPsychic(id) || !this.players.get(id)?.connected) return;
-    if (!this.clueReady()) return { error: 'Wait for the clue' };
     const v = Number(value);
     if (!Number.isFinite(v)) return;
     if (t.guesses[id] === undefined) t.lockOrder.push(id);
@@ -535,17 +632,16 @@ class Game {
   }
 
   forceReveal() {
+    if (this.phase === 'lines') return this.endLines();
     if (this.phase === 'twist') this.enterClue();
     if (this.phase === 'clue') this.reveal();
   }
 
   advance() {
-    // TV / VIP / clue-giver "next" button, also used to skip a stuck turn
-    if (this.phase === 'intro' || this.phase === 'twist') return;
-    if (this.phase === 'clue' && this.turn.kind !== 'finale') return this.nextTurn();
-    if (this.phase === 'clue') return this.nextFinaleClue();
-    if (this.phase === 'reveal') return this.turn.kind === 'finale' ? this.nextFinaleClue() : this.nextTurn();
-    if (this.phase === 'finaleWrite') return this.endFinaleWrite();
+    // TV / VIP / clue author "next" button, also used to skip a stuck turn
+    if (this.phase === 'write') return this.endWrite();
+    if (this.phase === 'lines') return this.endLines();
+    if (this.phase === 'clue' || this.phase === 'reveal') return this.nextClue();
   }
 
   // ---------- reveal & scoring ----------
@@ -634,60 +730,6 @@ class Game {
     this.history.push({ guesses: { ...t.guesses }, target: t.target });
   }
 
-  // ---------- finale ----------
-  startFinaleWrite() {
-    this.phase = 'finaleWrite';
-    this.turn = null;
-    this.finale = { entries: {}, endsAt: Date.now() + FINALE_WRITE_MS, queue: [], idx: -1 };
-    for (const p of this.connected()) {
-      this.finale.entries[p.id] = { card: this.drawCard(), target: this.newTarget(BAND), clue: null };
-    }
-    this.later(FINALE_WRITE_MS, () => { if (this.phase === 'finaleWrite') this.endFinaleWrite(); });
-  }
-
-  finaleClue(id, text) {
-    if (this.phase !== 'finaleWrite') return { error: 'Not now' };
-    const e = this.finale.entries[id];
-    if (!e) return { error: 'You joined too late for the finale' };
-    text = String(text || '').replace(/\s+/g, ' ').trim().slice(0, 60);
-    if (!text) return { error: 'Write a clue' };
-    e.clue = text;
-    this.hooks.sfx('submit');
-    this.checkFinaleWritten();
-    return { ok: true };
-  }
-
-  finaleReroll(id) {
-    if (this.phase !== 'finaleWrite') return;
-    const e = this.finale.entries[id];
-    if (!e || e.clue) return;
-    e.card = this.drawCard();
-    e.target = this.newTarget(BAND);
-  }
-
-  checkFinaleWritten() {
-    if (this.phase !== 'finaleWrite') return;
-    const live = this.connected().filter((p) => this.finale.entries[p.id]);
-    if (live.length && live.every((p) => this.finale.entries[p.id].clue)) this.endFinaleWrite();
-  }
-
-  endFinaleWrite() {
-    this.finale.queue = shuffle(Object.keys(this.finale.entries).filter((id) => this.finale.entries[id].clue));
-    this.finale.idx = -1;
-    this.nextFinaleClue();
-  }
-
-  nextFinaleClue() {
-    const f = this.finale;
-    while (true) {
-      f.idx++;
-      if (f.idx >= f.queue.length) return this.finish();
-      if (this.players.has(f.queue[f.idx])) break;
-    }
-    const id = f.queue[f.idx], e = f.entries[id];
-    this.beginTurn({ psychicId: id, card: e.card, twist: null, target: e.target, clueText: e.clue });
-  }
-
   // ---------- end ----------
   finish() {
     this.clearTimers();
@@ -756,14 +798,15 @@ class Game {
         return {
           id, name: p.name, color: p.color, score: p.score, connected: p.connected,
           locked: !!(t && t.guesses[id] !== undefined),
-          finaleWritten: !!(this.finale?.entries[id]?.clue),
-          inFinale: !!this.finale?.entries[id],
+          writing: !!this.book?.entries[id],
+          written: !!this.book?.entries[id]?.done,
+          placed: !!this.book?.locked.has(id),
         };
       }),
       round: round ? { idx: this.roundIdx, total: this.rounds.length, ...round } : null,
       rounds: this.rounds.map((r) => r.kind),
-      turnInRound: round && round.kind !== 'finale' ? this.turnIdx + 1 : this.finale ? this.finale.idx + 1 : 0,
-      turnsInRound: round && round.kind !== 'finale' ? this.roundOrder.length : this.finale ? this.finale.queue.length : 0,
+      turnInRound: this.book ? this.book.idx + 1 : 0,
+      turnsInRound: this.book ? this.book.queue.length : 0,
       introEndsAt: this.introEndsAt,
       twistEndsAt: this.twistEndsAt,
       inventory: me ? me.inventory : null,
@@ -778,7 +821,6 @@ class Game {
         no: t.no, kind: t.kind, mult: t.mult, psychicId: t.psychicId, card: t.card, twist: t.twist, band: t.band,
         target: revealed || isPsy ? t.target : null,
         clue: t.clue,
-        clueReady: this.clueReady(t),
         lockedCount: Object.keys(t.guesses).length,
         guesserCount: this.guessers().length,
         myGuess: forId ? t.guesses[forId] ?? null : null,
@@ -791,19 +833,50 @@ class Game {
         shown: !!t.shown,
       };
     }
-    if (this.phase === 'finaleWrite' && this.finale) {
-      const e = forId ? this.finale.entries[forId] : null;
-      v.finale = {
-        endsAt: this.finale.endsAt,
-        mine: e ? { card: e.card, target: e.target, clue: e.clue, band: BAND } : null,
+    const b = this.book;
+    if (this.phase === 'write') {
+      const e = forId ? b.entries[forId] : null; // only ever your own card, target and clue
+      v.write = {
+        endsAt: b.endsAt, finale: b.finale, card: b.card,
+        mine: e ? { card: e.card, target: e.target, band: e.band, twist: e.twist, clue: e.clue, draft: e.draft, done: e.done } : null,
+      };
+    }
+    if (this.phase === 'lines') {
+      v.lines = {
+        endsAt: b.endsAt, card: b.card,
+        clues: b.queue.map((id) => ({ id, text: b.entries[id].clue.text })),
+        mine: (forId && b.lines[forId]) || {},
+        myTarget: (forId && b.entries[forId]?.target) ?? null,
+        locked: !!forId && b.locked.has(forId),
       };
     }
     return v;
   }
 }
 
+const emptyClue = () => ({ text: '', emoji: [], sketch: [] });
+
+// Finale targets: n spots along the dial, in random order, kept as far apart as fits so that no two
+// players are after the same slice.
+const T_MIN = BAND * 2.5, T_MAX = 100 - BAND * 2.5;
+function spreadTargets(n) {
+  const span = T_MAX - T_MIN;
+  const gap = n > 1 ? Math.min(BAND * 5, (0.8 * span) / (n - 1)) : 0;
+  const slack = span - gap * (n - 1);
+  const cuts = Array.from({ length: n }, () => Math.random() * slack).sort((a, b) => a - b);
+  return shuffle(cuts.map((c, i) => +(T_MIN + c + i * gap).toFixed(1)));
+}
+// ...and one more for a late joiner: the middle of the widest gap left
+function gapTarget(taken) {
+  const xs = [...taken].sort((a, b) => a - b);
+  if (!xs.length) return spreadTargets(1)[0];
+  const spots = [{ at: T_MIN, room: xs[0] - T_MIN }, { at: T_MAX, room: T_MAX - xs[xs.length - 1] }];
+  for (let i = 1; i < xs.length; i++) spots.push({ at: (xs[i - 1] + xs[i]) / 2, room: (xs[i] - xs[i - 1]) / 2 });
+  return +spots.sort((a, b) => b.room - a.room)[0].at.toFixed(1);
+}
+
 function newStats() {
   return { guesses: 0, totalDist: 0, wildest: 0, bullseyes: 0, fence: 0, victim: 0, clueTurns: 0, cluePts: 0 };
 }
 
-module.exports = { Game, BAND, POWERUPS, TWISTS };
+module.exports = { Game, BAND, POWERUPS, TWISTS, spreadTargets, gapTarget };

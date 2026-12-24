@@ -114,7 +114,7 @@ header { position: absolute; left: 56px; right: 56px; top: 30px; height: 90px; d
 .byline { font-size: 17px; color: var(--muted); margin-top: 4px; min-height: 22px; letter-spacing: .04em; }
 .sketch-card { width: 400px; height: 400px; padding: 14px; position: relative; flex: none; }
 .sketch-card canvas { width: 100%; height: 100%; display: block; background: #fff; border-radius: 16px; }
-.sketch-card::before { content: "✎ live sketch"; position: absolute; top: -34px; left: 8px; font-size: 15px; letter-spacing: .2em; text-transform: uppercase; color: var(--muted); font-weight: 600; }
+.sketch-card::before { content: "✎ the clue"; position: absolute; top: -34px; left: 8px; font-size: 15px; letter-spacing: .2em; text-transform: uppercase; color: var(--muted); font-weight: 600; }
 
 .scores { padding: 24px 28px 18px; align-self: center; }
 .scores .label { margin-bottom: 4px; }
@@ -166,15 +166,15 @@ header { position: absolute; left: 56px; right: 56px; top: 30px; height: 90px; d
 .splash .xfer .delta { color: #fff; border-radius: 999px; padding: 0 12px; font-size: 22px; font-weight: 700; }
 .splash .xfer .arrow { font-size: 44px; color: var(--teal); }
 
-/* ---------- finale writing ---------- */
-#s-finale.on { display: flex; flex-direction: column; align-items: center; }
+/* ---------- writing clues ---------- */
+#s-write.on { display: flex; flex-direction: column; align-items: center; }
 .fin-title { font-size: 84px; font-weight: 700; letter-spacing: .2em; color: var(--teal); line-height: 1; margin-top: 0; padding-left: .2em; }
 .fin-sub { font-size: 30px; font-weight: 500; margin-top: 18px; } .fin-sub b { color: var(--tang); font-weight: 600; } .fin-sub .star { color: var(--mustard); }
 .fin-clock { position: relative; width: 270px; height: 270px; display: grid; place-items: center; text-align: center; margin-top: 26px; }
 .fin-clock svg { position: absolute; inset: 0; transform: rotate(-90deg); }
 .fin-clock circle { fill: none; stroke-width: 16; }
 .fc-bg { stroke: #E9DCC0; fill: var(--paper) !important; } .fc-fg { stroke: var(--tang); stroke-linecap: round; stroke-dasharray: 578; transition: stroke-dashoffset .3s linear; }
-.fc-num { font-size: 96px; font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums; position: relative; }
+.fc-num { font-size: 82px; font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums; position: relative; }
 .fin-clock .label { position: relative; }
 .fin-hint { font-size: 24px; color: var(--muted); margin-top: 28px; }
 .fin-players { display: flex; flex-wrap: wrap; justify-content: center; gap: 22px; margin-top: 34px; max-width: 1400px; }
@@ -185,6 +185,29 @@ header { position: absolute; left: 56px; right: 56px; top: 30px; height: 90px; d
 .fp.done { border: 0; background: var(--paper); box-shadow: 0 8px 0 rgba(30, 133, 132, .14); animation: pop .45s cubic-bezier(.3, 1.4, .5, 1) both; }
 .fp.done .stt { color: var(--teal); font-weight: 600; }
 .fin-players.many .fp { width: 220px; height: 80px; } .fin-players.many .fp .av { width: 46px; height: 46px; font-size: 22px; } .fin-players.many .fp .nm { font-size: 22px; }
+
+.wr-card { display: flex; gap: 90px; font-size: 44px; font-weight: 700; padding: 16px 48px; margin-top: 22px; }
+.wr-card span:first-child { color: var(--teal); } .wr-card span:last-child { color: var(--tang); }
+.wr-card:not(.hidden) ~ .fin-clock { width: 210px; height: 210px; margin-top: 20px; } .wr-card:not(.hidden) ~ .fin-clock .fc-num { font-size: 62px; }
+.wr-card:not(.hidden) ~ .fin-hint { margin-top: 16px; } .wr-card:not(.hidden) ~ .fin-players { margin-top: 20px; gap: 16px; }
+.fc-num.hurry, .ln-num.hurry { color: var(--tang); }
+
+/* ---------- finale: a line for every clue ---------- */
+#s-lines.on { display: grid; grid-template-columns: 1fr 440px; gap: 50px; align-items: center; }
+.ln-main { display: flex; flex-direction: column; align-items: center; min-width: 0; }
+.ln-title { font-size: 52px; font-weight: 700; margin-bottom: 6px; }
+#lnDial { width: 900px; height: 486px; display: block; overflow: visible; }
+.ln-main .ends { max-width: 940px; font-size: 32px; }
+.ln-who { display: flex; flex-wrap: wrap; gap: 12px; justify-content: center; margin-top: 18px; font-size: 22px; font-weight: 600; color: var(--muted); }
+.ln-who > span { display: inline-flex; align-items: center; gap: 8px; padding: 6px 16px; border-radius: 999px; border: 2px dashed var(--line); }
+.ln-who > .ok { background: var(--paper); border: 2px solid var(--teal); color: var(--teal); }
+.ln-side { padding: 24px 28px; }
+.ln-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+.ln-num { font-size: 40px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.lnclue { display: flex; gap: 16px; align-items: center; padding: 12px 0; border-top: 2px dotted var(--line); }
+.lnclue .dot { width: 26px; height: 26px; }
+.lnclue .tx { font-size: 30px; font-weight: 600; line-height: 1.1; overflow-wrap: anywhere; } .lnclue .by { font-size: 18px; color: var(--muted); font-weight: 500; }
+#lnClues.many .lnclue { padding: 4px 0; } #lnClues.many .lnclue > div { min-width: 0; } #lnClues.many .tx { font-size: 21px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } #lnClues.many .by { font-size: 14px; line-height: 1.15; }
 
 /* ---------- final ---------- */
 #s-final.on { display: grid; grid-template-columns: 1fr 400px; gap: 60px; }

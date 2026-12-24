@@ -45,8 +45,9 @@
     if (ph === 'lobby' && st.tutorial) b.push('<button data-a="tprev">◂ Back</button><button class="primary" data-a="tnext">Next ▸</button><button data-a="tstop">Exit tutorial</button>');
     else if (ph === 'lobby') b.push('<button data-a="howto">How to play</button>');
     if (ph === 'lobby' && st.canStart && !st.tutorial) b.push('<button class="primary" data-a="start">Start game</button>');
-    if (ph === 'clue' || ph === 'twist') b.push('<button data-a="reveal">Reveal now</button><button data-a="next">Skip turn</button>');
-    if (ph === 'finaleWrite') b.push('<button data-a="next">End writing</button>');
+    if (ph === 'clue' || ph === 'twist') b.push('<button data-a="reveal">Reveal now</button><button data-a="next">Skip clue</button>');
+    if (ph === 'write') b.push('<button data-a="next">End writing</button>');
+    if (ph === 'lines') b.push('<button data-a="next">Reveal now</button>');
     if (ph === 'reveal') b.push('<button class="primary" data-a="next">Next ▸</button>');
     if (ph && ph !== 'lobby') b.push('<button data-a="lobby">Back to lobby</button>');
     const html = b.join('');
@@ -98,7 +99,6 @@
   // ---------- dial ----------
   const dial = new Dial($('dial'), 'tv');
   const sketch = new SketchView($('sketchCanvas'));
-  socket.on('sketch', (d) => sketch.apply(d));
 
   // ---------- render ----------
   let screen = null, lastPhase = null, lastTurnNo = -1, lastRoundIdx = -2, revealedTurn = -1, revealDone = false, wheelTurn = -1, lastPowerCount = 0;
@@ -126,7 +126,8 @@
     else if (ph === 'intro') { show('intro'); renderIntro(); }
     else if (ph === 'twist') { show('twist'); renderTwist(); }
     else if (ph === 'clue' || ph === 'reveal') { show('play'); renderPlay(); }
-    else if (ph === 'finaleWrite') { show('finale'); renderFinaleWrite(); }
+    else if (ph === 'write') { show('write'); renderWrite(); }
+    else if (ph === 'lines') { show('lines'); renderLines(); }
     else if (ph === 'final') { show('final'); renderFinal(); }
     if (st.turn) lastTurnNo = st.turn.no;
     if (st.round) lastRoundIdx = st.round.idx;
@@ -134,7 +135,7 @@
 
   function music() {
     const ph = st.phase, fin = st.round?.kind === 'finale';
-    Sound.music(ph === 'lobby' ? 'lobby' : ph === 'final' ? 'results' : fin || ph === 'finaleWrite' ? 'finale' : 'guessing');
+    Sound.music(ph === 'lobby' ? 'lobby' : ph === 'final' ? 'results' : fin ? 'finale' : 'guessing');
   }
 
   function renderHeader() {
@@ -148,10 +149,10 @@
         const cls = i < r.idx ? 'done' : i === r.idx ? 'now' : '';
         return (i ? '<span class="sep"></span>' : '') + `<span class="${cls}">${label}${i < r.idx ? ' ✓' : ''}</span>`;
       }).join('') + '</div>';
-    } else if (ph === 'finaleWrite') html = '<span class="pill">Finale · 2× Points</span><span class="sub">Writing clues</span>';
+    } else if (ph === 'write' || ph === 'lines') html = `<span class="pill">${r.kind === 'finale' ? 'Finale · 2× Points' : esc(r.label) + (r.kind === 'double' ? ' · Double Points' : '')}</span><span class="sub">${ph === 'write' ? 'Writing clues' : 'Placing lines'}</span>`;
     else if (ph === 'final') html = '<span class="pill">Final Results</span><span class="sub">Thanks for playing</span>';
     else if (r?.kind === 'finale') html = `<span class="pill">Finale · Clue ${st.turnInRound} of ${st.turnsInRound}</span><span class="sub">2× points</span>`;
-    else if (r) html = `<span class="pill">${esc(r.label)}${r.kind === 'double' ? ' · Double Points' : ''}</span><span class="sub">Turn ${st.turnInRound} of ${st.turnsInRound}</span>`;
+    else if (r) html = `<span class="pill">${esc(r.label)}${r.kind === 'double' ? ' · Double Points' : ''}</span><span class="sub">Clue ${st.turnInRound} of ${st.turnsInRound}</span>`;
     if ($('meta').innerHTML !== html) $('meta').innerHTML = html;
   }
 
@@ -269,7 +270,7 @@
         return (k) => { if (k === 1) tutLater(2600, () => { showClue(); sfx('submit'); }); };
       case 'guess':
         tdial.setCover(true); showClue();
-        return (k) => { if (k === 0) tdial.setNeedles(exNeedles(), { reserve: 62, animate: true, delay: 1200, stagger: 900, onEach: () => sfx('tick') }); };
+        return (k) => { if (k === 1) tdial.setNeedles(exNeedles(), { reserve: 62, animate: true, delay: 1200, stagger: 900, onEach: () => sfx('tick') }); };
       case 'reveal':
         tdial.setCover(true); showClue();
         tdial.setNeedles(exNeedles(), { reserve: 62 });
@@ -286,28 +287,36 @@
         const avg = +(EX.guesses.reduce((a, g) => a + g.value, 0) / EX.guesses.length).toFixed(1);
         return (k) => {
           if (k === 0) { sfx('whoosh'); tdial.setAvg(avg, true); }
-          if (k === 1) { sfx('mindmeld'); const b = $('tutBanner'); b.className = 'banner mm'; b.innerHTML = '<div class="b-in"><div class="b-t">Mind Meld!</div><div class="b-s">Everyone scored: +2 for the clue-giver</div></div>'; }
+          if (k === 1) { sfx('mindmeld'); const b = $('tutBanner'); b.className = 'banner mm'; b.innerHTML = '<div class="b-in"><div class="b-t">Mind Meld!</div><div class="b-s">Everyone scored: +2 for whoever wrote the clue</div></div>'; }
         };
       }
       case 'turns': {
         const ps = st.players.filter((p) => p.connected);
         const people = ps.length >= 2 ? ps : [{ id: 'x', name: 'You', color: '#EE6A3A' }, { id: 'y', name: 'Your friends', color: '#3D6CD6' }];
-        usePanel(`<div class="tut-people">${people.map((p) => `<span class="chip" data-id="${p.id}"><span class="dot" style="--c:${p.color}"></span>${esc(p.name)}<span class="mic"></span></span>`).join('')}</div>`);
+        usePanel(`<div class="tut-people">${people.map((p) => `<span class="chip" data-id="${p.id}"><span class="dot" style="--c:${p.color}"></span>${esc(p.name)}<span class="mic">✎</span></span>`).join('')}</div>`);
+        const turnsCue = (k) => { if (k === 1) { n = 0; hop(); } };
         let n = 0;
         const hop = () => {
-          panel.querySelectorAll('.chip').forEach((c, j) => { const on = j === n % people.length; c.classList.toggle('now', on); c.querySelector('.mic').textContent = on ? '🎤' : ''; });
+          panel.querySelectorAll('.chip').forEach((c, j) => { const on = j === n % people.length; c.classList.toggle('now', on); c.querySelector('.mic').textContent = on ? '💬' : '✓'; });
           n++; tutLater(1300, hop);
         };
-        hop();
-        return () => {};
+        return turnsCue;
       }
       case 'rounds': {
         const s = st.settings, items = [];
         for (let k = 0; k < s.normalRounds; k++) items.push('<div class="tut-round"><b>Round ' + (items.length + 1) + '</b><span>Normal</span></div>');
         for (let k = 0; k < s.doubleRounds; k++) items.push('<div class="tut-round x2"><b>Round ' + (items.length + 1) + '</b><span>2× points</span></div>');
-        if (s.finale) items.push('<div class="tut-round fin"><b>Finale</b><span>Everyone writes · 2×</span></div>');
+        if (s.finale) items.push('<div class="tut-round fin"><b>Finale</b><span>Same card · 2×</span></div>');
         usePanel(`<div class="tut-rounds">${items.map((h, k) => h.replace('class="tut-round', `style="animation-delay:${k * 0.15}s" class="tut-round`)).join('<span class="tut-arrow">›</span>')}</div>`);
         return () => {};
+      }
+      case 'finale': {
+        const EXF = [{ id: 'a', name: 'Igloo', color: '#3D6CD6', target: 12, value: 15 }, { id: 'b', name: 'Bath', color: '#8A55C9', target: 57, value: 54 }, { id: 'c', name: 'Lava', color: '#EE6A3A', target: 88, value: 88 }];
+        tdial.setSlices(EXF.map((f) => ({ value: f.target, band: EX.band, color: f.color })));
+        return (k) => {
+          if (k === 1) sfx('submit');
+          if (k === 2) tdial.setNeedles(EXF.map((f) => ({ id: f.id, value: f.value, color: f.color, label: f.name })), { animate: true, stagger: 700, onEach: () => sfx('tick') });
+        };
       }
       case 'twists': {
         usePanel(`<svg class="tut-wheel" viewBox="-260 -260 520 520" id="tutWheel"></svg>
@@ -354,7 +363,7 @@
     if (r.kind === 'finale') {
       $('introKicker').textContent = 'Last call';
       $('introTitle').innerHTML = 'THE <span class="o">FINALE</span>';
-      $('introSub').innerHTML = '<span class="badge">2×</span> Everyone writes a clue for their own secret target';
+      $('introSub').innerHTML = '<span class="badge">2×</span> One card. A different secret target each. A line for every clue';
     } else if (r.kind === 'double') {
       $('introKicker').textContent = r.label;
       $('introTitle').innerHTML = 'DOUBLE <span class="o">POINTS</span>';
@@ -362,12 +371,12 @@
     } else {
       $('introKicker').textContent = r.label;
       $('introTitle').innerHTML = r.idx === 0 ? 'GET <span class="o">DIALED IN</span>' : 'KEEP IT <span class="o">DIALED</span>';
-      $('introSub').innerHTML = r.idx === 0 ? 'Everyone takes a turn giving the clue' : `Round ${r.idx + 1} of ${normals} — scores carry over`;
+      $('introSub').innerHTML = r.idx === 0 ? 'Everyone writes a clue at the same time' : `Round ${r.idx + 1} of ${normals} — scores carry over`;
     }
     const sorted = [...st.players].filter((p) => p.connected || p.score).sort((a, b) => b.score - a.score);
     $('introStandings').innerHTML = r.idx === 0 ? '' : '<span class="label">Standings</span>' + sorted.slice(0, 6).map((p, i) =>
       `<span class="chip${i === 0 && p.score > 0 ? ' lead' : ''}"><span class="dot" style="--c:${p.color}"></span>${esc(p.name)}<b>${p.score}</b></span>`).join('');
-    Voice.say(r.kind === 'finale' ? 'The Finale! Everyone writes a clue, for double points.' : r.kind === 'double' ? `${r.label}. Double points!` : r.idx === 0 ? `${r.label}. Let's get Dialed In!` : r.label, { interrupt: true });
+    Voice.say(r.kind === 'finale' ? 'The Finale! Everyone gets the same card, but a different target. For double points.' : r.kind === 'double' ? `${r.label}. Double points!` : r.idx === 0 ? `${r.label}. Let's get Dialed In!` : r.label, { interrupt: true });
     // retrigger CSS animations
     $('s-intro').querySelectorAll('.burst-star,.intro-kicker,.intro-title,.intro-sub,.standings').forEach((el) => { el.style.animation = 'none'; void el.offsetWidth; el.style.animation = ''; });
   }
@@ -446,7 +455,6 @@
   let dialTurn = -1;
   function renderPlay() {
     const t = st.turn;
-    const fin = t.kind === 'finale';
     const newTurn = dialTurn !== t.no;
     if (newTurn) {
       dialTurn = t.no; revealedTurn = -1; revealDone = false; lastPowerCount = 0;
@@ -458,9 +466,7 @@
     }
     // giver line
     const tw = t.twist ? `<span class="tw">${TWIST_INFO[t.twist].icon} ${TWIST_INFO[t.twist].name}</span>` : '';
-    $('giver').innerHTML = fin
-      ? `<span class="dot" style="--c:${col(t.psychicId)}"></span>${esc(nm(t.psychicId))}'s clue`
-      : `<span class="dot" style="--c:${col(t.psychicId)}"></span>${esc(nm(t.psychicId))} is the clue-giver ${tw}`;
+    $('giver').innerHTML = `<span class="dot" style="--c:${col(t.psychicId)}"></span>${esc(nm(t.psychicId))}'s clue ${tw}`;
     // ends + byline
     $('endL').textContent = '← ' + t.card.left;
     $('endR').textContent = t.card.right + ' →';
@@ -469,7 +475,7 @@
     const sk = t.twist === 'sketch';
     $('dialRow').classList.toggle('with-sketch', sk);
     $('sketchCard').classList.toggle('hidden', !sk);
-    if (sk) { if (newTurn || !sketch.c.width) sketch.fit(); sketch.set(t.clue.sketch || []); }
+    if (sk && newTurn) { sketch.fit(); sketch.play(t.clue.sketch); }
     renderClue(t);
     speakTurn(t);
     renderTimer(t);
@@ -479,49 +485,28 @@
       renderScores('lock');
     } else if (st.phase === 'reveal' && revealedTurn !== t.no) {
       revealedTurn = t.no;
-      const late = lastPhase !== 'clue' || newTurn;
+      renderControls(); // Next waits for this reveal to finish
+      const late = lastPhase === null || t.shown; // this TV (re)loaded into a reveal that already ran
       runReveal(t, late);
     } else if (st.phase === 'reveal' && revealDone) renderScores('final');
   }
 
-  // Read the scale out when a turn starts (and again if the clue-giver swaps the card), then the clue
-  // when it arrives. Emoji and sketches are left to the eyes.
-  let spokenCard = null, spokenClue = null;
+  // Read each clue out as it comes up: whose it is, the scale, then the clue. Emoji and sketches are left
+  // to the eyes. In the finale the reveal does its own talking.
+  let spokenTurn = -1;
   function speakTurn(t) {
-    if (st.phase !== 'clue') return;
-    const cardKey = `${t.no}|${t.card.left}|${t.card.right}`;
-    const fin = t.kind === 'finale';
-    if (cardKey !== spokenCard) {
-      const first = !spokenCard || !spokenCard.startsWith(t.no + '|');
-      spokenCard = cardKey;
-      const who = nm(t.psychicId);
-      const intro = fin ? `${who}'s clue.` : first ? `${who} is giving the clue.` : 'New card!';
-      Voice.say([intro, `${t.card.left}.`, `To.`, `${t.card.right}.`], { interrupt: true });
-    }
-    const text = t.clue.text && (fin || !t.twist || ['rush', 'sniper', 'oneword'].includes(t.twist)) ? t.clue.text : '';
-    const clueKey = `${t.no}|${text}`;
-    if (text && clueKey !== spokenClue) {
-      const again = spokenClue && spokenClue.startsWith(t.no + '|');
-      spokenClue = clueKey;
-      Voice.say([again ? 'Changed it. The clue is:' : 'The clue is:', `${text}.`]);
-    }
+    if (st.phase !== 'clue' || spokenTurn === t.no) return;
+    spokenTurn = t.no;
+    Voice.say([`${nm(t.psychicId)}'s clue.`, `${t.card.left}.`, 'To.', `${t.card.right}.`, ...(t.clue.text ? ['The clue is:', `${t.clue.text}.`] : [])],
+      { interrupt: !t.twist }); // let the wheel finish its sentence
   }
 
   function renderClue(t) {
     const a = $('clueArea');
-    const who = esc(nm(t.psychicId));
-    let html;
-    if (t.kind === 'finale') html = `<div class="clue-text"><span class="q">“</span>${esc(t.clue.text)}<span class="q">”</span></div>`;
-    else if (t.twist === 'emoji') {
-      const e = t.clue.emoji || [];
-      html = `<div class="emoji-row">${[0, 1, 2].map((i) => e[i] ? `<span class="f">${esc(e[i])}</span>` : '<span class="e"></span>').join('')}</div>`;
-      if (!e.length && st.phase === 'clue') html += `<div class="clue-hint" style="font-size:30px">${who} is picking emoji…</div>`;
-    } else if (t.twist === 'sketch') html = st.phase === 'clue' ? `<div class="clue-hint">${who} is drawing…</div>` : '<div class="clue-hint">The masterpiece ✎</div>';
-    else if (t.clue.text) html = `<div class="clue-text typed"><span class="q">“</span>${esc(t.clue.text)}<span class="q">”</span></div>`;
-    else if (t.twist === 'oneword') html = `<span class="wave" style="--c:${col(t.psychicId)}"><i></i><i></i><i></i><i></i></span><div class="clue-hint">${who} gets ONE word…</div>`;
-    else if (st.phase === 'clue') html = `<span class="wave" style="--c:${col(t.psychicId)}"><i></i><i></i><i></i><i></i></span><div class="clue-hint">${who} is typing a clue…</div>`;
-    else html = '<div class="clue-hint">&nbsp;</div>';
-    if (a.dataset.html !== html) { a.dataset.html = html; a.innerHTML = html; }
+    const html = t.twist === 'emoji' ? `<div class="emoji-row">${t.clue.emoji.map((e) => `<span class="f">${esc(e)}</span>`).join('')}</div>`
+      : t.twist === 'sketch' ? `<div class="clue-hint">${st.phase === 'clue' ? 'What did they draw?' : 'The masterpiece ✎'}</div>`
+        : `<div class="clue-text typed"><span class="q">“</span>${esc(t.clue.text)}<span class="q">”</span></div>`;
+    if (a.dataset.html !== t.no + html) { a.dataset.html = t.no + html; a.innerHTML = html; }
   }
 
   let timerLoop = null, lastSec = null;
@@ -560,7 +545,7 @@
     const score = (p) => mode === 'pre' ? p.score - (deltas[p.id] || 0) : p.score;
     const ps = st.players.filter((p) => p.connected || p.score || t?.psychicId === p.id);
     const sorted = mode === 'lock' ? ps : [...ps].sort((a, b) => score(b) - score(a));
-    $('scoresTitle').textContent = mode === 'lock' ? (t.kind === 'finale' ? 'Guess now!' : 'Locking in') : 'Scores';
+    $('scoresTitle').textContent = mode === 'lock' ? 'Locking in' : 'Scores';
     $('s-play').querySelector('.scores').classList.toggle('compact', ps.length > 7);
     const html = sorted.map((p) => {
       let stt = '';
@@ -638,7 +623,9 @@
     }
     renderScores('pre');
     $('scoresTitle').textContent = 'Reveal';
+    if (t.kind === 'finale') await Promise.race([Promise.all([Voice.say([`${nm(t.psychicId)}'s clue:`, `${t.clue.text}.`], { interrupt: true }), sleep(1500)]), sleep(4500)]);
     await sleep(500);
+    if (!alive()) return;
     // 1. needles swing in
     if (needles.length) {
       const ps = dial.setNeedles(needles, { reserve: 62, animate: true, stagger: Math.max(320, Math.min(650, 2600 / needles.length)), onEach: () => sfx('tick') });
@@ -707,26 +694,54 @@
     renderControls();
   }
 
-  // ---------- finale writing ----------
-  let finLoop = null, finSec = null;
-  function renderFinaleWrite() {
-    const ps = st.players.filter((p) => p.inFinale);
-    const html = ps.map((p) => `<div class="fp${p.finaleWritten ? ' done' : ''}"><span class="av" style="--c:${p.color}">${esc(p.name[0].toUpperCase())}</span><div><div class="nm">${esc(p.name)}</div><div class="stt">${p.finaleWritten ? '✓ Written' : '✎ Writing…'}</div></div></div>`).join('');
+  // ---------- everyone writes / everyone places lines ----------
+  let cdLoop = null, cdSec = null;
+  function countdown(num, arc) {
+    cancelAnimationFrame(cdLoop);
+    const src = () => (st.write || st.lines)?.endsAt, ends = src();
+    const key = countdown.key === ends ? countdown.total : Math.max(1, ends - now());
+    countdown.key = ends; countdown.total = key;
+    (function loop() {
+      if (src() !== ends) return;
+      const left = Math.max(0, ends - now()), s = Math.ceil(left / 1000);
+      num.textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+      if (arc) arc.style.strokeDashoffset = 578 * (1 - left / countdown.total);
+      num.classList.toggle('hurry', s <= 10);
+      if (s !== cdSec && s <= 10 && s > 0) sfx('countdown');
+      cdSec = s;
+      cdLoop = requestAnimationFrame(loop);
+    })();
+  }
+
+  function renderWrite() {
+    const r = st.round, w = st.write;
+    $('wrTitle').textContent = w.finale ? 'THE FINALE' : r.label.toUpperCase();
+    $('wrSub').innerHTML = w.finale ? 'Same card for everyone, a different target each <span class="star">✦</span> <b>Double points</b>'
+      : `Everyone writes a clue at the same time${r.kind === 'double' ? ' <span class="star">✦</span> <b>Double points</b>' : ''}`;
+    $('wrCard').classList.toggle('hidden', !w.finale);
+    if (w.finale) $('wrCard').innerHTML = `<span>← ${esc(w.card.left)}</span><span>${esc(w.card.right)} →</span>`;
+    const ps = st.players.filter((p) => p.writing);
+    const html = ps.map((p) => `<div class="fp${p.written ? ' done' : ''}"><span class="av" style="--c:${p.color}">${esc(p.name[0].toUpperCase())}</span><div><div class="nm">${esc(p.name)}</div><div class="stt">${p.written ? '✓ Written' : p.connected ? '✎ Writing…' : 'Away'}</div></div></div>`).join('');
     const box = $('finPlayers');
     box.classList.toggle('many', ps.length > 5);
     if (box.dataset.html !== html) { box.dataset.html = html; box.innerHTML = html; }
-    if (finLoop) return;
-    const total = Math.max(1, st.finale.endsAt - now());
-    (function loop() {
-      if (st.phase !== 'finaleWrite') { finLoop = null; return; }
-      const left = Math.max(0, st.finale.endsAt - now());
-      const s = Math.ceil(left / 1000);
-      $('finNum').textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
-      $('finArc').style.strokeDashoffset = 578 * (1 - left / total);
-      if (s !== finSec && s <= 10 && s > 0) sfx('countdown');
-      finSec = s;
-      finLoop = requestAnimationFrame(loop);
-    })();
+    if (lastPhase !== 'write') Voice.say(w.finale ? ['The card is:', `${w.card.left}.`, 'To.', `${w.card.right}.`, 'Write a clue for your own target.'] : 'Check your phone for your secret target, and write a clue for it.');
+    countdown($('finNum'), $('finArc'));
+  }
+
+  let lnDial = null;
+  function renderLines() {
+    const L = st.lines;
+    if (!lnDial) { lnDial = new Dial($('lnDial'), 'tv'); lnDial.setCover(true); }
+    $('lnL').textContent = '← ' + L.card.left; $('lnR').textContent = L.card.right + ' →';
+    const list = L.clues.map((c) => `<div class="lnclue"><span class="dot" style="--c:${col(c.id)}"></span><div><div class="tx">“${esc(c.text)}”</div><div class="by">${esc(nm(c.id))}</div></div></div>`).join('');
+    const box = $('lnClues');
+    box.classList.toggle('many', L.clues.length > 5);
+    if (box.dataset.html !== list) { box.dataset.html = list; box.innerHTML = list; }
+    const who = st.players.filter((p) => p.connected && L.clues.some((c) => c.id !== p.id));
+    $('lnWho').innerHTML = who.map((p) => `<span class="${p.placed ? 'ok' : ''}"><span class="dot" style="--c:${p.color}"></span>${esc(p.name)}${p.placed ? ' ✓' : ''}</span>`).join('');
+    if (lastPhase !== 'lines') Voice.say(['Here are the clues.', ...L.clues.map((c) => `${nm(c.id)}: ${c.text}.`), 'Place a line for each one!'], { interrupt: true });
+    countdown($('lnNum'));
   }
 
   // ---------- final ----------
