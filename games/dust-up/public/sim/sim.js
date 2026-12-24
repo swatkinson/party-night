@@ -11,7 +11,7 @@
   else root.DU_SIM = factory(root.DU_GADGETS, root.DU_ARENAS);
 })(typeof self !== 'undefined' ? self : this, (GADGETS, { ARENAS, RULES }) => {
   const W = 1600, H = 900;
-  const C = { R: 24, GRAV: 1900, RUN: 430, ACC: 4200, AIR: 2500, JUMP: 760, HOP: 640, FALL: 1150, READY: 1.6, VACUUM_AT: 38, VACUUM_Y: 985, SETTLE: 1 };
+  const C = { R: 24, GRAV: 1900, RUN: 430, ACC: 4200, AIR: 2500, JUMP: 760, HOP: 640, FALL: 1150, LAUNCH: 1800, READY: 1.6, VACUUM_AT: 38, VACUUM_Y: 985, SETTLE: 1 };
   const STEP = 1 / 120;
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
@@ -46,6 +46,11 @@
     }
     function movePlat(pl, dt) {
       if (pl.lift > 0) { pl.lift -= dt; pl.base.y -= 95 * dt; if (pl.lift <= 0) fx('pop', pl.x, pl.y); }
+      // The resting place slides over. If it jumped, the platform would hit whoever stands on it at a huge speed
+      const slide = Math.min(1, 4 * dt), sx = (pl.dx || 0) * slide, sy = (pl.dy || 0) * slide;
+      pl.base.x += sx; pl.base.y += sy; pl.dx = (pl.dx || 0) - sx; pl.dy = (pl.dy || 0) - sy;
+      const cap = Math.min(1, 700 / (Math.hypot(pl.kx || 0, pl.ky || 0) || 1));
+      pl.kx = (pl.kx || 0) * cap; pl.ky = (pl.ky || 0) * cap;
       const to = target(pl);
       // Knocked platforms spring back most of the way, so a round slowly rearranges its arena
       pl.kx = (pl.kx || 0) + (-pl.ox * 14 - (pl.kx || 0) * 4) * dt; pl.ky = (pl.ky || 0) + (-pl.oy * 14 - (pl.ky || 0) * 4) * dt;
@@ -54,6 +59,8 @@
       const x = to.x + pl.ox, y = to.y + pl.oy, a = to.a + pl.oa;
       pl.vx = (x - pl.x) / dt; pl.vy = (y - pl.y) / dt; pl.va = (a - pl.a) / dt;
       if (S.clock <= dt * 1.5) pl.vx = pl.vy = pl.va = 0;
+      const v = Math.hypot(pl.vx, pl.vy);
+      if (v > 900) { pl.vx *= 900 / v; pl.vy *= 900 / v; }
       pl.x = x; pl.y = y; pl.a = a;
     }
     // An impulse at a point: shoves, turns, and moves its resting place a little for good
@@ -61,7 +68,7 @@
       const k = (rules.loose || 1) / pl.mass;
       pl.kx = (pl.kx || 0) + ix * k; pl.ky = (pl.ky || 0) + iy * k;
       pl.ka = clamp((pl.ka || 0) + (((x - pl.x) * iy - (y - pl.y) * ix) * k) / (pl.w * pl.w * 0.35), -6, 6);
-      pl.base.x += ix * k * 0.1; pl.base.y += iy * k * 0.1;
+      pl.dx = (pl.dx || 0) + ix * k * 0.1; pl.dy = (pl.dy || 0) + iy * k * 0.1;
     }
     function hurt(pl, n) {
       pl.hp -= n;
@@ -248,7 +255,9 @@
       }
       if (p.charge) { p.charge.t -= dt; if (p.trap > 0) p.charge = null; else if (p.charge.t <= 0) { p.charge.done(); p.charge = null; } }
 
-      p.vy = Math.min(p.vy + g * dt, p.iron ? 1650 : C.FALL);
+      p.vy = clamp(p.vy + g * dt, -C.LAUNCH, p.iron ? 1650 : C.FALL);
+      p.vx = clamp(p.vx, -C.LAUNCH, C.LAUNCH);
+      if (p.y < -250) p.vy += 6000 * dt; // nobody sits out the fight above the screen
       p.x += p.vx * dt; p.y += p.vy * dt;
 
       p.ground = null;
