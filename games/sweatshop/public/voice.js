@@ -72,13 +72,22 @@ window.Voice = (() => {
 
   let line = 0; // bumped to abandon whatever is being said
   function hush() { line++; try { window.speechSynthesis?.cancel(); } catch {} for (const o of mumbling) { try { o.stop(); } catch {} } mumbling = []; }
-  // Says a line; resolves when it's over, true if it wasn't interrupted
-  function say(words, { kind = 'kid', seed = 0, tts = true, act = false } = {}) {
+  // Says a line; resolves when it's over, true if it wasn't interrupted. `reach` is called once, as the
+  // voice gets to character `at` of the line (at the latest, when the line ends).
+  function say(words, { kind = 'kid', seed = 0, tts = true, act = false, at = 0, reach } = {}) {
     hush();
-    const mine = line, clean = String(words).replace(/[*_~]/g, '').replace(/\.{2,}/g, ', ').toLowerCase();
+    const tidy = (s) => String(s).replace(/[*_~]/g, '').replace(/\.{2,}/g, ', ').toLowerCase();
+    const mine = line, clean = tidy(words), target = tidy(String(words).slice(0, at)).trimEnd().length;
+    let reached = !reach, cue;
+    const hit = () => { clearTimeout(cue); if (!reached && mine === line) { reached = true; reach(); } };
+    const hitIn = (s) => { clearTimeout(cue); if (!reached) cue = setTimeout(hit, s * 1000); };
     const wait = (s) => new Promise((r) => setTimeout(() => r(mine === line), s * 1000));
-    if (act) return wait(1.4);
-    const mumble = () => wait(Math.max(babble(clean.length, { kind, seed }), clean.length * .05) + .15);
+    if (act) return wait(1);
+    const mumble = async () => {
+      const long = Math.max(babble(clean.length, { kind, seed }), clean.length * .04);
+      hitIn(long * target / Math.max(1, clean.length));
+      const ok = await wait(long + .05); hit(); return ok;
+    };
     if (!tts || !voices.length || broken || !live()) return mumble();
     return new Promise((resolve) => {
       const u = new SpeechSynthesisUtterance(clean);
@@ -87,8 +96,10 @@ window.Voice = (() => {
       u.pitch = kind === 'santa' ? .4 : kind === 'elf' ? 1.9 : 1.35 + (seed % 5) * .12;
       u.rate = kind === 'santa' ? .9 : kind === 'elf' ? 1.15 : 1 + (seed % 3) * .07;
       let begun = false, over = false;
-      const end = (v) => { if (over) return; over = true; clearTimeout(t1); clearTimeout(t2); resolve(v); };
-      u.onstart = () => { begun = true; };
+      const end = (v) => { if (over) return; over = true; clearTimeout(t1); clearTimeout(t2); hit(); resolve(v); };
+      // Most voices report each word as they say it. For those that don't, guess from the length.
+      u.onstart = () => { begun = true; hitIn(target * .065 / u.rate); };
+      u.onboundary = (e) => { if (e.name && e.name !== 'word') return; clearTimeout(cue); if (e.charIndex >= target) hit(); };
       u.onend = () => end(mine === line);
       u.onerror = () => { if (begun || mine !== line) end(mine === line); else { broken = true; mumble().then(end); } };
       // Some TV browsers list voices that never speak

@@ -13,7 +13,7 @@ A co-op game for 3–8 elves, about 25 minutes. Kids order ridiculous toys. Each
 | Wrap | Only the painted toy | Write what it is on the gift tag | 15s |
 
    Nobody can work on the same toy twice. If a kid's patience runs out, they leave with nothing, along with whatever was being made for them. New letters stop when the timer hits zero, and the shift ends when every kid has gone.
-3. **Gallery.** Every toy is revealed one at a time, then the kids who got coal, then the score. Nothing moves until the VIP presses the button on their phone: **Skip** jumps to the end of the animation, then **Next toy** moves on.
+3. **Gallery.** Every toy is revealed one at a time (the drawing and its tag pop out just as the elf says the wrapper's caption), then the kids who got coal, then the score. Nothing moves until the VIP presses the button on their phone: **Skip** jumps to the end of the animation, then **Next toy** moves on.
 
 **Scoring:** Great +10, Okay +5, Bad +1, coal −7. The total can go below zero. Santa's final grade is the share of a perfect score, so it's fair at any team size.
 

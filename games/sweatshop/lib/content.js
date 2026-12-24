@@ -159,7 +159,8 @@ const KID_NAMES = 'Tyler Brittany Kevin Madison Dougie Gerald Tiffany Brayden Ag
 
 const ASK = ['I wanted {a toy}!', 'All I asked for was {a toy}!', "Dear Santa, I want {a toy}. That's it. That's the letter.", "I've been good ALL year for {a toy}!", 'One thing. I asked for ONE thing. {A toy}!', 'Where is my toy? I ordered {a toy}!', 'My brother got a puppy. I just want {a toy}!'];
 const DELIVER = ['Well of course! Here is your {tag}!', 'Coming right up! One {tag}!', 'Fresh off the line, your very own {tag}!', "Merry Christmas! It's {a tag}!", 'We worked very hard on this. One {tag}!', 'Exactly what you asked for! {A tag}!', 'Ta-da! {A tag}! No refunds!'];
-const DELIVER_BLANK = ["Here is your... uh... thing!", "Merry Christmas! It's... honestly, nobody knows!", 'One mystery object, as requested!'];
+// {!} marks the word the drawing pops out on, when there's no caption to do it on
+const DELIVER_BLANK = ["Here is your... uh... {!}thing!", "Merry Christmas! It's... {!}honestly, nobody knows!", 'One {!}mystery object, as requested!'];
 
 // text: what's shown and said. act: a stage direction, shown in the bubble but not said aloud
 const REACT = {

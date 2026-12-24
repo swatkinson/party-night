@@ -256,8 +256,8 @@
   }
 
   // ---------- gallery ----------
-  // One toy plays as beats: 0 kid asks, 1 elf delivers, 2 unwrap, 3 the reaction (and everything on
-  // screen). Skip jumps to beat 3. When beat 3's animation ends, the TV tells the server.
+  // One toy plays as beats: 0 kid asks, 1 elf delivers, 2 the drawing pops out as the elf says its
+  // caption, 3 the reaction (and everything on screen). Skip jumps to beat 3. When beat 3's animation ends, the TV tells the server.
   let show = null; // { key, item, beat, at, talking }
   async function perform(item, step, quick) {
     const me = show = { key: step, item, beat: 0, at: T, talking: null, started: T };
@@ -269,21 +269,18 @@
     if (item.type === 'toy') {
       const kid = { kind: 'kid', seed: item.kid.look }, elf = { kind: 'elf', seed: item.workers.wrap.n };
       if (!quick) {
-        await pause(.45); if (!mine()) return;
-        await speak('kid', item.ask, kid); if (!mine()) return;
         await pause(.25); if (!mine()) return;
-        beat(1); V.sfx('roll'); await pause(1.05); if (!mine()) return;
-        await speak('elf', item.give, elf); if (!mine()) return;
-        await pause(.35); if (!mine()) return;
-        beat(2); V.sfx('rip'); await pause(2.1); if (!mine()) return;
+        await speak('kid', item.ask, kid); if (!mine()) return;
+        beat(1); V.sfx('roll'); await pause(.5); if (!mine()) return;
+        await speak('elf', item.give, { ...elf, at: item.reveal, reach: () => { if (mine()) { beat(2); V.sfx('rip'); } } }); if (!mine()) return;
+        await pause(.6); if (!mine()) return; // a moment to take the drawing in
       }
-      beat(3); V.sfx('slam', .5); V.sfx(item.rating, .75);
-      await pause(quick ? .1 : .25); if (!mine()) return;
+      beat(3); V.sfx('slam', .25); V.sfx(item.rating, .4);
       await speak('kid', item.react.say || item.react.act, { ...kid, act: !!item.react.act }); if (!mine()) return;
-      await pause(.6); done();
+      await pause(.2); done();
     } else if (item.type === 'coal') {
       if (quick) { me.at = -99; me.beat = item.kids.length; V.sfx('coal'); return; }
-      await pause(.5);
+      await pause(.2);
       for (let i = 0; i < item.kids.length; i++) {
         if (!mine()) return;
         beat(i + 1); V.sfx('coal'); me.talking = i;
@@ -292,9 +289,9 @@
         await V.say(long ? item.kids[i].line.slice(0, 14) : item.kids[i].line, { tts: S.tts && !long, kind: 'kid', seed: item.kids[i].kid.look });
         if (mine()) me.talking = null;
       }
-      await pause(.5); done();
+      await pause(.2); done();
     } else {
-      if (!quick) { for (let i = 1; i <= 4; i++) { await pause(.45); if (!mine()) return; beat(i); V.sfx('drop'); } await pause(.6); if (!mine()) return; }
+      if (!quick) { for (let i = 1; i <= 4; i++) { await pause(.25); if (!mine()) return; beat(i); V.sfx('drop'); } await pause(.3); if (!mine()) return; }
       beat(5); V.sfx(item.points > 0 ? 'great' : 'bad');
       await speak('santa', item.santa, { kind: 'santa' }); if (!mine()) return;
       done();
@@ -308,18 +305,18 @@
     if (!open) {
       P.rect(c, x - 165, y - 312, 330, 272, wrapCol); P.rect(c, x - 23, y - 312, 46, 272, rib, { shadow: false });
       P.poly(c, [x, y - 310, x - 110, y - 390, x - 90, y - 292], rib); P.poly(c, [x, y - 310, x + 110, y - 390, x + 90, y - 292], rib);
-      P.at(c, x + 80, y - 190, 1, -7, () => { P.poly(c, [-130, -52, 120, -52, 148, 0, 120, 52, -130, 52], CREAM); P.block(c, toy.tag || '???', -2, 0, 236, 92, 36, INK, 'Hand', 1); });
     } else {
       P.at(c, x, y - 372 + (1 - rise) * 330, 1, -1.5, () => { P.rect(c, -262, -208, 524, 416, '#FFFDF6'); sheetOf(toy, true).drawTo(c, -255, -204, 510, 408); });
       P.rect(c, x - 165, y - 172, 330, 132, wrapCol); P.rect(c, x - 23, y - 172, 46, 132, rib, { shadow: false });
       P.poly(c, [x - 165, y - 172, x - 253, y - 146, x - 239, y - 106, x - 165, y - 132], P.shade(wrapCol, -.2)); P.poly(c, [x + 165, y - 172, x + 253, y - 152, x + 243, y - 110, x + 165, y - 132], P.shade(wrapCol, -.2));
+      P.at(c, x, y - 104, Math.max(.001, rise), -2, () => { P.poly(c, [-190, -56, 172, -56, 200, 0, 172, 56, -190, 56], CREAM); P.block(c, toy.tag || '???', -8, 0, 340, 98, 40, INK, 'Hand', 1); });
     }
   }
   function chain(toy, t) {
     P.rect(c, -10, lerp(910, 738, ease(t / .35)), 1620, 180, '#3D2517');
     const cards = [['THE LETTER'], ['draw', 'DREW IT'], ['paint', 'PAINTED IT'], ['wrap', 'WRAPPED IT']];
     cards.forEach(([w, verb], i) => {
-      const a = t - .5 - i * .18; if (a < 0) return;
+      const a = t - .2 - i * .1; if (a < 0) return;
       const x = 215 + i * 390;
       P.at(c, x, 806, pop(a), [-2, 1.5, -1, 2][i], () => {
         P.rect(c, -130, -60, 260, 120, i ? '#FFFDF6' : '#FDF0C8');
@@ -339,27 +336,28 @@
     flames(230, 656);
     const { item: toy, beat, at, talking } = show, t = T - at, look = P.kidLook(toy.kid.look), seed = toy.kid.look % 9;
     const mood = beat < 3 ? 'normal' : { great: 'happy', okay: 'sad', bad: 'furious' }[toy.rating];
-    const kidTalks = talking === 'kid', kx = lerp(-200, 290, ease((T - show.started) / .45));
+    const kidTalks = talking === 'kid', kx = lerp(-200, 290, ease((T - show.started) / .25));
     const hop = beat === 3 && toy.rating === 'great' ? Math.abs(Math.sin(T * 8)) * 30 : 0;
-    P.person(c, { x: beat === 0 ? kx : 290, y: 712 - hop, s: 1.42, look, mood, t: T * 1000, shake: beat === 3 && toy.rating === 'bad' && t < 3.5 ? 4 : 0, open: kidTalks ? (toy.rating === 'bad' && beat === 3 ? yellFlap(T) : talkFlap(T, seed)) : beat === 2 && t > .6 ? 13 : 0 });
+    P.person(c, { x: beat === 0 ? kx : 290, y: 712 - hop, s: 1.42, look, mood, t: T * 1000, shake: beat === 3 && toy.rating === 'bad' && t < 3.5 ? 4 : 0, open: kidTalks ? (toy.rating === 'bad' && beat === 3 ? yellFlap(T) : talkFlap(T, seed)) : beat === 2 && t > .15 ? 13 : 0 });
     if (beat >= 1) {
-      const dx = beat === 1 ? (1 - ease(t / 1.1)) * 1000 : 0;
-      P.person(c, { x: 1245 + dx, y: 712 - (beat === 1 && t < 1.1 ? Math.abs(Math.sin(T * 12)) * 12 : 0), s: 1.1, look: P.elfLook(toy.workers.wrap.n), mirror: true, open: talking === 'elf' ? talkFlap(T) : 0, mood: beat === 3 && toy.rating === 'great' ? 'happy' : 'normal' });
+      const dx = beat === 1 ? (1 - ease(t / .5)) * 1000 : 0;
+      P.person(c, { x: 1245 + dx, y: 712 - (beat === 1 && t < .5 ? Math.abs(Math.sin(T * 12)) * 12 : 0), s: 1.1, look: P.elfLook(toy.workers.wrap.n), mirror: true, open: talking === 'elf' ? talkFlap(T) : 0, mood: beat === 3 && toy.rating === 'great' ? 'happy' : 'normal' });
       P.line(c, [1090 + dx, 690, 1176 + dx, 580], INK, 10);
-      present(toy, 855 + dx, 712, beat >= 2, beat === 2 ? back(t / .8) : 1);
-      if (beat === 1 && t > 1) P.at(c, 0, 0, 1, 0, () => P.bubble(c, toy.give, 1235, 318, { size: 42, w: 700 }));
+      present(toy, 855 + dx, 712, beat >= 2, beat === 2 ? back(t / .3) : 1);
+      // Only the lead-in is in the bubble. The caption is on the box's tag, which arrives with the drawing
+      if (beat === 1 && t > .5) { const lead = toy.give.slice(0, toy.reveal).trim(); P.bubble(c, /[.!?]$/.test(lead) ? lead : lead + '...', 1235, 318, { size: 42, w: 700 }); }
     }
-    if (beat === 0 && T - show.started > .45) P.bubble(c, toy.ask, 330, 318, { size: 44, w: 760 });
+    if (beat === 0 && T - show.started > .25) P.bubble(c, toy.ask, 330, 318, { size: 44, w: 760 });
     if (beat === 3) {
       chain(toy, t);
       P.bubble(c, toy.react.say || toy.react.act, 330, 318, { size: 44, w: 540, act: !!toy.react.act });
-      const a = (t - .5) / .18;
+      const a = (t - .25) / .15;
       if (a > 0) P.at(c, 1165, 150, a < 1 ? lerp(3.4, .92, a) : .92, 9, () => {
         const [word, col, n] = STAMP[toy.rating];
         P.rect(c, -155, -80, 310, 160, col); c.strokeStyle = '#fff'; c.lineWidth = 5; c.setLineDash([14, 10]); c.strokeRect(-141, -66, 282, 132); c.setLineDash([]);
         P.text(c, word, 0, 12, 72, '#fff', { max: 260 }); for (let i = 0; i < 3; i++) P.star(c, -46 + i * 46, 38, 17, i < n ? GOLD : P.shade(col, -.35), { shadow: false });
       });
-      if (t > 1.1) P.at(c, 1330, 250, pop(t - 1.1), 6, () => { P.circ(c, 0, 0, 46, CREAM); P.text(c, `+${toy.points}`, 0, 16, 44, INK); });
+      if (t > .6) P.at(c, 1330, 250, pop(t - .6), 6, () => { P.circ(c, 0, 0, 46, CREAM); P.text(c, `+${toy.points}`, 0, 16, 44, INK); });
     }
     counter();
   }
