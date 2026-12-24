@@ -38,6 +38,7 @@ function createEngine({ rand = Math.random } = {}) {
     hits: [], // projectiles in the air: { at, ... }
     hpMul: 1,
     aval: { meter: 0, holdT: 0 },
+    cocoaUntil: 0,
     result: null,
     nextId: 1,
   };
@@ -84,7 +85,7 @@ function createEngine({ rand = Math.random } = {}) {
     if (!here().length) return { error: 'Someone needs to join first' };
     Object.assign(g, {
       wave: 0, igloo: { hp: RULES.iglooHp, max: RULES.iglooHp }, towers: SLOTS.map(() => null),
-      enemies: [], spawns: [], hits: [], aval: { meter: 0, holdT: 0 }, result: null,
+      enemies: [], spawns: [], hits: [], aval: { meter: 0, holdT: 0 }, cocoaUntil: 0, result: null,
     });
     for (const p of g.players) Object.assign(p, { fish: RULES.startFish, arm: 0, nextThrow: 0, ready: false, holding: false, stats: freshStats() });
     toBreak(RULES.firstBreak);
@@ -124,6 +125,7 @@ function createEngine({ rand = Math.random } = {}) {
     g.enemies = [];
     g.spawns = [];
     g.hits = [];
+    g.cocoaUntil = 0;
     const stars = !won ? 0 : g.igloo.hp >= 25 ? 3 : g.igloo.hp >= 12 ? 2 : 1;
     g.result = { won, wave: g.wave + 1, hp: Math.max(0, g.igloo.hp), stars, awards: awards() };
     fx.push({ k: won ? 'win' : 'lose' });
@@ -229,6 +231,19 @@ function createEngine({ rand = Math.random } = {}) {
     return { ok: true };
   }
 
+  function cocoa(id) {
+    const p = player(id);
+    const C = RULES.cocoa;
+    if (!p || g.phase !== 'wave') return { error: 'Save the cocoa for when the penguins come' };
+    const from = Math.max(g.time, g.cocoaUntil);
+    if (from + C.secs > g.time + C.max) return { error: 'The towers are already buzzing on cocoa' };
+    if (!pay(p, C.cost)) return { error: `Needs ${C.cost} fish` };
+    g.cocoaUntil = from + C.secs;
+    fx.push({ k: 'cocoa', c: p.color, name: p.name });
+    return { ok: true };
+  }
+  const cocoaLeft = () => Math.max(0, g.cocoaUntil - g.time);
+
   // ---------- throwing ----------
   function throwAt(id, x, y) {
     const p = player(id);
@@ -287,17 +302,18 @@ function createEngine({ rand = Math.random } = {}) {
   const first = (list) => list.reduce((a, b) => (!a || b.d > a.d ? b : a), null);
 
   function towersAct(dt) {
+    const k = g.time < g.cocoaUntil ? RULES.cocoa.boost : 1;
     g.towers.forEach((t, slot) => {
       if (!t) return;
       const st = TOWERS[t.type].levels[t.level];
       const [sx, sy] = SLOTS[slot];
-      t.cd -= dt;
+      t.cd -= dt * k;
       if (t.type === 'aurora') {
         const list = inRange(t, slot, st.range);
         const cur = list.find((e) => e.id === t.target);
         const tgt = cur || list.reduce((a, b) => (!a || b.hp > a.hp ? b : a), null);
         t.target = tgt ? tgt.id : null;
-        if (tgt) hurt(tgt, st.dps * dt, t.owner, { armour: false });
+        if (tgt) hurt(tgt, st.dps * dt * k, t.owner, { armour: false });
         return;
       }
       if (t.cd > 0) return;
@@ -401,7 +417,7 @@ function createEngine({ rand = Math.random } = {}) {
 
   return {
     g, player, here, ensureVip, join, leave, start, skipBreak, setReady, backToLobby, setDifficulty,
-    build, upgrade, sell, repair, upgradeArm, throwAt, hold, step, drainFx,
+    build, upgrade, sell, repair, upgradeArm, cocoa, cocoaLeft, throwAt, hold, step, drainFx,
     avalReady, holdNeed, holders, pointAt, LENGTH, TYPES,
   };
 }

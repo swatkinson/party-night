@@ -39,6 +39,7 @@ function play(n, { skill = 0.6, difficulty = 'normal', builds = true, throws = t
       if (!builds || t < nextBuy[k]) return;
       nextBuy[k] = t + 2 + (1 - skill) * 8 + rand() * 3;
       if (E.g.igloo.hp < 15 && rand() < skill) E.repair(id);
+      if (E.g.phase === 'wave' && p.fish > 250 && rand() < skill) E.cocoa(id);
       const empty = padOrder.filter((i) => !E.g.towers[i]);
       const wantUpgrade = !empty.length || rand() < 0.35 + skill * 0.2;
       if (wantUpgrade) {

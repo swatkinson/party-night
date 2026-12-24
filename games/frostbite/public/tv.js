@@ -95,7 +95,8 @@
         : `<div class="aval"><span>Avalanche</span><div class="bar"><div style="width:${(a.meter / a.need) * 100}%"></div></div></div>`;
     }
     const players = s.players.map((p) => `<div class="chip ${p.on ? '' : 'off'} ${s.phase === 'break' && p.ready ? 'rdy' : ''}"><i style="background:${p.color}"></i>${esc(p.name)}<b>🐟${p.fish}</b></div>`).join('');
-    hud.innerHTML = `<div class="top">${left}${mid}${right}</div><div class="chips">${players}</div>${s.paused ? '<div class="paused">Paused</div>' : ''}`;
+    const cocoa = s.phase === 'wave' && s.cocoaLeft > 0 ? `<div class="cocoa">☕ Cocoa rush <b>${Math.ceil(s.cocoaLeft)}</b></div>` : '';
+    hud.innerHTML = `<div class="top">${left}${mid}${right}</div>${cocoa}<div class="chips">${players}</div>${s.paused ? '<div class="paused">Paused</div>' : ''}`;
     for (const el of hud.querySelectorAll('canvas[data-type]')) {
       const k = el.getContext('2d');
       const r = C.enemies[el.dataset.type].r;
@@ -272,6 +273,10 @@
         showBanner('AVALANCHE!', '', 2000, 'white');
         SFX.play('avalanche');
         break;
+      case 'cocoa':
+        showBanner('Cocoa rush!', `${f.name} bought the whole fort a hot cocoa`, 2200, 'gold');
+        SFX.play('upgrade');
+        break;
       case 'win': SFX.play('win'); break;
       case 'lose': SFX.play('lose'); break;
     }
@@ -299,6 +304,7 @@
         const k = kick[i] ? Math.max(0, 1 - (t - kick[i]) / 0.15) : 0;
         if (tw.type === 'aurora') { const b = beams.find((bm) => bm[0] === i); const e = b && enemies.get(b[1]); if (e) aim[i] = Math.atan2(e.y - y, e.x - x); }
         tower(c, tw.type, tw.level, x, y, tw.color, aim[i] ?? -Math.PI / 2, t, k);
+        if (S.cocoaLeft > 0 && S.phase === 'wave' && Math.random() < 0.08) parts.push({ x: x + (Math.random() - 0.5) * 30, y: y - 20, vx: 0, vy: -60, born: t, life: 0.9, size: 7, color: 'rgba(160,110,70,.55)', float: true });
       } else pad(c, x, y, i + 1, playing && S.phase === 'break');
     });
 
@@ -323,7 +329,7 @@
     // penguins, sorted so the lower ones draw in front
     const list = [...enemies.values()].map((e) => ({ e, p: pos(e, t) })).sort((a, b) => a.p.y - b.p.y);
     for (const { e, p } of list) {
-      const r = C.enemies[e.type].r;
+      const r = C.enemies[e.type].r * 1.35; // drawn a bit bigger than they hit, so they read from the couch
       const emerge = Math.max(0, Math.min(1, (p.x - 20) / 50)); // climbing out of the ice hole
       c.globalAlpha = emerge;
       penguin(c, e.type, p.x, p.y - r * 0.3, r * (0.6 + 0.4 * emerge), t, e.seed, e.flags, e.flip);
@@ -380,7 +386,8 @@
       const p = parts[i];
       const age = t - p.born;
       if (age > p.life) { parts.splice(i, 1); continue; }
-      p.vy += 500 * dt; p.x += p.vx * dt; p.y += p.vy * dt;
+      if (!p.float) p.vy += 500 * dt;
+      p.x += p.vx * dt; p.y += p.vy * dt;
       c.globalAlpha = 1 - age / p.life;
       ART.circ(c, p.x, p.y, p.size, p.color);
     }

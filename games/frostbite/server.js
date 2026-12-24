@@ -14,7 +14,7 @@ const STATIC = {
   path: cfg.PATH, slots: cfg.SLOTS, igloo: cfg.IGLOO, towers: cfg.TOWERS, sellBack: cfg.SELL_BACK,
   enemies: Object.fromEntries(Object.entries(cfg.ENEMIES).map(([k, e]) => [k, { name: e.name, blurb: e.blurb, r: e.r }])),
   types: Object.keys(cfg.ENEMIES),
-  throw: cfg.RULES.throw, repair: cfg.RULES.repair, avalanche: cfg.RULES.avalanche,
+  throw: cfg.RULES.throw, repair: cfg.RULES.repair, cocoa: cfg.RULES.cocoa, avalanche: cfg.RULES.avalanche,
   difficulty: cfg.DIFFICULTY, waves: cfg.WAVES.length, maxPlayers: cfg.MAX_PLAYERS,
 };
 
@@ -44,7 +44,7 @@ function setup(ctx) {
   const avalView = () => ({ meter: g.aval.meter, need: cfg.RULES.avalanche.kills, ready: E.avalReady(), holders: E.holders(), holdNeed: E.holdNeed(), holdT: +g.aval.holdT.toFixed(2) });
   const common = () => ({
     phase: g.phase, paused: paused(), difficulty: g.difficulty, igloo: g.igloo, towers: towersView(), aval: avalView(),
-    breakLeft: g.phase === 'break' ? Math.max(0, g.breakEnds - g.time) / 1 : 0, result: g.result, ...waveInfo(),
+    breakLeft: g.phase === 'break' ? Math.max(0, g.breakEnds - g.time) : 0, cocoaLeft: E.cocoaLeft(), result: g.result, ...waveInfo(),
   });
   const tvView = () => ({
     ...common(), room: ctx.room, joinUrl: ctx.publicUrl, vip: g.vip,
@@ -127,6 +127,7 @@ function setup(ctx) {
     on('sell', ({ slot }) => E.sell(id(), int(slot)));
     on('repair', () => E.repair(id()));
     on('arm', () => E.upgradeArm(id()));
+    on('cocoa', () => E.cocoa(id()));
     on('throw', ({ x, y }) => E.throwAt(id(), Number(x), Number(y)));
     on('hold', ({ on: down }) => E.hold(id(), !!down));
 

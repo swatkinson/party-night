@@ -11,10 +11,10 @@
   // ---------- zombie penguins ----------
   // Drawn facing right at (0,0), scaled by r. Body colours are dead-fish greys and greens.
   const LOOK = {
-    shambler: { back: '#2E3A35', belly: '#BCCBA6', beak: '#C9822E', eye: '#FF3B3B' },
-    slider: { back: '#263B45', belly: '#AFCBC4', beak: '#D08A2E', eye: '#FF5A2E' },
-    puffling: { back: '#6F7B76', belly: '#C9D3C1', beak: '#B9822E', eye: '#FF4040' },
-    brute: { back: '#1F2A27', belly: '#C8D2B4', beak: '#D98A2B', eye: '#FF2020', neck: '#E7B93A' },
+    shambler: { back: '#2F4A3A', belly: '#A9C98A', beak: '#C9822E', eye: '#FF3B3B' },
+    slider: { back: '#2A4A48', belly: '#9FCBB0', beak: '#D08A2E', eye: '#FF5A2E' },
+    puffling: { back: '#6E8A6E', belly: '#C3DBA8', beak: '#B9822E', eye: '#FF4040' },
+    brute: { back: '#233A2C', belly: '#B5CC94', beak: '#D98A2B', eye: '#FF2020', neck: '#E7B93A' },
     king: { back: '#1A1F2E', belly: '#C9C2D8', beak: '#E2992E', eye: '#7CFFEF', neck: '#F2C94C' },
   };
 
@@ -68,13 +68,14 @@
       ell(c, r * 0.62, -r * 0.05 + reach, r * 0.55, r * 0.15, L.back, -0.12);
       ell(c, r * 0.55, r * 0.2 - reach, r * 0.5, r * 0.14, L.back, 0.05);
       // eyes: one glowing, one X
-      circ(c, r * 0.36, -r * 0.55, r * 0.17, '#F4F1E1');
-      c.save(); c.shadowColor = L.eye; c.shadowBlur = r * 0.5; circ(c, r * 0.4, -r * 0.55, r * 0.09, L.eye); c.restore();
+      circ(c, r * 0.36, -r * 0.55, r * 0.22, '#F4F1E1');
+      c.save(); c.shadowColor = L.eye; c.shadowBlur = r * 0.8; circ(c, r * 0.42, -r * 0.55, r * 0.13, L.eye); c.restore();
       c.strokeStyle = '#111'; c.lineWidth = Math.max(1.5, r * 0.07);
       c.beginPath(); c.moveTo(-r * 0.05, -r * 0.68); c.lineTo(r * 0.13, -r * 0.5); c.moveTo(r * 0.13, -r * 0.68); c.lineTo(-r * 0.05, -r * 0.5); c.stroke();
       // beak, hanging open
       c.beginPath(); c.moveTo(r * 0.55, -r * 0.42); c.lineTo(r * 1.05, -r * 0.32); c.lineTo(r * 0.58, -r * 0.3); c.fillStyle = L.beak; c.fill();
       c.beginPath(); c.moveTo(r * 0.58, -r * 0.27); c.lineTo(r * 0.92, -r * 0.18); c.lineTo(r * 0.56, -r * 0.18); c.fillStyle = '#9C5E1C'; c.fill();
+      ell(c, r * 0.66, -r * 0.08, r * 0.05, r * 0.12, '#8CFF5A');
       if (type === 'brute') { // ice-block armour helmet and shoulder plate
         c.fillStyle = 'rgba(190,225,250,.85)'; c.strokeStyle = '#7FB2D6'; c.lineWidth = 2;
         c.beginPath(); c.roundRect(-r * 0.55, -r * 1.12, r * 1.05, r * 0.45, r * 0.1); c.fill(); c.stroke();
@@ -220,7 +221,7 @@
     c.lineWidth = 7; c.strokeStyle = '#2E7D46'; c.beginPath(); c.arc(x + r * 0.45, y - r * 0.25, 13, 0, TAU); c.stroke();
     circ(c, x + r * 0.45, y - r * 0.25 + 13, 4, '#D62F3A');
     // health bar
-    const w = 150, bx = x - w / 2 - 10, by = y - r - 44, f = Math.max(0, hp / max);
+    const w = 150, bx = x - w / 2 - 10, by = y - r * 0.7 - 40, f = Math.max(0, hp / max);
     c.fillStyle = 'rgba(14,42,71,.75)'; c.beginPath(); c.roundRect(bx - 4, by - 4, w + 8, 22, 11); c.fill();
     c.fillStyle = f > 0.5 ? '#5ED17A' : f > 0.25 ? '#FFC93C' : '#FF5A5F';
     c.beginPath(); c.roundRect(bx, by, w * f, 14, 7); c.fill();
@@ -277,7 +278,7 @@
     const items = [];
     for (let i = 0; i < 400 && items.length < 26; i++) {
       const x = R() * 1600, y = R() * 900;
-      if (far(x, y, 75) && items.every((o) => Math.hypot(o.x - x, o.y - y) > 60)) items.push({ x, y, k: R() });
+      if (far(x, y, 75) && far(x, y - 55, 60) && items.every((o) => Math.hypot(o.x - x, o.y - y) > 60)) items.push({ x, y, k: R() });
     }
     items.sort((a, b) => a.y - b.y);
     for (const it of items) {

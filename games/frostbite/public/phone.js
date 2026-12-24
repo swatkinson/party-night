@@ -185,6 +185,7 @@
       html = `<div class="opts">
         <button class="opt" data-act="repair" ${full || me.fish < C.repair.cost ? 'disabled' : ''}><b>🧱 Patch the igloo</b><span>+${C.repair.hp} igloo for everyone${full ? ' (it is fine)' : ''}</span><em>🐟${C.repair.cost}</em></button>
         <button class="opt" data-act="arm" ${!next || me.fish < next.cost ? 'disabled' : ''}><b>💪 Stronger arm</b><span>${next ? `Your snowballs: ${C.throw.levels[me.arm].dmg} → ${next.dmg} damage, bigger splat` : 'Your arm is maxed out'}</span><em>${next ? '🐟' + next.cost : '★'}</em></button>
+        <button class="opt" data-act="cocoa" ${s.phase !== 'wave' || me.fish < C.cocoa.cost || s.cocoaLeft + C.cocoa.secs > C.cocoa.max ? 'disabled' : ''}><b>☕ Cocoa Rush</b><span>${s.cocoaLeft > 0 ? `Towers buzzing for ${Math.ceil(s.cocoaLeft)}s more. Add another cup?` : `Every tower works ${Math.round((C.cocoa.boost - 1) * 100)}% faster for ${C.cocoa.secs}s. Waves only.`}</span><em>🐟${C.cocoa.cost}</em></button>
         ${s.isVip && s.phase === 'break' ? '<button class="opt vip" data-act="skip"><b>👑 Send the next wave now</b><span>Skip the rest of the break</span></button>' : ''}
       </div>`;
     } else if (sel === null) {
@@ -218,6 +219,7 @@
         if (act === 'sell') { const r = await send('sell', { slot: sel }); if (r.ok) { sel = null; buzz(25); } }
         if (act === 'repair') send('repair');
         if (act === 'arm') send('arm');
+        if (act === 'cocoa') { const r = await send('cocoa'); if (r.ok) buzz([20, 30, 20]); }
         if (act === 'skip') send('skip');
       };
     });
@@ -261,8 +263,9 @@
     k.lineJoin = 'round'; k.lineCap = 'round';
     k.lineWidth = 92; k.strokeStyle = '#A8C2D8'; k.stroke();
     k.lineWidth = 78; k.strokeStyle = '#CADCEA'; k.stroke();
-    k.beginPath(); k.arc(C.igloo.x, C.igloo.y + 20, C.igloo.r, Math.PI, 0); k.fillStyle = '#FFFFFF'; k.fill();
+    k.beginPath(); k.arc(C.igloo.x, C.igloo.y, C.igloo.r * 0.9, 0, 6.28); k.fillStyle = '#FFFFFF'; k.fill();
     k.strokeStyle = '#8FB4D3'; k.lineWidth = 6; k.stroke();
+    k.beginPath(); k.arc(C.igloo.x - 20, C.igloo.y, C.igloo.r * 0.35, 0, 6.28); k.fillStyle = '#24384F'; k.fill();
     mapBg = b;
   }
 

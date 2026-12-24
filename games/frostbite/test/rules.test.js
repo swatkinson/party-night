@@ -175,3 +175,21 @@ test('frostbite: more players means tougher penguins', () => {
   const hp = (n) => { const { E } = game(n); E.start(); E.skipBreak(); run(E, 0.2); return E.g.enemies[0].max; };
   assert.ok(hp(4) > hp(1) * 3);
 });
+
+test('frostbite: Cocoa Rush speeds up every tower during a wave, stacks, and has a cap', () => {
+  const { E, ids: [a] } = game(1);
+  E.start();
+  E.player(a).fish = 1000;
+  assert.match(E.cocoa(a).error, /penguins/, 'only during a wave');
+  E.skipBreak();
+  assert.strictEqual(E.cocoa(a).ok, true);
+  assert.strictEqual(E.player(a).fish, 1000 - cfg.RULES.cocoa.cost);
+  assert.strictEqual(E.cocoa(a).ok, true);
+  assert.strictEqual(E.cocoa(a).ok, true);
+  assert.match(E.cocoa(a).error, /already/, 'capped');
+  assert.ok(Math.abs(E.cocoaLeft() - cfg.RULES.cocoa.secs * 3) < 1e-6);
+  // a boosted snowballer fires faster than its normal rate
+  E.g.towers[0] = { type: 'snowballer', level: 0, owner: a, invested: 0, cd: 1, target: null };
+  E.step(cfg.TICK);
+  assert.ok(Math.abs(E.g.towers[0].cd - (1 - cfg.TICK * cfg.RULES.cocoa.boost)) < 1e-9);
+});

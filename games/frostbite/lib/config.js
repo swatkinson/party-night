@@ -87,11 +87,11 @@ const DIFFICULTY = {
 const RULES = {
   iglooHp: 30,
   startFish: 150, // each player's starting fish
-  lateFish: (wave) => 120 + 45 * wave, // fish for someone who joins mid-game
-  waveBonus: (wave) => 25 + 8 * wave, // fish for every player when a wave is cleared
-  firstBreak: 25, // seconds to build before wave 1
-  breakTime: 14, // seconds between waves
-  hpPerWave: 0.32, // penguin health grows this much per wave
+  lateFish: (wave) => 150 + 45 * wave, // fish for someone who joins mid-game
+  waveBonus: (wave) => 20 + 6 * wave, // fish for every player when a wave is cleared
+  firstBreak: 22, // seconds to build before wave 1
+  breakTime: 12, // seconds between waves
+  hpPerWave: 0.38, // penguin health grows this much per wave
   // and by team size: more players means more fish and more arms, but the 16 pads run out for big teams
   teamHp: [0.85, 1.85, 2.7, 3.55, 4.1, 4.65, 5.2, 5.75, 6.3, 6.85],
   // Thrown snowballs: every player has one hand, upgraded from the Fort menu
@@ -100,6 +100,8 @@ const RULES = {
     levels: [{ dmg: 10, splash: 48 }, { cost: 60, dmg: 22, splash: 58 }, { cost: 130, dmg: 40, splash: 72 }],
   },
   repair: { cost: 50, hp: 5 },
+  // Cocoa Rush: anyone buys it during a wave and every tower works faster for a while (it stacks)
+  cocoa: { cost: 120, secs: 12, boost: 1.4, max: 36 },
   // The avalanche: kills fill the meter; then most of the team holds their buttons together
   avalanche: { kills: 70, hold: 1.5, share: 0.75, dmg: 260, freeze: 3 },
 };
