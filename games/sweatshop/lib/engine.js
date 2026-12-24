@@ -81,6 +81,7 @@ function createEngine({ judge, rng = Math.random, now: startNow = Date.now(), sp
     g.players = here();
     for (const p of g.players) p.stats = { draw: 0, paint: 0, wrap: 0 };
     g.results = [];
+    g.pace = 1;
     intro(0);
   }
   function intro(k) {
@@ -104,7 +105,7 @@ function createEngine({ judge, rng = Math.random, now: startNow = Date.now(), sp
   function openShift() {
     const S = cfg.SHIFTS[g.shift];
     const team = Math.max(cfg.MIN_PLAYERS, here().length);
-    const count = cfg.kidsIn(g.shift, team);
+    const count = cfg.kidsIn(g.shift, team, g.pace);
     const win = T(cfg.orderWindow(team) * 1000);
     g.phase = 'shift';
     g.opened = now;
@@ -179,6 +180,7 @@ function createEngine({ judge, rng = Math.random, now: startNow = Date.now(), sp
     const points = Object.entries(tally).reduce((s, [k, n]) => s + n * cfg.POINTS[k], 0);
     const kids = g.orders.length;
     const share = kids ? missed.length / kids : 0;
+    g.pace = cfg.nextPace(g.pace, share);
     const mood = points < kids * 3 && share <= .35 ? 'junk' : !missed.length ? 'none' : share <= .15 ? 'few' : share <= .35 ? 'some' : 'lots';
     const toys = made.map((o) => {
       const line = react[o.rating](), give = o.tag ? gives() : blanks(), words = { toy: o.toy, tag: o.tag };

@@ -74,6 +74,8 @@ window.Paper = (() => {
   }
   // A speech bubble whose tail points at (tx, ty). Sits above it, w wide at most.
   function bubble(c, str, tx, ty, { size = 40, w = 460, x, act, lo = 24, hi = 1576 } = {}) {
+    c.font = font(size, act ? 'Hand' : 'Cut'); // shrink rather than break a word in two
+    size = Math.floor(size * Math.min(1, Math.max(.6, (w - 58) / Math.max(...str.split(' ').map((q) => c.measureText(q).width)))));
     const lines = wrap(c, act ? `(${str})` : str, size, w - 56, act ? 'Hand' : 'Cut');
     c.font = font(size, act ? 'Hand' : 'Cut');
     const bw = Math.max(110, Math.max(...lines.map((l) => c.measureText(l).width)) + 56), bh = lines.length * size * 1.08 + 34;
