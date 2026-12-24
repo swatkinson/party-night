@@ -4,7 +4,7 @@ A co-op game for 3–8 elves, about 25 minutes. Kids order ridiculous toys. Each
 
 ## How to play
 1. **Lobby.** Everyone joins and types in toy ideas (up to 20 each). They're mixed in with the 150 built-in toys, and every idea turns up during the game. The VIP can switch the talking voices off.
-2. **Three shifts:** December 1st, Mid-December, Christmas Eve. Each has more kids, less patience and soggier letters. On their phone, players pick a bin:
+2. **Three shifts:** December 1st, Mid-December, Christmas Eve. Each has less time per job, less patience and soggier letters. On their phone, players pick a bin:
 
 | Station | What the player gets | What they do | Time |
 |---|---|---|---|
@@ -12,7 +12,7 @@ A co-op game for 3–8 elves, about 25 minutes. Kids order ridiculous toys. Each
 | Paint | The sketch and a smudged letter | Colour it in: no black, so the lines can't be redrawn | 25s (20s) |
 | Wrap | Only the painted toy | Write what it is on the gift tag | 15s |
 
-   Nobody can work on the same toy twice. If a kid's patience runs out, they leave with nothing, along with whatever was being made for them. New letters stop when the timer hits zero, and the shift ends when every kid has gone.
+   Nobody can work on the same toy twice. If a kid's patience runs out, they leave with nothing, along with whatever was being made for them. How many kids come depends on the last shift: a team that hands out no coal gets a bigger rush next time, and a team that drowns gets a smaller one. New letters stop when the timer hits zero, and the shift ends when every kid has gone.
 3. **Gallery.** Every toy is revealed one at a time (the drawing and its tag pop out just as the elf says the wrapper's caption), then the kids who got coal, then the score. Nothing moves until the VIP presses the button on their phone: **Skip** jumps to the end of the animation, then **Next toy** moves on.
 
 **Scoring:** Great +10, Okay +5, Bad +1, coal −7. The total can go below zero. Santa's final grade is the share of a perfect score, so it's fair at any team size.

@@ -124,7 +124,7 @@
       });
       if (t > 3.6) P.at(c, 800, 756, pop(t - 3.6), 0, () => { P.rect(c, -610, -52, 1220, 104, INK); P.text(c, "HOUSE RULES: no writing words in the drawings, and you can't work on the same toy twice.", 0, 14, 38, GOLD, { f: 'Hand', max: 1160 }); });
     } else {
-      const lines = S.shift === 1 ? ['More kids. Less patience.', 'And it snowed on the letters.'] : ['Every kid in the world wants their toy NOW.', 'The letters are basically soup.', 'Good luck.'];
+      const lines = S.shift === 1 ? ['Less time. Less patience.', 'And it snowed on the letters.'] : ['Every kid in the world wants their toy NOW.', 'The letters are basically soup.', 'Good luck.'];
       lines.forEach((l, i) => { const a = t - .8 - i * .9; if (a > 0) P.at(c, 800, 340 + i * 130, pop(a), i % 2 ? 1 : -1, () => { P.rect(c, -520, -52, 1040, 104, CREAM); P.text(c, l, 0, 20, 58, INK, { max: 980 }); }); });
     }
     P.circ(c, 1500, 830, 54, CREAM); P.text(c, left, 1500, 852, 62, RED);

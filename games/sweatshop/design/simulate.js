@@ -2,8 +2,16 @@
 const { createEngine } = require('../lib/engine');
 const cfg = require('../lib/config');
 
-// skill: share of each station's time the team uses, and seconds lost between jobs
-const TEAMS = { slow: { use: [.9, 1], gap: [4, 9] }, normal: { use: [.65, 1], gap: [2, 6] }, fast: { use: [.4, .8], gap: [1, 3] } };
+// Seconds a player spends on each job (the station's clock cuts it short), and lost between jobs.
+// `solo` is one person working three phones who already knows the answers. Spencer did that on
+// 2026-12-24 and cleared the first version's second shift with ease, so it's the yardstick: if solo
+// gets by without coal, the game is too easy for a real team.
+const TEAMS = {
+  slow: { draw: [13, 20], paint: [12, 22], wrap: [8, 14], gap: [3, 6] },
+  normal: { draw: [9, 16], paint: [8, 16], wrap: [5, 10], gap: [2, 4] },
+  fast: { draw: [6, 11], paint: [5, 11], wrap: [3, 7], gap: [1, 2.5] },
+  solo: { draw: [5, 8], paint: [4, 7], wrap: [3, 6], gap: [1, 2], alone: true },
+};
 const between = ([a, b]) => a + Math.random() * (b - a);
 
 async function play(players, team) {
@@ -13,6 +21,7 @@ async function play(players, team) {
   e.tick(0); e.start();
   const free = Object.fromEntries(ids.map((id) => [id, 0]));
   const out = [];
+  let hands = 0; // when the solo player's two hands are free again
   for (let s = 0; s < 3; s++) {
     let busy = 0, begun = 0;
     e.advance();
@@ -22,10 +31,13 @@ async function play(players, team) {
       for (const id of ids) {
         const p = e.player(id);
         if (p.job) busy += .25;
-        if (now < free[id]) continue;
+        if (now < free[id] || (team.alone && !p.job && now < hands)) continue;
         if (p.job) { e.ship(id, p.job.order, p.job.station === 'wrap' ? 'x' : []); free[id] = now + between(team.gap) * 1000; continue; }
         const best = e.bins(id).filter((b) => b.open).sort((a, b) => b.count - a.count)[0];
-        if (best && e.claim(id, best.station).ok) free[id] = now + between(team.use) * cfg.SHIFTS[s][best.station] * 1000;
+        if (best && e.claim(id, best.station).ok) {
+          free[id] = now + Math.min(between(team[best.station]), cfg.SHIFTS[s][best.station]) * 1000;
+          hands = free[id] + between(team.gap) * 1000;
+        }
       }
     }
     const length = (now - begun) / 1000;
@@ -40,6 +52,7 @@ async function play(players, team) {
 (async () => {
   console.log('players team     ' + cfg.SHIFTS.map((s) => s.name.padEnd(34)).join(''));
   for (const n of [3, 4, 5, 6, 8]) for (const [name, team] of Object.entries(TEAMS)) {
+    if (team.alone && n > 3) continue;
     const runs = [];
     for (let i = 0; i < 60; i++) runs.push(await play(n, team));
     const avg = (s, k) => runs.reduce((t, r) => t + r[s][k], 0) / runs.length;

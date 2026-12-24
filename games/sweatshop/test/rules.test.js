@@ -102,7 +102,8 @@ test('a whole lazy game: only coal, a negative score, and the worst grade', asyn
     assert.strictEqual(x.e.g.phase, 'intro');
     x.e.advance();
     await drain(x);
-    const { g } = x.e, kids = cfg.kidsIn(s, 3);
+    const { g } = x.e, kids = g.results[s].kids;
+    assert.strictEqual(kids, cfg.kidsIn(s, 3, .68 ** s), 'a disaster brings a smaller rush');
     assert.strictEqual(g.results[s].coal, kids, 'every kid in the shift turned up');
     assert.strictEqual(g.results[s].points, kids * -7);
     assert.deepStrictEqual(g.steps.map((t) => t.type), ['coal', 'score']);
@@ -145,6 +146,14 @@ test('scoring, and the gallery waits for the button', async () => {
   assert.strictEqual(g.stage, 'playing');
   x.e.played(0); assert.strictEqual(g.stage, 'playing', 'an old "finished" is ignored');
   x.e.played(1); assert.strictEqual(g.stage, 'done');
+});
+
+test('a clean shift brings a bigger rush, a disaster a smaller one, within limits', () => {
+  for (const n of [3, 5, 8]) for (const s of [1, 2]) {
+    assert.ok(cfg.kidsIn(s, n, cfg.nextPace(1, 0)) > cfg.kidsIn(s, n));
+    assert.ok(cfg.kidsIn(s, n, cfg.nextPace(1, .8)) < cfg.kidsIn(s, n));
+    assert.ok(cfg.kidsIn(s, n, 9) <= 30 && cfg.kidsIn(s, n, 0) >= 4);
+  }
 });
 
 test('a judge that never answers does not hang the shift', async () => {
