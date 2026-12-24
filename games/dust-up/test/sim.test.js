@@ -140,3 +140,23 @@ test('dust-up: every arena seats eight bunnies on something, and bots finish und
     });
   }
 });
+
+test('dust-up: a knocked platform moves smoothly and never launches a bunny into orbit', () => {
+  for (const rule of ['none', 'wobble']) {
+    const { sim, a, b } = duel(null, 1, { rule });
+    b.marble = a.marble = 9;
+    for (let i = 0; i < 4; i++) sim.blast(a.x, 700, 120, { how: 'popped' });
+    let top = 0, fastest = 0;
+    run(sim, 1.5, () => { top = Math.min(top, a.y, b.y); fastest = Math.max(fastest, ...sim.plats.map((p) => Math.hypot(p.vx, p.vy))); return false; });
+    assert.ok(top > -500, `${rule}: flew to ${top}`);
+    assert.ok(fastest <= 901, `${rule}: a platform moved at ${fastest}`);
+  }
+});
+
+test('dust-up: bot matches stay near the stage', () => {
+  const ids = Object.keys(GADGETS);
+  for (let i = 0; i < 60; i++) {
+    const sim = createSim({ arena: Object.keys(ARENAS)[i % 8], rule: i % 2 ? 'wobble' : 'none', rng: seeded(100 + i), fighters: Array.from({ length: 6 }, (_, k) => ({ id: 'p' + k, bot: true, gadgets: [0, 1, 2].map((j) => ({ id: ids[(i + k * 3 + j) % ids.length], level: 3 })) })) });
+    run(sim, 200, () => { for (const p of sim.players) assert.ok(p.out || p.y > -900, `match ${i}: ${p.y}`); return sim.result; });
+  }
+});
