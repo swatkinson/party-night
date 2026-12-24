@@ -1,0 +1,341 @@
+# year | title | artist (as shown in the game) | optional search artist | optional Apple track id (to pin a match by hand)
+2010 | Tik Tok | Kesha
+2010 | Telephone | Lady Gaga ft. Beyoncé | Lady Gaga
+2010 | California Gurls | Katy Perry ft. Snoop Dogg | Katy Perry
+2010 | Teenage Dream | Katy Perry
+2010 | Firework | Katy Perry
+2010 | Dynamite | Taio Cruz
+2010 | OMG | Usher ft. will.i.am | Usher
+2010 | Airplanes | B.o.B ft. Hayley Williams | B.o.B
+2010 | Love the Way You Lie | Eminem ft. Rihanna | Eminem
+2010 | Just the Way You Are | Bruno Mars
+2010 | Grenade | Bruno Mars
+2010 | Only Girl (In the World) | Rihanna
+2010 | What's My Name? | Rihanna ft. Drake | Rihanna
+2010 | Like a G6 | Far East Movement
+2010 | Hey, Soul Sister | Train
+2010 | Baby | Justin Bieber ft. Ludacris | Justin Bieber
+2010 | Cooler Than Me | Mike Posner
+2010 | Rude Boy | Rihanna
+2010 | Raise Your Glass | P!nk
+2010 | We R Who We R | Kesha
+2010 | Billionaire | Travie McCoy ft. Bruno Mars | Travie McCoy
+2010 | Club Can't Handle Me | Flo Rida ft. David Guetta | Flo Rida
+2010 | Alejandro | Lady Gaga
+2010 | Break Your Heart | Taio Cruz
+2010 | DJ Got Us Fallin' in Love | Usher ft. Pitbull | Usher
+2010 | Secrets | OneRepublic
+2010 | Black and Yellow | Wiz Khalifa
+2010 | Bulletproof | La Roux
+2011 | Rolling in the Deep | Adele
+2011 | Someone Like You | Adele
+2011 | Set Fire to the Rain | Adele
+2011 | Party Rock Anthem | LMFAO
+2011 | Sexy and I Know It | LMFAO
+2011 | Moves Like Jagger | Maroon 5 ft. Christina Aguilera | Maroon 5
+2011 | E.T. | Katy Perry
+2011 | Last Friday Night (T.G.I.F.) | Katy Perry
+2011 | Born This Way | Lady Gaga
+2011 | The Edge of Glory | Lady Gaga
+2011 | Give Me Everything | Pitbull ft. Ne-Yo | Pitbull
+2011 | On the Floor | Jennifer Lopez ft. Pitbull | Jennifer Lopez
+2011 | We Found Love | Rihanna ft. Calvin Harris | Rihanna
+2011 | S&M | Rihanna
+2011 | Super Bass | Nicki Minaj
+2011 | Pumped Up Kicks | Foster the People
+2011 | Good Life | OneRepublic
+2011 | Stereo Hearts | Gym Class Heroes ft. Adam Levine | Gym Class Heroes
+2011 | Tonight Tonight | Hot Chelle Rae
+2011 | Mr. Saxobeat | Alexandra Stan |  | 1711625279
+2011 | Titanium | David Guetta ft. Sia | David Guetta
+2011 | Price Tag | Jessie J ft. B.o.B | Jessie J
+2011 | Domino | Jessie J
+2011 | Run the World (Girls) | Beyoncé
+2011 | Lonely Boy | The Black Keys
+2011 | Video Games | Lana Del Rey
+2011 | Marry You | Bruno Mars
+2011 | The Lazy Song | Bruno Mars
+2011 | Paradise | Coldplay
+2011 | Levels | Avicii
+2011 | Stronger (What Doesn't Kill You) | Kelly Clarkson
+2011 | Love You Like a Love Song | Selena Gomez & The Scene | Selena Gomez
+2011 | Tongue Tied | Grouplove
+2011 | Somebody That I Used to Know | Gotye ft. Kimbra | Gotye
+2011 | Cheers (Drink to That) | Rihanna
+2011 | Turn Me On | David Guetta ft. Nicki Minaj | David Guetta
+2012 | Call Me Maybe | Carly Rae Jepsen
+2012 | We Are Young | fun. ft. Janelle Monáe | fun.
+2012 | Some Nights | fun.
+2012 | Gangnam Style | PSY
+2012 | Payphone | Maroon 5 ft. Wiz Khalifa | Maroon 5
+2012 | One More Night | Maroon 5
+2012 | Starships | Nicki Minaj
+2012 | Wide Awake | Katy Perry
+2012 | Part of Me | Katy Perry
+2012 | What Makes You Beautiful | One Direction
+2012 | Live While We're Young | One Direction |  | 563475531
+2012 | Locked Out of Heaven | Bruno Mars
+2012 | Die Young | Kesha
+2012 | Diamonds | Rihanna
+2012 | Wild Ones | Flo Rida ft. Sia | Flo Rida
+2012 | Whistle | Flo Rida
+2012 | Good Time | Owl City & Carly Rae Jepsen | Owl City
+2012 | I Knew You Were Trouble | Taylor Swift
+2012 | We Are Never Ever Getting Back Together | Taylor Swift
+2012 | Glad You Came | The Wanted
+2012 | Lights | Ellie Goulding
+2012 | Feel So Close | Calvin Harris
+2012 | Ho Hey | The Lumineers
+2012 | Little Talks | Of Monsters and Men
+2012 | Thrift Shop | Macklemore & Ryan Lewis | Macklemore
+2012 | Boyfriend | Justin Bieber
+2012 | Beauty and a Beat | Justin Bieber ft. Nicki Minaj | Justin Bieber
+2012 | Too Close | Alex Clare
+2012 | Scream & Shout | will.i.am ft. Britney Spears | will.i.am
+2012 | Don't You Worry Child | Swedish House Mafia
+2012 | Skyfall | Adele
+2012 | Hall of Fame | The Script ft. will.i.am | The Script
+2012 | Wings | Little Mix
+2013 | Blurred Lines | Robin Thicke ft. T.I. & Pharrell | Robin Thicke
+2013 | Get Lucky | Daft Punk ft. Pharrell Williams | Daft Punk
+2013 | Royals | Lorde
+2013 | Team | Lorde
+2013 | Wrecking Ball | Miley Cyrus
+2013 | We Can't Stop | Miley Cyrus
+2013 | Roar | Katy Perry
+2013 | Dark Horse | Katy Perry ft. Juicy J | Katy Perry
+2013 | Can't Hold Us | Macklemore & Ryan Lewis | Macklemore
+2013 | Radioactive | Imagine Dragons
+2013 | Demons | Imagine Dragons
+2013 | Wake Me Up | Avicii
+2013 | Hey Brother | Avicii
+2013 | Counting Stars | OneRepublic
+2013 | Mirrors | Justin Timberlake
+2013 | Stay | Rihanna ft. Mikky Ekko | Rihanna
+2013 | Just Give Me a Reason | P!nk ft. Nate Ruess | P!nk
+2013 | Treasure | Bruno Mars
+2013 | When I Was Your Man | Bruno Mars
+2013 | Timber | Pitbull ft. Kesha | Pitbull
+2013 | The Monster | Eminem ft. Rihanna | Eminem
+2013 | Applause | Lady Gaga
+2013 | Clarity | Zedd ft. Foxes | Zedd
+2013 | Story of My Life | One Direction
+2013 | Best Song Ever | One Direction
+2013 | Safe and Sound | Capital Cities
+2013 | Pompeii | Bastille
+2013 | Let Her Go | Passenger
+2013 | Summertime Sadness | Lana Del Rey
+2013 | Burn | Ellie Goulding
+2013 | Talk Dirty | Jason Derulo ft. 2 Chainz | Jason Derulo
+2013 | Say Something | A Great Big World & Christina Aguilera | A Great Big World
+2013 | Let It Go | Idina Menzel
+2013 | Hold On, We're Going Home | Drake ft. Majid Jordan | Drake
+2013 | Cruise | Florida Georgia Line
+2013 | Classic | MKTO
+2013 | Young Girls | Bruno Mars
+2014 | Happy | Pharrell Williams
+2014 | Shake It Off | Taylor Swift
+2014 | Blank Space | Taylor Swift
+2014 | Fancy | Iggy Azalea ft. Charli XCX | Iggy Azalea
+2014 | Problem | Ariana Grande ft. Iggy Azalea | Ariana Grande
+2014 | Bang Bang | Jessie J, Ariana Grande & Nicki Minaj | Jessie J
+2014 | Break Free | Ariana Grande ft. Zedd | Ariana Grande
+2014 | Rude | MAGIC!
+2014 | Stay With Me | Sam Smith
+2014 | Chandelier | Sia
+2014 | Uptown Funk | Mark Ronson ft. Bruno Mars | Mark Ronson
+2014 | Thinking Out Loud | Ed Sheeran
+2014 | Sing | Ed Sheeran
+2014 | Take Me to Church | Hozier
+2014 | Turn Down for What | DJ Snake & Lil Jon | DJ Snake
+2014 | Summer | Calvin Harris
+2014 | Am I Wrong | Nico & Vinz
+2014 | Maps | Maroon 5
+2014 | Animals | Maroon 5
+2014 | Budapest | George Ezra
+2014 | Habits (Stay High) | Tove Lo
+2014 | Latch | Disclosure ft. Sam Smith | Disclosure | 1440862129
+2014 | Riptide | Vance Joy
+2014 | Shut Up and Dance | Walk the Moon
+2014 | Centuries | Fall Out Boy
+2014 | Steal My Girl | One Direction
+2014 | Boom Clap | Charli XCX
+2014 | Prayer in C (Robin Schulz Remix) | Lilly Wood & The Prick and Robin Schulz | Robin Schulz
+2014 | Rather Be | Clean Bandit ft. Jess Glynne | Clean Bandit
+2014 | Geronimo | Sheppard
+2014 | Jealous | Nick Jonas
+2014 | Love Me Harder | Ariana Grande & The Weeknd | Ariana Grande
+2014 | Black Widow | Iggy Azalea ft. Rita Ora | Iggy Azalea
+2015 | See You Again | Wiz Khalifa ft. Charlie Puth | Wiz Khalifa
+2015 | Sorry | Justin Bieber
+2015 | What Do You Mean? | Justin Bieber
+2015 | Love Yourself | Justin Bieber
+2015 | Hello | Adele
+2015 | Can't Feel My Face | The Weeknd
+2015 | The Hills | The Weeknd
+2015 | Cheerleader (Felix Jaehn Remix) | OMI | OMI
+2015 | Lean On | Major Lazer & DJ Snake ft. MØ | Major Lazer
+2015 | Where Are Ü Now | Jack Ü ft. Justin Bieber | Skrillex
+2015 | Hotline Bling | Drake
+2015 | Watch Me (Whip / Nae Nae) | Silentó
+2015 | Bad Blood | Taylor Swift ft. Kendrick Lamar | Taylor Swift
+2015 | Style | Taylor Swift
+2015 | Photograph | Ed Sheeran
+2015 | Sugar | Maroon 5
+2015 | Love Me Like You Do | Ellie Goulding
+2015 | Cool for the Summer | Demi Lovato
+2015 | Want to Want Me | Jason Derulo
+2015 | Worth It | Fifth Harmony ft. Kid Ink | Fifth Harmony
+2015 | Stitches | Shawn Mendes
+2015 | Fight Song | Rachel Platten
+2015 | Renegades | X Ambassadors
+2015 | Stressed Out | twenty one pilots
+2015 | Drag Me Down | One Direction
+2015 | Downtown | Macklemore & Ryan Lewis | Macklemore
+2015 | Earned It | The Weeknd
+2015 | Good for You | Selena Gomez
+2015 | Same Old Love | Selena Gomez
+2015 | Roses | The Chainsmokers ft. ROZES | The Chainsmokers
+2015 | Firestone | Kygo ft. Conrad Sewell | Kygo
+2015 | Marvin Gaye | Charlie Puth ft. Meghan Trainor | Charlie Puth
+2015 | Uma Thurman | Fall Out Boy
+2015 | Lush Life | Zara Larsson
+2015 | Here | Alessia Cara
+2015 | Hey Mama | David Guetta ft. Nicki Minaj, Bebe Rexha & Afrojack | David Guetta
+2016 | One Dance | Drake ft. Wizkid & Kyla | Drake
+2016 | Closer | The Chainsmokers ft. Halsey | The Chainsmokers
+2016 | Don't Let Me Down | The Chainsmokers ft. Daya | The Chainsmokers
+2016 | Cheap Thrills | Sia
+2016 | Work | Rihanna ft. Drake | Rihanna
+2016 | Can't Stop the Feeling! | Justin Timberlake
+2016 | This Is What You Came For | Calvin Harris ft. Rihanna | Calvin Harris
+2016 | Treat You Better | Shawn Mendes
+2016 | Starboy | The Weeknd ft. Daft Punk | The Weeknd
+2016 | 7 Years | Lukas Graham
+2016 | Send My Love (To Your New Lover) | Adele
+2016 | Cake by the Ocean | DNCE
+2016 | Into You | Ariana Grande
+2016 | Side to Side | Ariana Grande ft. Nicki Minaj | Ariana Grande
+2016 | Dangerous Woman | Ariana Grande
+2016 | Heathens | twenty one pilots
+2016 | Ride | twenty one pilots
+2016 | Let Me Love You | DJ Snake ft. Justin Bieber | DJ Snake
+2016 | Cold Water | Major Lazer ft. Justin Bieber & MØ | Major Lazer
+2016 | Hymn for the Weekend | Coldplay
+2016 | Pillowtalk | ZAYN
+2016 | Me Too | Meghan Trainor
+2016 | In the Name of Love | Martin Garrix & Bebe Rexha | Martin Garrix
+2016 | Faded | Alan Walker
+2016 | Rockabye | Clean Bandit ft. Sean Paul & Anne-Marie | Clean Bandit
+2016 | Love on the Brain | Rihanna
+2016 | Scars to Your Beautiful | Alessia Cara
+2016 | Hands to Myself | Selena Gomez
+2016 | Sit Still, Look Pretty | Daya
+2016 | Juju on That Beat (TZ Anthem) | Zay Hilfigerrr & Zayion McCall | Zay Hilfigerrr
+2016 | Gold | Kiiara
+2016 | 24K Magic | Bruno Mars
+2016 | Black Beatles | Rae Sremmurd ft. Gucci Mane | Rae Sremmurd
+2016 | Just Like Fire | P!nk
+2017 | Shape of You | Ed Sheeran
+2017 | Perfect | Ed Sheeran
+2017 | Castle on the Hill | Ed Sheeran
+2017 | Despacito (Remix) | Luis Fonsi & Daddy Yankee ft. Justin Bieber | Luis Fonsi
+2017 | That's What I Like | Bruno Mars
+2017 | Something Just Like This | The Chainsmokers & Coldplay | The Chainsmokers
+2017 | Believer | Imagine Dragons
+2017 | Thunder | Imagine Dragons
+2017 | Look What You Made Me Do | Taylor Swift
+2017 | Attention | Charlie Puth
+2017 | New Rules | Dua Lipa
+2017 | Havana | Camila Cabello ft. Young Thug | Camila Cabello
+2017 | Stay | Zedd & Alessia Cara | Zedd | 1445043157
+2017 | Feel It Still | Portugal. The Man
+2017 | Unforgettable | French Montana ft. Swae Lee | French Montana
+2017 | Wild Thoughts | DJ Khaled ft. Rihanna & Bryson Tiller | DJ Khaled
+2017 | I'm the One | DJ Khaled ft. Justin Bieber, Quavo, Chance the Rapper & Lil Wayne | DJ Khaled
+2017 | Slow Hands | Niall Horan
+2017 | Strip That Down | Liam Payne ft. Quavo | Liam Payne
+2017 | There's Nothing Holdin' Me Back | Shawn Mendes
+2017 | Too Good at Goodbyes | Sam Smith
+2017 | Green Light | Lorde
+2017 | Sorry Not Sorry | Demi Lovato
+2017 | Issues | Julia Michaels
+2017 | Paris | The Chainsmokers
+2017 | It Ain't Me | Kygo & Selena Gomez | Kygo
+2017 | Bad Liar | Selena Gomez
+2017 | Malibu | Miley Cyrus
+2017 | Mi Gente | J Balvin & Willy William | J Balvin
+2017 | Sign of the Times | Harry Styles
+2017 | Silence | Marshmello ft. Khalid | Marshmello
+2017 | Wolves | Selena Gomez & Marshmello | Selena Gomez
+2017 | Praying | Kesha
+2017 | What Lovers Do | Maroon 5 ft. SZA | Maroon 5
+2017 | Swalla | Jason Derulo ft. Nicki Minaj & Ty Dolla $ign | Jason Derulo
+2017 | 1-800-273-8255 | Logic ft. Alessia Cara & Khalid | Logic
+2017 | Friends | Justin Bieber & BloodPop® | Justin Bieber
+2017 | Scared to Be Lonely | Martin Garrix & Dua Lipa | Martin Garrix
+2018 | God's Plan | Drake
+2018 | In My Feelings | Drake
+2018 | Nice for What | Drake
+2018 | thank u, next | Ariana Grande
+2018 | no tears left to cry | Ariana Grande
+2018 | Girls Like You | Maroon 5 ft. Cardi B | Maroon 5
+2018 | Shallow | Lady Gaga & Bradley Cooper | Lady Gaga
+2018 | Happier | Marshmello & Bastille | Marshmello
+2018 | High Hopes | Panic! at the Disco
+2018 | Natural | Imagine Dragons
+2018 | Meant to Be | Bebe Rexha ft. Florida Georgia Line | Bebe Rexha
+2018 | Psycho | Post Malone ft. Ty Dolla $ign | Post Malone
+2018 | Better Now | Post Malone
+2018 | I Like It | Cardi B, Bad Bunny & J Balvin | Cardi B
+2018 | The Middle | Zedd, Maren Morris & Grey | Zedd
+2018 | Delicate | Taylor Swift
+2018 | One Kiss | Calvin Harris & Dua Lipa | Calvin Harris
+2018 | IDGAF | Dua Lipa
+2018 | Eastside | benny blanco, Halsey & Khalid | benny blanco
+2018 | Youngblood | 5 Seconds of Summer
+2018 | Never Be the Same | Camila Cabello
+2018 | Sunflower | Post Malone & Swae Lee | Post Malone
+2018 | This Is Me | Keala Settle
+2018 | 2002 | Anne-Marie
+2018 | Without Me | Halsey
+2018 | Boo'd Up | Ella Mai
+2018 | Shotgun | George Ezra
+2018 | Dura | Daddy Yankee
+2018 | Back to You | Selena Gomez
+2018 | Sweet but Psycho | Ava Max
+2019 | Old Town Road (Remix) | Lil Nas X ft. Billy Ray Cyrus | Lil Nas X
+2019 | bad guy | Billie Eilish
+2019 | Señorita | Shawn Mendes & Camila Cabello | Shawn Mendes
+2019 | Truth Hurts | Lizzo
+2019 | Good as Hell | Lizzo
+2019 | Juice | Lizzo
+2019 | Sucker | Jonas Brothers
+2019 | 7 rings | Ariana Grande
+2019 | Someone You Loved | Lewis Capaldi
+2019 | Dance Monkey | Tones and I
+2019 | Circles | Post Malone
+2019 | Wow. | Post Malone
+2019 | ME! | Taylor Swift ft. Brendon Urie | Taylor Swift
+2019 | You Need to Calm Down | Taylor Swift
+2019 | Memories | Maroon 5
+2019 | Talk | Khalid
+2019 | Panini | Lil Nas X
+2019 | Don't Start Now | Dua Lipa
+2019 | Blinding Lights | The Weeknd
+2019 | Lose You to Love Me | Selena Gomez
+2019 | Beautiful People | Ed Sheeran ft. Khalid | Ed Sheeran
+2019 | I Don't Care | Ed Sheeran & Justin Bieber | Ed Sheeran
+2019 | Never Really Over | Katy Perry
+2019 | Boy With Luv | BTS ft. Halsey | BTS
+2019 | 10,000 Hours | Dan + Shay & Justin Bieber | Dan + Shay
+2019 | Graveyard | Halsey
+2019 | Con Calma | Daddy Yankee ft. Snow | Daddy Yankee
+2019 | Adore You | Harry Styles
+2019 | Watermelon Sugar | Harry Styles
+2019 | Higher Love | Kygo & Whitney Houston | Kygo
+2019 | Hey Look Ma, I Made It | Panic! at the Disco
+2019 | Ritmo (Bad Boys for Life) | Black Eyed Peas & J Balvin | Black Eyed Peas
+2019 | everything i wanted | Billie Eilish
+2019 | Before You Go | Lewis Capaldi
+2019 | South of the Border | Ed Sheeran ft. Camila Cabello & Cardi B | Ed Sheeran
