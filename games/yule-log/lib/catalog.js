@@ -63,7 +63,7 @@ const ITEMS = [
   {
     id: 'gingerbread', name: 'Gingerbread Man', tier: 2, cost: 4, reward: 7, ship: 5, burn: 8, fx: 'scream',
     blurb: 'Fresh from the oven. Has opinions about going back in.',
-    lines: ['{p} burned a gingerbread man. He was not quiet about it.', '"NOT THE GUMDROP BUTTONS" — a gingerbread man, moments ago', 'Run, run, as fast as you... no, he\'s in the fire. {p} did that.'],
+    lines: ['{p} burned a gingerbread man. He was not quiet about it.', 'A gingerbread man, moments ago: "NOT THE GUMDROP BUTTONS"', 'Run, run, as fast as you... no, he\'s in the fire. {p} did that.'],
   },
   {
     id: 'snowglobe', name: 'Snow Globe', tier: 2, cost: 5, reward: 8, ship: 6, burn: 6, fx: 'steam',

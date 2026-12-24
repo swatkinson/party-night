@@ -1,4 +1,4 @@
-// Burn After Unwrapping — the TV: a fireplace that's always on. The server sends the room's state
+// Burn After Unwrapping, the TV: a fireplace that's always on. The server sends the room's state
 // ('state') and things that happened ('fx'); this page only draws them. Everything is on one canvas
 // on a 1600×900 stage, with the text (stockings, banners, the ticker) as HTML on top.
 (() => {
@@ -643,7 +643,11 @@
   ];
   let tickQueue = [];
   let tickTimer = 0;
-  function ticker(line, urgent) { if (urgent) tickQueue.unshift(line); else tickQueue.push(line); if (!tickTimer) nextTick(); }
+  function ticker(line, urgent) {
+    if (urgent) tickQueue.unshift(line); else tickQueue.push(line);
+    tickQueue.length = Math.min(tickQueue.length, 4); // a busy room shows the newest lines, not a backlog
+    if (!tickTimer) nextTick();
+  }
   function nextTick() {
     const up = Math.floor((Date.now() - startedAt) / 60000);
     const line = tickQueue.shift() || (Math.random() < 0.25 ? `This fireplace has been burning for ${up < 60 ? up + ' minute' + (up === 1 ? '' : 's') : Math.floor(up / 60) + ' h ' + (up % 60) + ' min'}.` : pick(FILLER));

@@ -1,4 +1,4 @@
-// Burn After Unwrapping — tests. The rules are tested on the engine with a fake clock; the room wiring
+// Burn After Unwrapping, tests. The rules are tested on the engine with a fake clock; the room wiring
 // (VIP, reconnects, the TV's events, separate rooms) is tested over Socket.IO.
 const test = require('node:test');
 const assert = require('node:assert');
@@ -168,10 +168,12 @@ test('yule-log: over sockets, the TV sees throws, only the VIP changes settings,
   const b = await join(code);
 
   const { id: aId } = await a.call('join', { name: 'Ana' });
+  assert.strictEqual((await a.call('join', { name: 'Ann' })).id, aId, 'a double tap on Join keeps one player');
   await b.call('join', { name: 'Ben' });
   assert.ok((await b.call('settings', { showJoin: false })).error, 'only the VIP');
   assert.ok((await a.call('settings', { showJoin: false })).ok);
-  await tv.next('state', (s) => s.showJoin === false && s.players.length === 2);
+  const tvState = await tv.next('state', (s) => s.showJoin === false && s.players.length === 2);
+  assert.ok(!JSON.stringify(tvState).includes(aId), 'the TV view never carries a player\'s rejoin id');
 
   const bought = await a.call('buy', { item: 'letter', text: 'Dear Santa, a pony' });
   assert.ok(bought.uid);
@@ -179,10 +181,13 @@ test('yule-log: over sockets, the TV sees throws, only the VIP changes settings,
   const bView = await b.next('state', (s) => s.me && s.me.name === 'Ben');
   assert.ok(!JSON.stringify(bView).includes('pony'));
 
+  // The letter waits for Santa's verdict; with no Jev key that's at once
+  await a.next('state', (s) => s.mailbox?.some((m) => m.uid === bought.uid && m.arrivesIn === 0));
   const fx = tv.next('fx', (e) => e.type === 'throw');
   assert.ok((await a.call('burn', { uid: bought.uid, x: 0.2, power: 0.8 })).ok);
   const thrown = await fx;
   assert.strictEqual(thrown.item, 'letter');
+  assert.ok(['nice', 'naughty'].includes(thrown.verdict));
   assert.strictEqual(thrown.text, 'Dear Santa, a pony');
   assert.strictEqual(thrown.by, 'Ana');
   const coal = C.START_COAL - 1 + 3;
@@ -196,6 +201,7 @@ test('yule-log: over sockets, the TV sees throws, only the VIP changes settings,
   const back = await a2.next('state', (s) => s.me && s.me.name === 'Ana');
   assert.strictEqual(back.me.coal, coal - 1);
   assert.deepStrictEqual(back.mailbox.map((m) => m.uid), [again.uid]);
+  await a2.next('state', (s) => s.mailbox?.some((m) => m.uid === again.uid && m.arrivesIn === 0));
   assert.ok((await a2.call('burn', { uid: again.uid })).ok);
 });
 
@@ -209,7 +215,8 @@ test('yule-log: two rooms keep separate fires', async (t) => {
   await tv2.call('tv:hello');
   await p1.call('join', { name: 'Ana' });
   const { uid } = await p1.call('buy', { item: 'letter', text: 'hi' });
-  await p1.call('burn', { uid });
+  await p1.next('state', (s) => s.mailbox?.some((m) => m.uid === uid && m.arrivesIn === 0));
+  assert.ok((await p1.call('burn', { uid })).ok);
   const s2 = await tv2.next('state');
   assert.strictEqual(s2.burned, 0);
   assert.strictEqual(s2.players.length, 0);
@@ -239,4 +246,38 @@ test('yule-log: Santa stamps letters naughty or nice, with Jev or without it', a
   const r2 = e.buy(id, { item: 'letter', text: 'I want revenge on my boss!!!' });
   assert.strictEqual(e.burn(id, { uid: r2.uid }).events[0].verdict, 'naughty', 'unjudged letters use the fallback');
   e.setVerdict(id, r2.uid, 'nice'); // already burned: ignored, no crash
+});
+
+test('yule-log: people who left long ago give up their name and stocking, but not right away', () => {
+  const e = clockEngine();
+  const ana = e.join({ name: 'Ana' }).id;
+  e.disconnect(ana);
+  assert.strictEqual(e.join({ name: 'ana' }).error, 'Someone already has that name', 'a locked phone keeps its name for a while');
+  e.advance(181);
+  const newAna = e.join({ name: 'Ana' }).id;
+  assert.ok(newAna && newAna !== ana, 'the name is free again');
+  assert.ok(!e.player(ana));
+
+  const ids = [newAna];
+  for (let i = 1; i < 12; i++) ids.push(e.join({ name: 'P' + i }).id);
+  assert.match(e.join({ name: 'Late' }).error, /full/);
+  e.disconnect(ids[3]);
+  assert.match(e.join({ name: 'Late' }).error, /full/, 'someone who just dropped keeps their stocking');
+  e.advance(181);
+  assert.ok(e.join({ name: 'Late' }).id, 'a stale stocking makes room');
+  assert.ok(!e.player(ids[3]));
+  assert.strictEqual(e.state.players.length, 12);
+});
+
+test('yule-log: a letter waits for Santa, and his verdict lets it through early', () => {
+  const e = clockEngine();
+  const id = e.join({ name: 'Ana' }).id;
+  const r = e.buy(id, { item: 'letter', text: 'a pony please', judged: true });
+  assert.strictEqual(e.burn(id, { uid: r.uid }).error, 'Still on its way');
+  e.setVerdict(id, r.uid, 'naughty');
+  const ev = e.burn(id, { uid: r.uid }).events[0];
+  assert.strictEqual(ev.verdict, 'naughty');
+  const r2 = e.buy(id, { item: 'letter', text: 'x', judged: true });
+  e.advance(3);
+  assert.ok(e.burn(id, { uid: r2.uid }).ok, 'a slow verdict never holds a letter for long');
 });

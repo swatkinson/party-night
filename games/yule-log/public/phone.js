@@ -1,4 +1,4 @@
-// Burn After Unwrapping — the phone. Buy things from the catalog, wait for the reindeer to deliver
+// Burn After Unwrapping, the phone. Buy things from the catalog, wait for the reindeer to deliver
 // them, then flick them up off the screen and into the fire on the TV.
 (() => {
   const app = document.getElementById('app');
@@ -12,10 +12,17 @@
   let state = null;
   let stateAt = 0;
   let error = '';
-  const ui = { tab: 'hearth', item: null, sel: null, busy: false };
+  const ui = { tab: 'hearth', item: null, sel: null, busy: false, err: '' };
   const compose = { strokes: [], ink: 0, w: 2, text: '' };
 
-  const send = (event, data) => new Promise((res) => socket.emit(event, data, (r) => { res(r || {}); }));
+  // Buying and burning ignore a second tap until the first one is answered
+  let inFlight = false;
+  const send = (event, data) => {
+    const guarded = event === 'buy' || event === 'burn';
+    if (guarded && inFlight) return Promise.resolve({ skip: true });
+    if (guarded) inFlight = true;
+    return new Promise((res) => socket.emit(event, data, (r) => { if (guarded) inFlight = false; res(r || {}); }));
+  };
   const buzz = (ms) => { try { navigator.vibrate?.(ms); } catch { /* not supported */ } };
 
   socket.on('connect', () => { if (myId) send('join', { id: myId }).then((r) => { if (r.error || !r.id) { myId = null; render(); } }); });
@@ -75,7 +82,7 @@
     const n = ready().length;
     document.getElementById('tabs').innerHTML = [['hearth', 'Fireplace', n], ['catalog', 'Catalog', 0], ['combos', 'Combos', 0]]
       .map(([k, label, c]) => `<button class="tab ${ui.tab === k ? 'on' : ''}" data-tab="${k}">${label}${c ? `<span class="n">${c}</span>` : ''}</button>`).join('');
-    for (const b of document.querySelectorAll('[data-tab]')) b.onclick = () => { ui.tab = b.dataset.tab; ui.item = null; ui.busy = false; renderTop(); renderPage(); };
+    for (const b of document.querySelectorAll('[data-tab]')) b.onclick = () => { ui.tab = b.dataset.tab; ui.item = null; ui.err = ''; ui.busy = false; renderTop(); renderPage(); };
   }
 
   function renderPage() {
@@ -100,7 +107,7 @@
             <div class="meta"><span class="price"><i class="lump"></i>${c.cost}</span><span>${c.ship ? `${c.ship}s by reindeer` : c.custom === 'drawing' ? 'Draw it now' : 'Write it now'}</span></div></button>`)).join('')}</div>
       ${next ? `<div class="unlock"><b>Page ${next.tier} unlocks</b> when the room finds ${next.combos} combos (${next.haveCombos} so far) or burns ${next.burned} things (${next.haveBurned} so far).</div>` : ''}`;
     for (const c of page.querySelectorAll('canvas[data-icon]')) icon(c, c.dataset.icon);
-    for (const b of page.querySelectorAll('[data-i]')) b.onclick = () => { ui.item = catalog[Number(b.dataset.i)].id; renderPage(); window.scrollTo(0, 0); };
+    for (const b of page.querySelectorAll('[data-i]')) b.onclick = () => { ui.err = ''; ui.item = catalog[Number(b.dataset.i)].id; renderPage(); window.scrollTo(0, 0); };
   }
 
   function renderDetail(page) {
@@ -114,13 +121,15 @@
     page.innerHTML = `<div class="detail"><button class="btn alt" id="back">Back to the catalog</button><canvas id="big"></canvas>
       <h2>${esc(c.name)}</h2><div class="blurb">${esc(c.blurb)}</div>
       <div class="stats"><span>Costs ${c.cost} coal</span><span>Burns for ${c.reward} coal</span><span>${c.ship}s shipping</span></div>
-      <p class="err" id="err"></p>
+      <p class="err" id="err">${esc(ui.err)}</p>
       <button class="btn" id="buy" ${afford && !full ? '' : 'disabled'}>${full ? 'Mailbox full' : afford ? `Buy for ${c.cost} coal` : 'Not enough coal'}</button></div>`;
     icon(document.getElementById('big'), c.id);
-    document.getElementById('back').onclick = () => { ui.item = null; renderPage(); };
+    document.getElementById('back').onclick = () => { ui.err = ''; ui.item = null; renderPage(); };
     document.getElementById('buy').onclick = async () => {
       const r = await send('buy', { item: c.id });
-      if (r.error) { document.getElementById('err').textContent = r.error; return; }
+      if (r.skip) return;
+      if (r.error) { ui.err = r.error; document.getElementById('err').textContent = r.error; return; }
+      ui.err = '';
       buzz(20);
       toast('Ordered!', `${c.name} is on its way. ${c.ship}s by reindeer.`);
     };
@@ -131,16 +140,18 @@
     page.innerHTML = `<div class="detail compose"><button class="btn alt" id="back">Back to the catalog</button>
       <h2>Letter to Santa</h2><div class="blurb">${esc(c.blurb)}</div>
       <textarea id="txt" maxlength="140" placeholder="Dear Santa, this year I would like..."></textarea>
-      <div class="note" id="left"></div><p class="err" id="err"></p>
+      <div class="note" id="left"></div><p class="err" id="err">${esc(ui.err)}</p>
       <button class="btn" id="go" ${can ? '' : 'disabled'}>Seal it (${c.cost} coal)</button></div>`;
     const ta = document.getElementById('txt');
     ta.value = compose.text;
     const left = () => { document.getElementById('left').textContent = `${140 - ta.value.length} letters left`; };
     ta.oninput = () => { compose.text = ta.value; left(); }; left();
-    document.getElementById('back').onclick = () => { ui.item = null; ui.busy = false; renderPage(); };
+    document.getElementById('back').onclick = () => { ui.err = ''; ui.item = null; ui.busy = false; renderPage(); };
     document.getElementById('go').onclick = async () => {
       const r = await send('buy', { item: 'letter', text: ta.value });
-      if (r.error) { document.getElementById('err').textContent = r.error; return; }
+      if (r.skip) return;
+      if (r.error) { ui.err = r.error; document.getElementById('err').textContent = r.error; return; }
+      ui.err = '';
       compose.text = ''; ui.item = null; ui.busy = false; ui.tab = 'hearth'; ui.sel = r.uid;
       renderTop(); renderPage();
     };
@@ -153,7 +164,7 @@
       <canvas class="pad" id="pad"></canvas>
       <div class="inks">${INKS.map((k, i) => `<button class="ink ${compose.ink === i ? 'on' : ''}" data-ink="${i}" style="background:${k}"></button>`).join('')}
         <span class="sp"></span><button class="tool" id="size">${['', 'Thin', 'Medium', 'Thick'][compose.w]}</button><button class="tool" id="undo">Undo</button></div>
-      <p class="err" id="err"></p>
+      <p class="err" id="err">${esc(ui.err)}</p>
       <button class="btn" id="go" ${can ? '' : 'disabled'}>Done (${c.cost} coal)</button></div>`;
     const pad = document.getElementById('pad');
     const ctx = pad.getContext('2d');
@@ -171,7 +182,8 @@
     size();
     let cur = null;
     const pt = (e) => { const r = pad.getBoundingClientRect(); return [Math.round(clamp((e.clientX - r.left) / r.width, 0, 1) * 1000), Math.round(clamp((e.clientY - r.top) / r.height, 0, 1) * 1000)]; };
-    pad.onpointerdown = (e) => { if (total() > 2350) return; pad.setPointerCapture(e.pointerId); cur = { c: compose.ink, w: compose.w, p: pt(e) }; compose.strokes.push(cur); draw(); };
+    // The server keeps 120 strokes and about 2,400 points
+    pad.onpointerdown = (e) => { if (total() > 2350 || compose.strokes.length >= 120) return; pad.setPointerCapture(e.pointerId); cur = { c: compose.ink, w: compose.w, p: pt(e) }; compose.strokes.push(cur); draw(); };
     pad.onpointermove = (e) => {
       if (!cur || total() > 2390) return;
       const [x, y] = pt(e); const n = cur.p.length;
@@ -181,10 +193,12 @@
     for (const b of page.querySelectorAll('[data-ink]')) b.onclick = () => { compose.ink = Number(b.dataset.ink); page.querySelectorAll('.ink').forEach((x) => x.classList.toggle('on', x === b)); };
     document.getElementById('size').onclick = (e) => { compose.w = compose.w % 3 + 1; e.target.textContent = ['', 'Thin', 'Medium', 'Thick'][compose.w]; };
     document.getElementById('undo').onclick = () => { compose.strokes.pop(); draw(); };
-    document.getElementById('back').onclick = () => { ui.item = null; ui.busy = false; renderPage(); };
+    document.getElementById('back').onclick = () => { ui.err = ''; ui.item = null; ui.busy = false; renderPage(); };
     document.getElementById('go').onclick = async () => {
       const r = await send('buy', { item: 'doodle', drawing: compose.strokes });
-      if (r.error) { document.getElementById('err').textContent = r.error; return; }
+      if (r.skip) return;
+      if (r.error) { ui.err = r.error; document.getElementById('err').textContent = r.error; return; }
+      ui.err = '';
       compose.strokes = []; ui.item = null; ui.busy = false; ui.tab = 'hearth'; ui.sel = r.uid;
       renderTop(); renderPage();
     };
@@ -205,7 +219,7 @@
       const it = state.catalog.find((c) => c.id === m.item);
       const eta = etaOf(m);
       slots.push(`<button class="slot ${m.uid === ui.sel ? 'sel' : ''}" data-uid="${m.uid}"><canvas data-icon="${m.item}" data-uidc="${m.uid}"></canvas><div class="lb">${esc(it?.name || m.item)}</div>
-        ${eta > 0 ? `<div class="eta" data-eta="${m.uid}">Reindeer<b>${Math.ceil(eta / 1000)}s</b></div>` : ''}</button>`);
+        ${eta > 0 ? `<div class="eta" data-eta="${m.uid}">${m.item === 'letter' ? 'Santa is reading' : 'Reindeer'}<b>${Math.ceil(eta / 1000)}s</b></div>` : ''}</button>`);
     }
     page.innerHTML = `<div class="hearth">
       <div class="throwzone" id="zone"><div class="flames"></div>
@@ -266,6 +280,7 @@
   }
 
   async function fling(held, x, power, uid) {
+    if (inFlight) return;
     ui.busy = true;
     held.style.transition = 'transform .45s cubic-bezier(.5,0,.9,.6), opacity .45s';
     held.style.transform = `translate(${x * 80}px, -460px) rotate(${x * 90 + 200}deg) scale(.4)`;

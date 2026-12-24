@@ -6,6 +6,8 @@ const { guess } = require('./santa');
 
 const NAME_MAX = 16;
 const MAX_PLAYERS = 12;
+const STALE_MS = 3 * 60 * 1000; // offline this long, a player's name and stocking can go to someone new
+const VERDICT_WAIT_MS = 2800; // a letter waits this long at most for Santa's verdict (lib/santa.js)
 const LETTER_MAX = 140;
 const DRAW_MAX_STROKES = 120;
 const DRAW_MAX_POINTS = 2400;
@@ -38,14 +40,22 @@ function createEngine({ now = Date.now, rng = Math.random } = {}) {
 
   function join({ id, name } = {}) {
     const back = id && player(id);
-    if (back) { back.connected = true; return { id: back.id, back: true }; }
+    if (back) { back.connected = true; back.leftAt = 0; return { id: back.id, back: true }; }
     name = String(name ?? '').replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, NAME_MAX);
     if (!name) return { error: 'Type your name' };
-    if (state.players.length >= MAX_PLAYERS) return { error: 'The mantelpiece is full (12 stockings)' };
-    if (state.players.some((p) => p.name.toLowerCase() === name.toLowerCase())) return { error: 'Someone already has that name' };
+    // The fire runs all night, so people who left a while ago give up their name and their stocking
+    const gone = (p) => !p.connected && now() - p.leftAt >= STALE_MS;
+    const same = state.players.find((p) => p.name.toLowerCase() === name.toLowerCase());
+    if (same && !gone(same)) return { error: 'Someone already has that name' };
+    if (same) state.players.splice(state.players.indexOf(same), 1);
+    if (state.players.length >= MAX_PLAYERS) {
+      const oldest = state.players.filter(gone).sort((a, b) => a.leftAt - b.leftAt)[0];
+      if (!oldest) return { error: 'The mantelpiece is full (12 stockings)' };
+      state.players.splice(state.players.indexOf(oldest), 1);
+    }
     const used = new Set(state.players.map((p) => p.color));
     const p = {
-      id: uid() + uid(), name, connected: true, coal: C.START_COAL, mailbox: [], burned: 0, combos: 0, stokeAt: 0,
+      id: uid() + uid(), pub: uid(), name, connected: true, leftAt: 0, coal: C.START_COAL, mailbox: [], burned: 0, combos: 0, stokeAt: 0,
       color: COLORS.find((c) => !used.has(c)) || pick(COLORS),
     };
     state.players.push(p);
@@ -91,7 +101,9 @@ function createEngine({ now = Date.now, rng = Math.random } = {}) {
     const custom = cleanCustom(item, data);
     if (custom.error) return custom;
     p.coal -= item.cost;
-    const parcel = { uid: uid(), item: item.id, arrivesAt: now() + item.ship * 1000, ...custom };
+    // A letter waits in the mailbox while Santa reads it; setVerdict lets it through early
+    const wait = item.custom === 'text' && data.judged ? VERDICT_WAIT_MS : item.ship * 1000;
+    const parcel = { uid: uid(), item: item.id, arrivesAt: now() + wait, ...custom };
     p.mailbox.push(parcel);
     return { ok: true, uid: parcel.uid, arrivesAt: parcel.arrivesAt };
   }
@@ -155,7 +167,9 @@ function createEngine({ now = Date.now, rng = Math.random } = {}) {
   // Santa's verdict on a letter arrives a moment after it's written (lib/santa.js)
   function setVerdict(id, uid, verdict) {
     const parcel = player(id)?.mailbox.find((m) => m.uid === uid);
-    if (parcel && (verdict === 'nice' || verdict === 'naughty')) parcel.verdict = verdict;
+    if (!parcel) return;
+    if (verdict === 'nice' || verdict === 'naughty') parcel.verdict = verdict;
+    parcel.arrivesAt = Math.min(parcel.arrivesAt, now());
   }
 
   function stoke(id) {
@@ -172,14 +186,15 @@ function createEngine({ now = Date.now, rng = Math.random } = {}) {
     return { ok: true };
   }
 
-  function disconnect(id) { const p = player(id); if (p) p.connected = false; }
+  function disconnect(id) { const p = player(id); if (p) { p.connected = false; p.leftAt = now(); } }
 
   const nextTier = () => C.TIERS.find((r) => r && r.tier === tier() + 1) || null;
 
   function tvView() {
     const t = now();
     return {
-      players: state.players.map((p) => ({ id: p.id, name: p.name, coal: p.coal, connected: p.connected, color: p.color, burned: p.burned })),
+      // pub, not id: the id is a player's key for rejoining, and the TV's view could be read by anyone
+      players: state.players.map((p) => ({ id: p.pub, name: p.name, coal: p.coal, connected: p.connected, color: p.color, burned: p.burned })),
       found: state.found.size, combos: C.COMBOS.length, burned: state.burned, tier: tier(),
       showJoin: state.showJoin, music: state.music, log: state.log.map((l) => l.line),
       // Lets a reloaded TV put back what's still burning

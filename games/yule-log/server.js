@@ -1,4 +1,4 @@
-// Burn After Unwrapping — server. setup(ctx) runs once per room. The rules live in lib/engine.js;
+// Burn After Unwrapping, the server. setup(ctx) runs once per room. The rules live in lib/engine.js;
 // this file wires them to sockets. There's no lobby or rounds: the fireplace is always on, and
 // anyone can join, buy and burn at any time.
 const express = require('express');
@@ -33,7 +33,7 @@ function setup(ctx) {
       queued = false;
       ensureVip();
       for (const s of io.sockets.values()) {
-        if (s.data.tv) s.emit('state', { ...engine.tvView(), room: ctx.room, joinUrl: ctx.publicUrl, vipId });
+        if (s.data.tv) s.emit('state', { ...engine.tvView(), room: ctx.room, joinUrl: ctx.publicUrl, vipId: engine.player(vipId)?.pub || null });
         else if (s.data.playerId) s.emit('state', { ...engine.phoneView(s.data.playerId), isVip: s.data.playerId === vipId });
       }
       schedule();
@@ -74,16 +74,18 @@ function setup(ctx) {
     on('tv:hello', () => { socket.data.tv = true; });
 
     on('join', (d) => {
+      // One player per connection: a double tap on Join doesn't make a second stocking
+      if (engine.player(me())) return { id: me() };
       const r = engine.join(d);
       if (r.id) socket.data.playerId = r.id;
       return r;
     });
     on('buy', (d) => {
       const id = me();
-      const r = engine.buy(id, d);
+      const r = engine.buy(id, { ...d, judged: true });
       // Santa reads letters while they wait in the mailbox, so the verdict is ready when they burn
       const parcel = r.uid && engine.player(id).mailbox.find((m) => m.uid === r.uid);
-      if (parcel?.text) judgeLetter(parcel.text, jev).then((v) => engine.setVerdict(id, r.uid, v));
+      if (parcel?.text) judgeLetter(parcel.text, jev).then((v) => { engine.setVerdict(id, r.uid, v); broadcast(); });
       return r;
     });
     on('burn', (d) => engine.burn(me(), d));
