@@ -9,7 +9,7 @@ Read `CONTEXT.md` for the vocabulary (TV, phone, VIP, room, …) and `docs/adr/`
 ```
 server.js            the hub: discovers games/*, opens rooms, serves the menu and /join
 lib/                 rooms.js (rooms and room codes), qr.js (join QR), games.js (validation), net.js, jev.js (judging text)
-hub/public/          the menu (hero + carousel filtered by tag) and join.html (type a room code), pads.js (controllers) and pads.html (controller check)
+hub/public/          the menu (hero + carousel filtered by tag) and join.html (type a room code), pads.js (controllers) and pads.html (controller check), home-screen icons and manifest.webmanifest
 games/<slug>/        one folder per game: the only place a new game's code goes
 templates/game/      the starter game that `npm run new-game` copies
 test/                hub tests + helpers (startHub, connect) for game tests
