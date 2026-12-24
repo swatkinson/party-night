@@ -13,11 +13,14 @@
 
 <header class="top">
   <a class="brand" href="/" aria-label="Party Night home"><span class="b1">PARTY</span><span class="b2">Night</span></a>
-  <nav class="tabs" role="tablist">
-    <a href="/" class="tab" data-view="home" role="tab">Home</a>
-    <a href="/library" class="tab" data-view="library" role="tab">All games</a>
-  </nav>
-  <div class="clock" id="clock"></div>
+  <div class="top-right">
+    <a class="joinlink" href="/join">Have a room code?</a>
+    <div class="clock" id="clock"></div>
+    <a class="repo" href="https://github.com/swatkinson/party-night" target="_blank" rel="noopener" title="Source code on GitHub" aria-label="Source code on GitHub">
+      <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg>
+      <span>Source</span>
+    </a>
+  </div>
 </header>
 
 <main id="home" class="view">
@@ -29,31 +32,27 @@
       <ul class="chips" id="hChips"></ul>
       <p class="desc" id="hDesc"></p>
       <div class="actions">
-        <a class="btn primary" id="hPlay" data-zone="actions"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>Play on TV</a>
-        <a class="btn" id="hJoin" data-zone="actions">Join on phone</a>
+        <a class="btn primary" id="hPlay"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>Play on TV</a>
+        <a class="btn" id="hJoin">Join as player</a>
       </div>
     </div>
-    <div class="hero-qr" id="hQr" hidden>
-      <img id="hQrImg" alt="">
-      <span>Scan to join from your phone</span>
+    <div class="hero-qr" id="hQr">
+      <img src="/api/join-qr.png" alt="QR code for the join page">
+      <span>Already playing? Scan,<br>then type the room code</span>
     </div>
   </section>
   <section class="shelf" aria-label="Games">
-    <div class="shelf-title">Your games</div>
+    <div class="filters" id="filters" role="tablist" aria-label="Filter games by tag"></div>
     <div class="row" id="row" role="listbox" aria-label="Games"></div>
   </section>
 </main>
 
-<main id="library" class="view" hidden>
-  <h2 class="lib-title">All games <span id="libCount"></span></h2>
-  <div class="grid" id="grid" role="listbox" aria-label="All games"></div>
-</main>
-
 <footer class="hints" id="hints">
   <span><kbd>←</kbd><kbd>→</kbd> Browse</span>
+  <span><kbd>↑</kbd><kbd>↓</kbd> Tags · buttons</span>
   <span><kbd>Enter</kbd><kbd class="pad a">A</kbd> Play</span>
   <span><kbd>J</kbd><kbd class="pad x">X</kbd> Join</span>
-  <span><kbd>L</kbd><kbd class="pad y">Y</kbd> All games</span>
+  <span><kbd>[</kbd><kbd>]</kbd><kbd class="pad lb">LB</kbd><kbd class="pad rb">RB</kbd> Tags</span>
 </footer>
 
 <script src="/menu.js"></script>

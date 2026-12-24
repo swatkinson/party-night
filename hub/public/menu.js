@@ -1,39 +1,55 @@
-// Party Night menu: Big Picture-style home (hero + carousel) and an "All games" library grid.
-// Works with mouse/touch, keyboard (arrows, Enter, Esc, J, L) and gamepads (D-pad/stick, A, B, X, Y, LB/RB).
+// Party Night menu: Big Picture-style hero + one carousel, filtered by tag (including who made it).
+// Works with mouse/touch, keyboard (arrows, Enter, Esc, J, [ ]) and gamepads (D-pad/stick, A, B, X, LB/RB).
 (() => {
   const $ = (id) => document.getElementById(id);
   const esc = (t) => String(t ?? '').replace(/[&<>"']/g, (c) => '&#' + c.charCodeAt(0) + ';');
   const NEW_DAYS = 14;
 
-  let games = [];
-  let view = location.pathname.startsWith('/library') ? 'library' : 'home';
-  let idx = 0; // focused game (home: carousel; library: grid). Index games.length = the "All games" tile
-  let zone = view === 'home' ? 'row' : 'grid'; // row | actions | tabs | grid
+  let all = []; // every game
+  let games = []; // the ones the current filter shows
+  let filters = []; // [{ key, label, author }]
+  let fi = 0; // selected filter
+  let idx = 0; // focused game in the carousel
+  let zone = 'row'; // row | filters | actions
   let act = 0; // focused hero button
-  let tabI = 0;
   let bdFlip = false;
 
   const isNew = (g) => (Date.now() - new Date(g.added + 'T12:00:00').getTime()) / 864e5 < NEW_DAYS;
   const players = (p) => (p[0] === p[1] ? `${p[0]} players` : `${p[0]}–${p[1]} players`);
+  const tagsOf = (g) => [g.by, ...g.tags]; // who made it counts as a tag
+  const norm = (t) => t.toLowerCase();
+
+  // ---------- filters ----------
+  function buildFilters() {
+    const authors = [...new Set(all.map((g) => g.by))].sort();
+    const count = new Map();
+    for (const g of all) for (const t of g.tags) count.set(norm(t), { label: t, n: (count.get(norm(t))?.n || 0) + 1 });
+    const tags = [...count.entries()]
+      .filter(([k]) => !authors.some((a) => norm(a) === k))
+      .sort((a, b) => b[1].n - a[1].n || a[0].localeCompare(b[0]))
+      .map(([key, v]) => ({ key, label: v.label }));
+    filters = [{ key: '', label: 'All games' }, ...authors.map((a) => ({ key: norm(a), label: a, author: true })), ...tags];
+    $('filters').innerHTML = filters.map((f, i) =>
+      `<button class="filter${f.author ? ' author' : ''}" role="tab" tabindex="-1" data-f="${i}">${f.author ? '<span class="by">by</span> ' : ''}${esc(f.label)}</button>`).join('');
+  }
+  function applyFilter(keepSlug) {
+    const f = filters[fi];
+    games = f.key ? all.filter((g) => tagsOf(g).some((t) => norm(t) === f.key)) : all.slice();
+    const at = keepSlug ? games.findIndex((g) => g.slug === keepSlug) : -1;
+    idx = at >= 0 ? at : 0;
+    $('row').innerHTML = games.map((g, i) => `<div class="tile" role="option" tabindex="-1" data-i="${i}" style="--c:${esc(g.accent)}">
+      <div class="cap"><img src="${esc(g.cover)}" alt="" draggable="false"></div><div class="name">${esc(g.title)}</div></div>`).join('');
+    $('row').scrollTo({ left: 0 });
+  }
+  function setFilter(i) {
+    fi = (i + filters.length) % filters.length;
+    applyFilter(games[idx]?.slug);
+    paint();
+    const el = document.querySelector(`.filter[data-f="${fi}"]`);
+    el?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  }
 
   // ---------- render ----------
-  function tile(g, i, where) {
-    return `<div class="tile" role="option" tabindex="-1" data-i="${i}" data-where="${where}" style="--c:${esc(g.accent)}">
-      <div class="cap"><img src="${esc(g.cover)}" alt="" loading="lazy" draggable="false"></div>
-      <div class="name">${esc(g.title)}</div></div>`;
-  }
-  function build() {
-    if (!games.length) {
-      $('row').innerHTML = '<div class="empty">No games yet. Add one in games/&lt;name&gt;/ — see CLAUDE.md.</div>';
-      $('hero').hidden = true;
-      return;
-    }
-    $('row').innerHTML = games.map((g, i) => tile(g, i, 'row')).join('') +
-      `<div class="tile more" role="option" tabindex="-1" data-i="${games.length}" data-where="row"><div class="cap"><span>All games<br>→</span></div><div class="name">Library</div></div>`;
-    $('grid').innerHTML = games.map((g, i) => tile(g, i, 'grid')).join('');
-    $('libCount').textContent = `(${games.length})`;
-  }
-
   function hero(g) {
     document.documentElement.style.setProperty('--accent', g.accent);
     $('hKicker').textContent = `by ${g.by}`;
@@ -41,13 +57,10 @@
     $('hTagline').textContent = g.tagline;
     $('hDesc').textContent = g.description;
     $('hChips').innerHTML = (isNew(g) ? '<li class="new">New</li>' : '') +
+      `<li class="author">${esc(g.by)}</li>` +
       [players(g.players), `~${g.minutes} min`, ...g.tags].map((t) => `<li>${esc(t)}</li>`).join('');
     $('hPlay').href = g.tv;
-    $('hJoin').href = g.phone;
-    $('hQr').hidden = false;
-    $('hQrImg').src = `/api/qr/${g.slug}.png`;
-    $('hQrImg').alt = `QR code to join ${g.title}`;
-    // cross-fade the blurred backdrop
+    $('hJoin').href = g.join;
     const on = bdFlip ? $('bdA') : $('bdB');
     const off = bdFlip ? $('bdB') : $('bdA');
     bdFlip = !bdFlip;
@@ -55,123 +68,87 @@
     on.classList.add('on');
     off.classList.remove('on');
   }
-
+  let shown = null;
   function paint(scroll = true) {
-    $('home').hidden = view !== 'home';
-    $('library').hidden = view !== 'library';
-    document.querySelectorAll('.tab').forEach((t, i) => {
-      t.classList.toggle('on', t.dataset.view === view);
-      t.classList.toggle('focus', zone === 'tabs' && i === tabI);
+    document.querySelectorAll('.filter').forEach((b, i) => {
+      b.classList.toggle('on', i === fi);
+      b.classList.toggle('focus', zone === 'filters' && i === fi);
     });
-    document.querySelectorAll('.tile').forEach((t) => t.classList.remove('focus'));
-    document.querySelectorAll('.btn').forEach((b, i) => b.classList.toggle('focus', zone === 'actions' && i === act));
-    const where = view === 'home' ? 'row' : 'grid';
-    const el = document.querySelector(`.tile[data-where="${where}"][data-i="${idx}"]`);
-    if (el && (zone === 'row' || zone === 'grid')) el.classList.add('focus');
-    if (games[idx] && view === 'home') hero(games[idx]);
+    document.querySelectorAll('.tile').forEach((t, i) => t.classList.toggle('focus', zone === 'row' && i === idx));
+    document.querySelectorAll('.actions .btn').forEach((b, i) => b.classList.toggle('focus', zone === 'actions' && i === act));
+    const g = games[idx];
+    if (g && g !== shown) { hero(g); shown = g; }
+    const el = document.querySelector(`.tile[data-i="${idx}"]`);
     if (el && scroll) {
-      // scroll only the carousel/grid, never the page
-      const box = el.parentElement;
-      if (where === 'row') box.scrollTo({ left: el.offsetLeft - box.clientWidth / 2 + el.offsetWidth / 2, behavior: 'smooth' });
-      else {
-        const sc = $('library');
-        const top = el.offsetTop - sc.offsetTop;
-        if (top < sc.scrollTop || top + el.offsetHeight > sc.scrollTop + sc.clientHeight) sc.scrollTo({ top: top - sc.clientHeight / 3, behavior: 'smooth' });
-      }
+      const box = $('row');
+      box.scrollTo({ left: el.offsetLeft - box.clientWidth / 2 + el.offsetWidth / 2, behavior: 'smooth' });
     }
-    if (games[idx]) history.replaceState(null, '', (view === 'library' ? '/library' : '/') + '#' + games[idx].slug);
+    if (g) history.replaceState(null, '', '/' + (filters[fi].key ? `?tag=${encodeURIComponent(filters[fi].key)}` : '') + '#' + g.slug);
   }
 
   // ---------- actions ----------
-  function go(v, keepIdx = true) {
-    view = v;
-    zone = v === 'home' ? 'row' : 'grid';
-    if (!keepIdx || idx >= games.length) idx = 0;
-    history.pushState(null, '', v === 'library' ? '/library' : '/');
-    paint();
-    window.scrollTo({ top: 0 });
-  }
+  const play = () => games[idx] && (location.href = games[idx].tv);
+  const join = () => games[idx] && (location.href = games[idx].join);
   function activate() {
-    if (zone === 'tabs') return go(tabI === 0 ? 'home' : 'library');
-    if (zone === 'actions') return void (location.href = act === 0 ? games[idx].tv : games[idx].phone);
-    if (idx === games.length) return go('library', false);
-    if (view === 'library') { view = 'home'; zone = 'actions'; act = 0; history.pushState(null, '', '/'); return paint(); }
-    location.href = games[idx].tv;
+    if (zone === 'actions') return act === 0 ? play() : join();
+    if (zone === 'filters') { zone = 'row'; return paint(); }
+    play();
   }
   function back() {
-    if (zone === 'actions' || zone === 'tabs') { zone = view === 'home' ? 'row' : 'grid'; return paint(); }
-    if (view === 'library') go('home');
+    if (zone !== 'row') { zone = 'row'; paint(); } else if (fi !== 0) setFilter(0);
   }
+  const ZONES = ['actions', 'filters', 'row'];
   function move(dx, dy) {
-    if (!games.length) return;
-    if (zone === 'tabs') {
-      if (dx) tabI = Math.max(0, Math.min(1, tabI + dx));
-      if (dy > 0) zone = view === 'home' ? 'actions' : 'grid';
-    } else if (zone === 'actions') {
-      if (dx) act = Math.max(0, Math.min(1, act + dx));
-      if (dy > 0) zone = 'row';
-      if (dy < 0) { zone = 'tabs'; tabI = 0; }
-    } else if (zone === 'row') {
-      if (dx) idx = Math.max(0, Math.min(games.length, idx + dx));
-      if (dy < 0) { if (idx === games.length) idx = games.length - 1; zone = 'actions'; act = 0; }
-    } else if (zone === 'grid') {
-      const tiles = [...document.querySelectorAll('#grid .tile')];
-      const cols = Math.max(1, tiles.filter((t) => t.offsetTop === tiles[0].offsetTop).length);
-      if (dx) idx = Math.max(0, Math.min(games.length - 1, idx + dx));
-      if (dy) {
-        const n = idx + dy * cols;
-        if (n < 0) { zone = 'tabs'; tabI = 1; } else if (n < games.length) idx = n;
-      }
-    }
+    if (!all.length) return;
+    if (dy) { zone = ZONES[Math.max(0, Math.min(2, ZONES.indexOf(zone) + dy))]; act = 0; return paint(); }
+    if (zone === 'filters') return setFilter(fi + dx);
+    if (zone === 'actions') act = Math.max(0, Math.min(1, act + dx));
+    else idx = Math.max(0, Math.min(games.length - 1, idx + dx));
     paint();
   }
 
   // ---------- keyboard ----------
   addEventListener('keydown', (e) => {
     if (e.altKey || e.ctrlKey || e.metaKey) return;
-    const k = e.key;
     const map = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
-    if (map[k]) { e.preventDefault(); usingPad(false); return move(...map[k]); }
-    if (k === 'Enter' || k === ' ') { e.preventDefault(); return activate(); }
-    if (k === 'Escape' || k === 'Backspace') { e.preventDefault(); return back(); }
-    if (k === 'l' || k === 'L') return go(view === 'home' ? 'library' : 'home');
-    if ((k === 'j' || k === 'J') && games[idx]) location.href = games[idx].phone;
+    if (map[e.key]) { e.preventDefault(); usingPad(false); return move(...map[e.key]); }
+    if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); return activate(); }
+    if (e.key === 'Escape' || e.key === 'Backspace') { e.preventDefault(); return back(); }
+    if (e.key === '[') return setFilter(fi - 1);
+    if (e.key === ']') return setFilter(fi + 1);
+    if (e.key === 'j' || e.key === 'J') join();
   });
 
   // ---------- mouse / touch ----------
+  const hover = () => matchMedia('(hover: hover)').matches;
   document.addEventListener('mouseover', (e) => {
     const t = e.target.closest('.tile');
-    if (!t || +t.dataset.i === idx && (zone === 'row' || zone === 'grid')) return;
-    if (matchMedia('(hover: hover)').matches) { idx = +t.dataset.i; zone = t.dataset.where; paint(false); }
+    if (!t || !hover() || (zone === 'row' && +t.dataset.i === idx)) return;
+    idx = +t.dataset.i; zone = 'row'; paint(false);
   });
   document.addEventListener('click', (e) => {
+    const f = e.target.closest('.filter');
+    if (f) { zone = 'row'; return setFilter(+f.dataset.f); }
     const t = e.target.closest('.tile');
-    if (t) {
-      const i = +t.dataset.i;
-      if (i === games.length) return go('library', false);
-      const again = i === idx && zone === t.dataset.where;
-      idx = i;
-      zone = t.dataset.where;
-      if (view === 'library' || !matchMedia('(hover: hover)').matches) {
-        // library or touch: open the game's page (hero) rather than launching it
-        view = 'home'; zone = 'row'; history.pushState(null, '', '/');
-        paint(false);
-        return window.scrollTo({ top: 0, behavior: 'smooth' });
-      }
-      return again ? activate() : paint(false);
-    }
-    const tab = e.target.closest('.tab');
-    if (tab) { e.preventDefault(); go(tab.dataset.view); }
+    if (!t) return;
+    const i = +t.dataset.i;
+    const again = i === idx && zone === 'row';
+    idx = i; zone = 'row';
+    if (!hover()) { paint(false); return window.scrollTo({ top: 0, behavior: 'smooth' }); } // touch: show its details
+    again ? play() : paint(false);
   });
-  addEventListener('popstate', () => { view = location.pathname.startsWith('/library') ? 'library' : 'home'; zone = view === 'home' ? 'row' : 'grid'; paint(false); });
   addEventListener('mousemove', () => usingPad(false));
 
   // ---------- gamepad ----------
   function usingPad(on) { document.body.classList.toggle('gamepad', on); document.body.classList.toggle('pointer-off', on); }
-  const held = {}; // button/direction → next repeat time
+  const held = {};
   function press(key, now, fn, repeat) {
     if (held[key] === undefined) { held[key] = now + 380; usingPad(true); fn(); } else if (repeat && now >= held[key]) { held[key] = now + 120; fn(); }
   }
+  const acts = {
+    L: () => move(-1, 0), R: () => move(1, 0), U: () => move(0, -1), D: () => move(0, 1),
+    A: activate, B: back, X: join, LB: () => setFilter(fi - 1), RB: () => setFilter(fi + 1),
+  };
   function poll(now) {
     const pads = navigator.getGamepads ? [...navigator.getGamepads()].filter(Boolean) : [];
     const down = new Set();
@@ -182,14 +159,9 @@
       if (b(15) || ax > 0.5) down.add('R');
       if (b(12) || ay < -0.5) down.add('U');
       if (b(13) || ay > 0.5) down.add('D');
-      [[0, 'A'], [1, 'B'], [2, 'X'], [3, 'Y'], [4, 'LB'], [5, 'RB'], [9, 'Y']].forEach(([i, n]) => b(i) && down.add(n));
+      [[0, 'A'], [1, 'B'], [2, 'X'], [4, 'LB'], [5, 'RB']].forEach(([i, n]) => b(i) && down.add(n));
     }
     for (const k of Object.keys(held)) if (!down.has(k)) delete held[k];
-    const acts = {
-      L: () => move(-1, 0), R: () => move(1, 0), U: () => move(0, -1), D: () => move(0, 1),
-      A: activate, B: back, X: () => games[idx] && (location.href = games[idx].phone),
-      Y: () => go(view === 'home' ? 'library' : 'home'), LB: () => go('home'), RB: () => go('library'),
-    };
     for (const k of down) press(k, now, acts[k], 'LRUD'.includes(k));
     requestAnimationFrame(poll);
   }
@@ -202,11 +174,12 @@
 
   // ---------- load ----------
   fetch('/api/games').then((r) => r.json()).then((list) => {
-    games = list;
-    const want = location.hash.slice(1);
-    const at = games.findIndex((g) => g.slug === want);
-    if (at >= 0) idx = at;
-    build();
+    all = list;
+    if (!all.length) { $('row').innerHTML = '<div class="empty">No games yet. Add one in games/&lt;name&gt;/ (see CLAUDE.md).</div>'; $('hero').hidden = true; return; }
+    buildFilters();
+    const tag = new URLSearchParams(location.search).get('tag');
+    fi = Math.max(0, filters.findIndex((f) => f.key === tag));
+    applyFilter(location.hash.slice(1));
     paint(false);
   });
 })();

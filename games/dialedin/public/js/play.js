@@ -1,6 +1,6 @@
 // Dialed In: phone controller
 (function () {
-  const socket = io({ path: (window.BASE || '') + '/socket.io' });
+  const socket = PARTY.socket(); // this room's channel (party.js is served by the hub)
   const K_ID = 'dialedin:pid', K_NAME = 'dialedin:name';
   let st = null, offset = 0, pid = store.get(K_ID), key = null, view = null, lastPhase = null;
   let ui = { writing: false };

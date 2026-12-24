@@ -22,7 +22,9 @@ header { position: absolute; left: 56px; right: 56px; top: 30px; height: 90px; d
 .qr::after { left: -14px; bottom: -14px; width: 30px; height: 30px; background: var(--tang); clip-path: path('M15 0Q17 13 30 15Q17 17 15 30Q13 17 0 15Q13 13 15 0Z'); animation: twinkle 3s ease-in-out -1.5s infinite; }
 @keyframes twinkle { 0%, 100% { transform: scale(1) rotate(0); } 50% { transform: scale(.7) rotate(45deg); } }
 .scan { font-size: 64px; color: var(--tang); margin-top: 26px; transform: rotate(-3deg); }
-.url { font-size: 36px; font-weight: 600; color: var(--teal); letter-spacing: .04em; margin-top: 4px; }
+.roomcode { font-size: 30px; font-weight: 600; color: var(--muted); letter-spacing: .06em; margin-top: 6px; }
+.roomcode b { font-size: 56px; color: var(--tang); letter-spacing: .14em; margin-left: .2em; vertical-align: -6px; }
+.url { font-size: 24px; font-weight: 600; color: var(--teal); letter-spacing: .02em; margin-top: 2px; }
 .lobby-col .label { margin-bottom: 18px; }
 .roster { display: grid; grid-template-columns: 1fr 1fr; gap: 16px 18px; margin-bottom: 34px; }
 .pcard { background: var(--paper); border-radius: 999px; box-shadow: 0 6px 0 rgba(30, 133, 132, .14); padding: 0 22px 0 16px; height: 70px; display: flex; align-items: center; gap: 16px; font-size: 30px; font-weight: 600; animation: pop .45s cubic-bezier(.3, 1.4, .5, 1) both; }

@@ -1,9 +1,9 @@
-// __TITLE__ — server. The server owns the game state; the TV and the phones only render the view
+// __TITLE__ — server. setup(ctx) runs once per room (each TV that opens the game gets its own room
+// with a 4-letter code), so everything inside it is that room's state. The server owns the game state; the TV and the phones only render the view
 // they're sent and send back what the player did. Start here, then replace the "playing" phase with
 // the real game. See CLAUDE.md for the contract and conventions.
 const express = require('express');
 const path = require('path');
-const { createIo } = require('../../lib/socket');
 const { qrRoute } = require('../../lib/qr');
 
 const MAX_PLAYERS = 10;
@@ -11,10 +11,11 @@ const NAME_MAX = 16;
 
 function setup(ctx) {
   const { router } = ctx;
-  const io = createIo(ctx);
+  const io = ctx.io; // this room's Socket.IO namespace
   const pub = path.join(__dirname, 'public');
 
   router.get('/', (_req, res) => res.sendFile(path.join(pub, 'phone.html')));
+  // The TV shows ctx.publicUrl (it contains the room code) and a QR code for it
   router.get('/tv', (_req, res) => res.sendFile(path.join(pub, 'tv.html')));
   router.get('/qr.png', qrRoute(ctx.publicUrl + '/'));
   router.use(express.static(pub, { index: false }));
@@ -32,7 +33,7 @@ function setup(ctx) {
   };
 
   // Each client gets only what it should see (phones never get other players' secrets)
-  const tvView = () => ({ phase: game.phase, joinUrl: ctx.publicUrl, players: game.players, vipId: game.vipId, taps: game.taps });
+  const tvView = () => ({ phase: game.phase, room: ctx.room, joinUrl: ctx.publicUrl, players: game.players, vipId: game.vipId, taps: game.taps });
   const phoneView = (id) => ({ phase: game.phase, me: player(id), isVip: id === game.vipId, count: game.players.length, taps: game.taps });
 
   let queued = false;
@@ -42,7 +43,7 @@ function setup(ctx) {
     setImmediate(() => {
       queued = false;
       ensureVip();
-      for (const s of io.sockets.sockets.values()) {
+      for (const s of io.sockets.values()) {
         if (s.data.tv) s.emit('state', tvView());
         else if (s.data.playerId) s.emit('state', phoneView(s.data.playerId));
       }
@@ -100,7 +101,7 @@ function setup(ctx) {
 
     socket.on('disconnect', () => {
       const p = me();
-      const still = p && [...io.sockets.sockets.values()].some((s) => s !== socket && s.data.playerId === p.id);
+      const still = p && [...io.sockets.values()].some((s) => s !== socket && s.data.playerId === p.id);
       if (p && !still) {
         p.connected = false;
         // In the lobby, people who leave are removed; mid-game they stay so they can rejoin

@@ -47,13 +47,14 @@ function sse(hub, p) {
 const PHONE = 'a1b2c3d4e5f60718293a4b5c';
 const post = (hub, p, body) => hub.get(p, { method: 'POST', body: typeof body === 'string' ? body : JSON.stringify(body) });
 
-test('carol: pages, fonts and info are served under /carol', async (t) => {
+test('carol: pages, fonts and info are served inside a room', async (t) => {
   const hub = await startHub({ only: ['carol'] });
   t.after(hub.close);
-  for (const p of ['/carol/', '/carol/tv', '/carol/qrcode.js', '/carol/f/abril.woff2']) assert.strictEqual((await hub.get(p)).status, 200, p);
-  const tv = await (await hub.get('/carol/tv')).text();
+  const R = '/carol/' + (await hub.createRoom('carol'));
+  for (const p of ['/', '/tv', '/qrcode.js', '/f/abril.woff2']) assert.strictEqual((await hub.get(R + p)).status, 200, p);
+  const tv = await (await hub.get(R + '/tv')).text();
   assert.doesNotMatch(tv, /(src|href)="\/|url\(\/|fetch\("\/|EventSource\("\//, 'TV page has no root-absolute URLs');
-  const info = await (await hub.get('/carol/info')).json();
+  const info = await (await hub.get(R + '/info')).json();
   assert.strictEqual(info.app, 'carolparty-v3c');
   assert.strictEqual(info.ips.length, 1);
 });
@@ -61,29 +62,45 @@ test('carol: pages, fonts and info are served under /carol', async (t) => {
 test('carol: phone ↔ TV messages, roster, bye and replaced', async (t) => {
   const hub = await startHub({ only: ['carol'] });
   t.after(hub.close);
+  const R = '/carol/' + (await hub.createRoom('carol'));
 
   // no TV yet: the phone is told to wait
-  assert.strictEqual((await post(hub, '/carol/up', { id: PHONE, d: { t: 'hi', name: 'Ana' } })).status, 503);
-  assert.strictEqual((await hub.get('/carol/events?id=nope')).status, 400);
+  assert.strictEqual((await post(hub, R + '/up', { id: PHONE, d: { t: 'hi', name: 'Ana' } })).status, 503);
+  assert.strictEqual((await hub.get(R + '/events?id=nope')).status, 400);
 
-  const phone = sse(hub, `/carol/events?id=${PHONE}`);
+  const phone = sse(hub, `${R}/events?id=${PHONE}`);
   await phone.ready;
-  const tv = sse(hub, '/carol/tv/events');
+  const tv = sse(hub, R + '/tv/events');
   t.after(() => { phone.close(); tv.close(); });
   const roster = await tv.next((m) => m.t === 'roster', 'roster');
   assert.deepStrictEqual(roster.ids, [PHONE]);
 
-  assert.strictEqual((await post(hub, '/carol/up', { id: PHONE, d: { t: 'hi', name: 'Ana' } })).status, 204);
+  assert.strictEqual((await post(hub, R + '/up', { id: PHONE, d: { t: 'hi', name: 'Ana' } })).status, 204);
   assert.deepStrictEqual(await tv.next((m) => m.t === 'msg', 'msg'), { t: 'msg', id: PHONE, d: { t: 'hi', name: 'Ana' } });
 
-  await post(hub, '/carol/down', [{ to: PHONE, d: { t: 'view', v: { stage: 'lobby' } } }]);
+  await post(hub, R + '/down', [{ to: PHONE, d: { t: 'view', v: { stage: 'lobby' } } }]);
   assert.deepStrictEqual(await phone.next((m) => m.t === 'view', 'view'), { t: 'view', v: { stage: 'lobby' } });
 
   phone.close();
   assert.deepStrictEqual(await tv.next((m) => m.t === 'bye', 'bye'), { t: 'bye', id: PHONE });
 
-  const tv2 = sse(hub, '/carol/tv/events');
+  const tv2 = sse(hub, R + '/tv/events');
   t.after(() => tv2.close());
   await tv.next((m) => m.t === 'replaced', 'replaced');
   await tv2.next((m) => m.t === 'roster', 'roster2');
+});
+
+test('carol: rooms are separate', async (t) => {
+  const hub = await startHub({ only: ['carol'] });
+  t.after(hub.close);
+  const A = '/carol/' + (await hub.createRoom('carol'));
+  const B = '/carol/' + (await hub.createRoom('carol'));
+  const tvA = sse(hub, A + '/tv/events');
+  const tvB = sse(hub, B + '/tv/events');
+  t.after(() => { tvA.close(); tvB.close(); });
+  await tvA.next((m) => m.t === 'roster', 'rosterA');
+  await tvB.next((m) => m.t === 'roster', 'rosterB');
+  assert.strictEqual((await post(hub, B + '/up', { id: PHONE, d: { t: 'hi', name: 'Bo' } })).status, 204);
+  assert.strictEqual((await tvB.next((m) => m.t === 'msg', 'msgB')).d.name, 'Bo');
+  await assert.rejects(tvA.next((m) => m.t === 'msg' || m.t === 'replaced', 'nothing in A'), /timed out/);
 });

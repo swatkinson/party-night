@@ -1,6 +1,6 @@
 # 2. Deploy with a self-hosted GitHub Actions runner; PRs auto-merge when green
 
-Date: 2026-12-24 · Status: accepted
+Date: 2026-12-24 · Status: accepted, amended by 0005 (the repo is now public, and PR checks run on GitHub-hosted runners)
 
 ## Context
 The server is a VM on Spencer's home network that GitHub's hosted runners can't reach. The goal is that "Claude, make a game" ends with the game live, with nobody clicking deploy, while broken code never reaches the live site.

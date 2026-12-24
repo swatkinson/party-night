@@ -1,5 +1,7 @@
-# Every PR: validate the games and run the tests. Every push to main: test again, then deploy.
-# Both run on the self-hosted runner on the party server (see docs/adr/0002). Keep this repo private.
+# Every PR: validate the games and run the tests on GitHub's machines. Every push to main: test, then
+# deploy on the self-hosted runner on the party server. The repo is public, so code from pull requests
+# must never run on the self-hosted runner: only the deploy job uses it, and only for pushes to main
+# (which only Spencer and James can make). See docs/adr/0002 and 0005.
 name: CI
 on:
   pull_request:
@@ -7,24 +9,30 @@ on:
     branches: [main]
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   test:
-    runs-on: [self-hosted, party-night]
+    runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
-      - run: node --version
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
       - run: npm ci --no-audit --no-fund
       - run: npm run check
       - run: npm test
 
   deploy:
     needs: test
-    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    if: github.repository == 'swatkinson/party-night' && github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
     runs-on: [self-hosted, party-night]
     timeout-minutes: 10
     concurrency:

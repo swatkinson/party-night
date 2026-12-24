@@ -3,7 +3,7 @@
   const app = document.getElementById('app');
   const esc = (t) => String(t ?? '').replace(/[&<>"']/g, (c) => '&#' + c.charCodeAt(0) + ';');
   const KEY = '__SLUG__-player'; // per-game localStorage key, so games don't share ids
-  const socket = io({ path: new URL('socket.io', location.href).pathname });
+  const socket = PARTY.socket(); // this room's channel; PARTY comes from party.js (served by the hub)
   let myId = localStorage.getItem(KEY);
   let state = null;
   let error = '';
