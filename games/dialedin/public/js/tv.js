@@ -149,9 +149,9 @@
         const cls = i < r.idx ? 'done' : i === r.idx ? 'now' : '';
         return (i ? '<span class="sep"></span>' : '') + `<span class="${cls}">${label}${i < r.idx ? ' ✓' : ''}</span>`;
       }).join('') + '</div>';
-    } else if (ph === 'write' || ph === 'lines') html = `<span class="pill">${r.kind === 'finale' ? 'Finale · 2× Points' : esc(r.label) + (r.kind === 'double' ? ' · Double Points' : '')}</span><span class="sub">${ph === 'write' ? 'Writing clues' : 'Placing lines'}</span>`;
+    } else if (ph === 'write' || ph === 'lines') html = `<span class="pill">${r.kind === 'finale' ? 'Finale · 3× Points' : esc(r.label) + (r.kind === 'double' ? ' · Double Points' : '')}</span><span class="sub">${ph === 'write' ? 'Writing clues' : 'Placing lines'}</span>`;
     else if (ph === 'final') html = '<span class="pill">Final Results</span><span class="sub">Thanks for playing</span>';
-    else if (r?.kind === 'finale') html = `<span class="pill">Finale · Clue ${st.turnInRound} of ${st.turnsInRound}</span><span class="sub">2× points</span>`;
+    else if (r?.kind === 'finale') html = `<span class="pill">Finale · Clue ${st.turnInRound} of ${st.turnsInRound}</span><span class="sub">3× points</span>`;
     else if (r) html = `<span class="pill">${esc(r.label)}${r.kind === 'double' ? ' · Double Points' : ''}</span><span class="sub">Clue ${st.turnInRound} of ${st.turnsInRound}</span>`;
     if ($('meta').innerHTML !== html) $('meta').innerHTML = html;
   }
@@ -186,7 +186,7 @@
   // it still names the current step, so the VIP pressing Next mid-sentence simply wins.
   const tdial = new Dial($('tutDial'), 'tv');
   const EX = { target: 72, band: 3.6, guesses: [{ id: 'a', name: 'Zoe', color: '#3D6CD6', value: 66 }, { id: 'b', name: 'Max', color: '#8A55C9', value: 71.4 }, { id: 'c', name: 'Nana', color: '#3C9A5A', value: 76 }] };
-  const exPoints = (v) => { const d = Math.abs(v - EX.target); return d <= EX.band / 2 ? 4 : d <= EX.band * 1.5 ? 3 : d <= EX.band * 2.5 ? 2 : 0; };
+  const exPoints = (v) => dialPoints(Math.abs(v - EX.target));
   const exNeedles = () => EX.guesses.map((g) => ({ id: g.id, value: g.value, color: g.color, label: g.name }));
   let tutSeq = null, sweepRaf = null, tutTimers = [];
   const tutLater = (ms, fn) => tutTimers.push(setTimeout(fn, ms));
@@ -279,6 +279,9 @@
           if (k === 1) { tdial.pop(EX.guesses.map((g) => ({ id: g.id, text: '+' + exPoints(g.value), good: true }))); sfx('points'); }
           if (k === 2) { tdial.burst('b'); sfx('bullseye'); }
         };
+      case 'wrap':
+        tdial.setTarget(98, EX.band);
+        return (k) => { if (k === 1) { tdial.setNeedles([{ id: 'l', value: 4, color: '#3D6CD6', label: 'Zoe' }, { id: 'r', value: 97, color: '#8A55C9', label: 'Max' }], { reserve: 62 }); tdial.pop([{ id: 'l', text: '+' + dialPoints(6), good: true }, { id: 'r', text: '+4', good: true }]); sfx('points'); } };
       case 'giver': {
         showClue();
         tdial.setTarget(EX.target, EX.band);
@@ -306,12 +309,12 @@
         const s = st.settings, items = [];
         for (let k = 0; k < s.normalRounds; k++) items.push('<div class="tut-round"><b>Round ' + (items.length + 1) + '</b><span>Normal</span></div>');
         for (let k = 0; k < s.doubleRounds; k++) items.push('<div class="tut-round x2"><b>Round ' + (items.length + 1) + '</b><span>2× points</span></div>');
-        if (s.finale) items.push('<div class="tut-round fin"><b>Finale</b><span>Same card · 2×</span></div>');
+        if (s.finale) items.push('<div class="tut-round fin"><b>Finale</b><span>Same card · 3×</span></div>');
         usePanel(`<div class="tut-rounds">${items.map((h, k) => h.replace('class="tut-round', `style="animation-delay:${k * 0.15}s" class="tut-round`)).join('<span class="tut-arrow">›</span>')}</div>`);
         return () => {};
       }
       case 'finale': {
-        const EXF = [{ id: 'a', name: 'Igloo', color: '#3D6CD6', target: 12, value: 15 }, { id: 'b', name: 'Bath', color: '#8A55C9', target: 57, value: 54 }, { id: 'c', name: 'Lava', color: '#EE6A3A', target: 88, value: 88 }];
+        const EXF = [{ id: 'a', name: 'Igloo', color: '#3D6CD6', target: 15, value: 18 }, { id: 'b', name: 'Bath', color: '#8A55C9', target: 57, value: 54 }, { id: 'c', name: 'Lava', color: '#EE6A3A', target: 85, value: 85 }];
         tdial.setSlices(EXF.map((f) => ({ value: f.target, band: EX.band, color: f.color })));
         return (k) => {
           if (k === 1) sfx('submit');
@@ -363,7 +366,7 @@
     if (r.kind === 'finale') {
       $('introKicker').textContent = 'Last call';
       $('introTitle').innerHTML = 'THE <span class="o">FINALE</span>';
-      $('introSub').innerHTML = '<span class="badge">2×</span> One card. A different secret target each. A line for every clue';
+      $('introSub').innerHTML = '<span class="badge">3×</span> One card. A different secret target each. A line for every clue';
     } else if (r.kind === 'double') {
       $('introKicker').textContent = r.label;
       $('introTitle').innerHTML = 'DOUBLE <span class="o">POINTS</span>';
@@ -376,7 +379,7 @@
     const sorted = [...st.players].filter((p) => p.connected || p.score).sort((a, b) => b.score - a.score);
     $('introStandings').innerHTML = r.idx === 0 ? '' : '<span class="label">Standings</span>' + sorted.slice(0, 6).map((p, i) =>
       `<span class="chip${i === 0 && p.score > 0 ? ' lead' : ''}"><span class="dot" style="--c:${p.color}"></span>${esc(p.name)}<b>${p.score}</b></span>`).join('');
-    Voice.say(r.kind === 'finale' ? 'The Finale! Everyone gets the same card, but a different target. For double points.' : r.kind === 'double' ? `${r.label}. Double points!` : r.idx === 0 ? `${r.label}. Let's get Dialed In!` : r.label, { interrupt: true });
+    Voice.say(r.kind === 'finale' ? 'The Finale! Everyone gets the same card, but a different target. For triple points.' : r.kind === 'double' ? `${r.label}. Double points!` : r.idx === 0 ? `${r.label}. Let's get Dialed In!` : r.label, { interrupt: true });
     // retrigger CSS animations
     $('s-intro').querySelectorAll('.burst-star,.intro-kicker,.intro-title,.intro-sub,.standings').forEach((el) => { el.style.animation = 'none'; void el.offsetWidth; el.style.animation = ''; });
   }
@@ -664,13 +667,11 @@
     for (const p of res.powers) {
       if (!alive()) return;
       const by = p.by;
-      if (p.type === 'steal') {
-        const s = res.steals.find((x) => x.by === by) || { amount: 0 };
-        const vp = P(p.victim), bp = P(by);
-        sfx('steal');
-        await splash(`${sunSvg(POWER_ICON.steal)}<span class="ptag">POWER-UP</span><h2>${nameSpan(by)} used <span class="s">Steal</span><br>on ${nameSpan(p.victim)}!</h2>`
-          + `<div class="sub">${s.amount ? `−${s.amount} from ${esc(nm(p.victim))}, +${s.amount} to ${esc(nm(by))}` : `…but ${esc(nm(p.victim))} had nothing to steal!`}</div>`
-          + (s.amount && vp && bp ? `<div class="xfer"><span class="chip"><span class="dot" style="--c:${vp.color}"></span>${esc(vp.name)}<b>${vp.score}</b><span class="delta" style="background:${vp.color}">−${s.amount}</span></span><span class="arrow">⟶</span><span class="chip"><span class="dot" style="--c:${bp.color}"></span>${esc(bp.name)}<b>${bp.score}</b><span class="delta" style="background:${bp.color}">+${s.amount}</span></span></div>` : ''), 3400);
+      if (p.type === 'zone') {
+        sfx('peek');
+        const g = res.guesses.find((x) => x.id === by);
+        await splash(`${sunSvg(POWER_ICON.zone, '#EE6A3A')}<span class="ptag">POWER-UP</span><h2>${nameSpan(by)} used <span class="s">Hot Zone</span></h2>`
+          + `<div class="sub">They knew it was in the ${['left', 'middle', 'right'][p.zone]} third${g && g.base > 0 ? '. It helped!' : '… and still missed!'}</div>`, 2400);
       } else if (p.type === 'eraser') {
         const hit = res.guesses.filter((g) => g.erasedBy === by);
         sfx('erase');
@@ -716,7 +717,7 @@
   function renderWrite() {
     const r = st.round, w = st.write;
     $('wrTitle').textContent = w.finale ? 'THE FINALE' : r.label.toUpperCase();
-    $('wrSub').innerHTML = w.finale ? 'Same card for everyone, a different target each <span class="star">✦</span> <b>Double points</b>'
+    $('wrSub').innerHTML = w.finale ? 'Same card for everyone, a different target each <span class="star">✦</span> <b>Triple points</b>'
       : `Everyone writes a clue at the same time${r.kind === 'double' ? ' <span class="star">✦</span> <b>Double points</b>' : ''}`;
     $('wrCard').classList.toggle('hidden', !w.finale);
     if (w.finale) $('wrCard').innerHTML = `<span>← ${esc(w.card.left)}</span><span>${esc(w.card.right)} →</span>`;

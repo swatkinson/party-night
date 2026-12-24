@@ -8,7 +8,7 @@ By Spencer. Everyone writes a clue for a secret target on a scale between two op
 3. **The TV reveals** each one: the needles swing in, the average line appears, the cover swings open, and each player's points pop up on their name tag. When every clue has been played, the round is over.
 
 ## The Finale
-Everyone gets the **same card**, each with a **different target** (the slices don't overlap up to 4 players, and are spread as evenly as fits above that). Everyone writes a clue for their own target, then places one line for every other player's clue, all on the one dial. The TV then reveals the clues one after another, for double points. No twists or power-ups, and no card swaps, since the card is shared.
+Everyone gets the **same card**, each with a **different target** (the slices don't overlap up to 3 players, and are spread as evenly as fits above that). Everyone writes a clue for their own target, then places one line for every other player's clue, all on the one dial. The TV then reveals the clues one after another, for triple points. No twists or power-ups, and no card swaps, since the card is shared.
 
 ## How to play (tutorial)
 In the lobby, press **H** on the TV (or **How to play**), or the VIP taps **How to play (on the TV)**. The TV walks through the base game (the scale, the secret target, the clue, guessing, scoring, the average line and Mind Meld for whoever wrote the clue), then the rounds, the Finale, twists and power-ups as they're set up for this game, narrating each step. Phones show a caption for each step, and a practice dial on the guessing step. The VIP or the TV can go back, skip ahead or exit; starting the game ends it.
@@ -21,7 +21,7 @@ Part of Party Night: the TV opens `/dialedin/tv`, and phones join at `/dialedin/
 ## The VIP sets up the game (on their phone)
 - **Card packs:** Default, Christmas, and Player cards. Player cards are drawn 3× as often as built-in ones.
 - **Rounds:** 0–5 Normal rounds, 0–5 Double-points rounds, and an optional Finale.
-- **Twists** on/off: each clue has a 1-in-4 chance of a twist (at most a third of a round's clues). The author sees it while writing, and the TV's wheel reveals it when the clue comes up:
+- **Twists** on/off: each clue has a 1-in-4 chance of a twist (at most a third of a round's clues). The author sees it while writing, and the TV's wheel reveals it when the clue comes up. Twists are dealt from a shuffled bag, so none repeats until all five have come up:
   - Emoji: the clue is up to 3 emoji.
   - Sketch: the clue is a drawing, redrawn on screen when it's played.
   - Sniper: the target is half as wide and worth double.
@@ -31,19 +31,19 @@ Part of Party Night: the TV opens `/dialedin/tv`, and phones join at `/dialedin/
   - Double Down: 2× your points.
   - Eraser: blanks a sliver of the dial; anyone else guessing there scores 0.
   - Peek: shows everyone's needles live on your phone.
-  - Steal: pick a victim and take half their points on this clue.
+  - Hot Zone: shows you which third of the dial the 4 is in.
 - Anyone in the lobby can tap **Write a card**. Typing `___` in a card drops in a random player's name. The VIP can delete player cards.
 
 ## Scoring
-- Guessers score 4 / 3 / 2 by how close they are to the centre of the target.
+- Guessers score 4 / 3 / 2 / 1 by how close they are to the centre of the target. The slice is seven bands wide: 1 2 3 4 3 2 1.
+- **The target wraps around.** The dial is half of a circle with the same target on both halves, so a slice that runs off one end carries on at the other, and both ends score. Targets land anywhere, including with the 4 right on the ends. For the average, guesses near a wrapped slice at opposite ends count as side by side.
 - The clue's author scores what the **average** guess line lands on, plus a **+2 Mind Meld** bonus if every guesser scores.
 - Power-ups and twists are applied in this order:
   1. Sniper ×2.
   2. Eraser.
   3. Double Down.
   4. Rush +1.
-  5. Steals.
-  6. Round multiplier: Double rounds and the Finale count 2×.
+  5. Round multiplier: Double rounds count 2×, the Finale 3×.
 - **Finale:** the same, for every line you placed and for your own clue. No twists or power-ups.
 
 ## TV controls
