@@ -19,6 +19,7 @@ Each built trap earns its inventor one trophy. There is no second place. After t
 - The VIP (first to join) sets the rounds, drawing time and pitch time, starts the game, and can skip any phase from their phone. On the drawing screen that cuts everyone off and starts the pitches.
 - TV: Space or Enter starts, advances, or plays again. F toggles fullscreen. Click or press any key once to turn on the sound.
 - Players: 3 to 10. Late joiners wait for the next game.
+- Dropped phones: a phone that locks or reloads keeps its drawing and its place. Drawing and voting close early only once every player is done; someone whose phone has dropped stops counting after 12 seconds (`LEAVE_GRACE_MS`). The VIP is always the earliest-joined player who is connected, so a VIP who reloads gets the crown back.
 
 ## Notes for agents
 

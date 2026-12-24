@@ -10,7 +10,7 @@
   const REACTS = ['💰', '🔥', '😂', '😬', '🤯'];
   let s = null, sceneKey = '', endsAt = 0, lastTick = -1, timers = [], stopReplay = null, soundOn = false;
 
-  const fit = () => { stage.style.transform = `scale(${Math.min(innerWidth / 1600, innerHeight / 900)})`; };
+  const fit = () => { stage.style.transform = `translate(-50%, -50%) scale(${Math.min(innerWidth / 1600, innerHeight / 900)})`; };
   addEventListener('resize', fit);
   fit();
 
@@ -142,6 +142,7 @@
         if (h.done && !doneBefore.has(h.pid)) Sound.lock();
       }
     }
+    if (s.phase === 'pitch') { const g = $('#gone'); if (g) g.style.display = s.pitch.here ? 'none' : 'block'; }
     if (s.phase === 'vote') {
       const v = $('#voters');
       if (v) v.innerHTML = votersHtml();
@@ -191,7 +192,7 @@
           <div class="trap">“${esc(p.trap)}”</div>
           <div class="room">Defending the <b>${roomChip(p.room)}</b></div>
           <div class="items">${p.items.map((i) => `<span class="chip">${esc(i)}</span>`).join('')}</div>
-          ${p.here ? '' : `<div class="gone">${esc(p.name)} has left the building. The Den will have to imagine the pitch.</div>`}
+          <div class="gone" id="gone" style="display:${p.here ? 'none' : 'block'}">${esc(p.name)} has left the building. The Den will have to imagine the pitch.</div>
           <div class="ring" id="ring"><svg width="150" height="150"><circle cx="75" cy="75" r="70" stroke="rgba(255,255,255,.15)" stroke-width="10" fill="none"/><circle class="fg" cx="75" cy="75" r="70" stroke="#FFC93C" stroke-width="10" fill="none" stroke-dasharray="440" stroke-linecap="round"/></svg><b></b></div>
         </div>
       </div>`;
@@ -241,7 +242,7 @@
           const b = $('#burglar'); if (!b) return;
           b.classList.replace('walk', 'fly');
           box.insertAdjacentHTML('beforeend', `<div class="burst">${BURST(BONKS[Math.floor(Math.random() * BONKS.length)])}</div>`);
-          stage.classList.add('shake'); later(520, () => stage.classList.remove('shake'));
+          const sc = stage.querySelector('.scene'); sc.classList.add('shake'); later(520, () => sc.classList.remove('shake'));
           Sound.bonk(); later(250, () => Sound.boing());
         });
         later(6200, () => {

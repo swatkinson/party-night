@@ -1,4 +1,5 @@
 // Trap Tank — plays through the game with a fake TV and fake phones over Socket.IO.
+process.env.TRAP_TANK_GRACE_MS = '600'; // dropped phones stop counting after 0.6 s instead of 12 s
 const test = require('node:test');
 const assert = require('node:assert');
 const { startHub, connect } = require('../../../test/helpers');
@@ -142,13 +143,16 @@ test('trap-tank: nobody voting means nothing gets built', async (t) => {
 });
 
 test('trap-tank: a phone that reloads mid-drawing gets its drawing back', async (t) => {
-  const { hub, room, tv, phones: [a, b] } = await lobby(t);
+  const { hub, room, tv, phones: [a, b, c] } = await lobby(t);
   await a.call('start');
   await a.call('advance');
   await phase(tv, 'draw');
   await b.call('draft', { strokes: DOODLE, trap: 'Half Done' });
   b.close();
   await tv.next('state', (s) => s.players.find((p) => p.id === b.id)?.connected === false);
+  // Everyone else locking in doesn't cut off a phone that's only reloading
+  await a.call('submit', { strokes: DOODLE, trap: 'A' });
+  await c.call('submit', { strokes: DOODLE, trap: 'C' });
   const again = await connect(hub, SLUG, room);
   t.after(() => again.close());
   const mine = again.next('mine');
@@ -158,6 +162,14 @@ test('trap-tank: a phone that reloads mid-drawing gets its drawing back', async 
   assert.strictEqual(m.trap, 'Half Done');
   const st = await phase(again, 'draw');
   assert.strictEqual(st.me.id, b.id);
+
+  // The VIP gets the crown back after a reload
+  a.close();
+  await tv.next('state', (s) => s.vipId === b.id);
+  const a2 = await connect(hub, SLUG, room);
+  t.after(() => a2.close());
+  await a2.call('join', { id: a.id });
+  await tv.next('state', (s) => s.vipId === a.id);
 });
 
 test('trap-tank: the clock running out uses drafts, skips blank traps, and a missing voter does not stall the Den', async (t) => {

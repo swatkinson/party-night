@@ -111,7 +111,7 @@
         <div class="pad paper"><canvas width="1000" height="750" id="pad"></canvas></div>
         <div class="tools">${Art.COLOURS.map((c, i) => `<button class="sw" data-c="${i}" style="background:${c}" aria-label="Colour ${i + 1}"></button>`).join('')}</div>
         <div class="tools">${Art.BRUSHES.map((w, i) => `<button class="tool" data-b="${i}" aria-label="Brush ${i + 1}"><span class="dot" style="width:${6 + i * 7}px;height:${6 + i * 7}px"></span></button>`).join('')}
-          <button class="tool" id="erase">Eraser</button><button class="tool" id="undo">Undo</button><button class="tool" id="clear">Clear</button></div>
+          <button class="tool" id="erase" aria-label="Eraser">🧽</button><button class="tool" id="undo" aria-label="Undo">↩️</button><button class="tool" id="clear" aria-label="Clear">🗑️</button></div>
         <input id="trapname" maxlength="40" placeholder="Name your trap" autocomplete="off" value="${esc(trap)}">
         <div class="card-secret"><h2>🤫 Secret pitch card</h2><p>${esc(m.card)}</p></div>
         <p class="err" id="err">${esc(error)}</p>
@@ -198,8 +198,8 @@
     $('#undo').onclick = () => { strokes.pop(); redrawPad(); sendDraft(); };
     $('#clear').onclick = () => {
       const b = $('#clear');
-      if (Date.now() - clearArmed > 2500) { clearArmed = Date.now(); b.textContent = 'Sure?'; setTimeout(() => { if (b.isConnected) b.textContent = 'Clear'; }, 2500); return; }
-      clearArmed = 0; strokes = []; redrawPad(); sendDraft(); b.textContent = 'Clear';
+      if (Date.now() - clearArmed > 2500) { clearArmed = Date.now(); b.textContent = 'Sure?'; setTimeout(() => { if (b.isConnected) b.textContent = '🗑️'; }, 2500); return; }
+      clearArmed = 0; strokes = []; redrawPad(); sendDraft(); b.textContent = '🗑️';
     };
     const name = $('#trapname');
     name.oninput = () => { trap = name.value; sendDraft(); };

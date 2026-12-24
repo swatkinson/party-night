@@ -15,6 +15,7 @@ const NAME_MAX = 16;
 const BRIEF_MS = 9000;
 const VOTE_MS = 45000;
 const REVEAL_MS = 19000;
+const LEAVE_GRACE_MS = Number(process.env.TRAP_TANK_GRACE_MS) || 12000;
 const OPTIONS = { rounds: [1, 2, 3, 4, 5], drawSecs: [60, 90, 120, 150], pitchSecs: [30, 45, 60, 90] };
 const DEFAULTS = { rounds: 3, drawSecs: 90, pitchSecs: 45 };
 const REACTIONS = 5;
@@ -51,13 +52,31 @@ function setup(ctx, { rng = Math.random } = {}) {
   let usedCards = [];
   let roomHistory = {};
   let timer = null;
-  ctx.onClose(() => clearTimeout(timer));
+  let graceTimer = null;
+  ctx.onClose(() => { clearTimeout(timer); clearTimeout(graceTimer); });
+
+  // Moves on once everyone has locked in (draw) or voted (vote). Players whose phone has dropped only
+  // stop counting after a grace period, since phones lock and reload all the time.
+  function settle(ignoreAbsent) {
+    const who = ignoreAbsent ? connected() : game.players;
+    if (game.phase === 'draw') {
+      if (who.length && who.every((x) => game.entries[x.id]?.done)) return startPitches();
+    } else if (game.phase === 'vote') {
+      const eligible = who.filter((p) => game.order.some((id) => id !== p.id));
+      if (eligible.length && eligible.every((v) => game.votes[v.id])) return reveal();
+    } else return;
+    if (!ignoreAbsent && game.players.some((p) => !p.connected)) armGrace();
+  }
+  function armGrace() {
+    clearTimeout(graceTimer);
+    const ph = game.phase, round = game.round;
+    graceTimer = setTimeout(() => { if (game.phase === ph && game.round === round) { settle(true); broadcast(); } }, LEAVE_GRACE_MS);
+  }
 
   const player = (id) => game.players.find((p) => p.id === id);
   const connected = () => game.players.filter((p) => p.connected);
-  const ensureVip = () => {
-    if (!player(game.vipId)?.connected) game.vipId = connected()[0]?.id || game.players[0]?.id || null;
-  };
+  // The VIP is the earliest player still here, so a VIP whose phone drops gets the crown back on return
+  const ensureVip = () => { game.vipId = connected()[0]?.id || game.players[0]?.id || null; };
   const key = (pid, round = game.round) => `${round}:${pid}`;
   const roomOf = (i) => ROOMS[i] || ROOMS[0];
 
@@ -142,8 +161,6 @@ function setup(ctx, { rng = Math.random } = {}) {
     schedule(VOTE_MS, reveal);
   }
 
-  // Everyone who is here and has a trap to vote for (anything but their own)
-  const voters = () => connected().filter((p) => game.order.some((id) => id !== p.id));
 
   function reveal() {
     game.result = game.order.length === 1 ? { winners: [...game.order], votes: 0 } : R.tally(game.votes, game.order);
@@ -197,7 +214,7 @@ function setup(ctx, { rng = Math.random } = {}) {
     };
     if (['brief', 'draw'].includes(game.phase)) v.house = game.players.filter((p) => game.entries[p.id]).map((p) => ({ pid: p.id, name: p.name, room: roomOf(game.entries[p.id].room), done: game.entries[p.id].done }));
     if (game.phase === 'pitch') v.pitch = pitchView();
-    if (game.phase === 'vote') { v.entrants = game.order.map(entrantView); v.voted = Object.keys(game.votes); v.voters = voters().map((p) => p.id); }
+    if (game.phase === 'vote') { v.entrants = game.order.map(entrantView); v.voted = Object.keys(game.votes); v.voters = game.players.filter((p) => game.order.some((id) => id !== p.id)).map((p) => p.id); }
     if (game.phase === 'reveal') v.result = resultView();
     if (game.phase === 'final') v.champions = champions();
     return v;
@@ -307,8 +324,8 @@ function setup(ctx, { rng = Math.random } = {}) {
       if (!e.strokes.length) return { error: 'Draw your trap first' };
       if (!e.trap) return { error: 'Give your trap a name' };
       e.done = true;
-      // Everyone here has locked in: no need to wait out the clock
-      if (connected().every((p) => game.entries[p.id]?.done)) startPitches();
+      // Everyone has locked in: no need to wait out the clock
+      settle(false);
     });
     on('unsubmit', () => {
       const e = me() && game.entries[me().id];
@@ -340,7 +357,7 @@ function setup(ctx, { rng = Math.random } = {}) {
       if (!game.order.includes(pid)) return { error: 'That trap is not in the Den' };
       if (game.votes[p.id]) return { error: 'Your vote is already in' };
       game.votes[p.id] = pid;
-      if (voters().every((v) => game.votes[v.id])) reveal();
+      settle(false);
     });
 
     on('advance', () => {
@@ -366,9 +383,9 @@ function setup(ctx, { rng = Math.random } = {}) {
       if (!p || still) return;
       p.connected = false;
       if (game.phase === 'lobby') game.players = game.players.filter((x) => x !== p);
-      // A missing voter shouldn't hold up the Den, nor a missing drawer the pitches
-      if (game.phase === 'vote' && voters().length && voters().every((v) => game.votes[v.id])) reveal();
-      if (game.phase === 'draw' && connected().length && connected().every((x) => game.entries[x.id]?.done)) startPitches();
+      // A missing voter shouldn't hold up the Den, nor a missing drawer the pitches. But phones lock
+      // and reload all the time, so give them a moment to come back before moving on without them.
+      if (['draw', 'vote'].includes(game.phase)) armGrace();
       broadcast();
     });
   });
