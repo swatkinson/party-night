@@ -2,7 +2,7 @@
 const { createEngine } = require('../lib/engine');
 const cfg = require('../lib/config');
 
-// Seconds a player spends on each job (the station's clock cuts it short), and lost between jobs.
+// Seconds a player spends on each job, and lost between jobs.
 // `solo` is one person working three phones who already knows the answers. Spencer did that on
 // 2026-12-24 and cleared the first version's second shift with ease, so it's the yardstick: if solo
 // gets by without coal, the game is too easy for a real team.
@@ -23,11 +23,12 @@ async function play(players, team) {
   const out = [];
   let hands = 0; // when the solo player's two hands are free again
   for (let s = 0; s < 3; s++) {
-    let busy = 0, begun = 0;
+    let busy = 0, begun = 0, pile = 0, looks = 0;
     e.advance();
     begun = now;
     while (e.g.phase === 'shift') {
       now += 250; e.tick(now);
+      if (now < e.g.phaseEnds) { pile += e.bins(ids[0]).reduce((t, b) => t + b.count, 0); looks++; }
       for (const id of ids) {
         const p = e.player(id);
         if (p.job) busy += .25;
@@ -35,7 +36,7 @@ async function play(players, team) {
         if (p.job) { e.ship(id, p.job.order, p.job.station === 'wrap' ? 'x' : []); free[id] = now + between(team.gap) * 1000; continue; }
         const best = e.bins(id).filter((b) => b.open).sort((a, b) => b.count - a.count)[0];
         if (best && e.claim(id, best.station).ok) {
-          free[id] = now + Math.min(between(team[best.station]), cfg.SHIFTS[s][best.station]) * 1000;
+          free[id] = now + between(team[best.station]) * 1000;
           hands = free[id] + between(team.gap) * 1000;
         }
       }
@@ -43,7 +44,7 @@ async function play(players, team) {
     const length = (now - begun) / 1000;
     while (e.g.phase === 'closing') { await null; now += 500; e.tick(now); }
     const r = e.g.results[s];
-    out.push({ kids: r.kids, coal: r.coal, length, busy: busy / length / players });
+    out.push({ kids: r.kids, coal: r.coal, length, busy: busy / length / players, pile: pile / looks });
     while (e.g.phase === 'gallery') e.advance();
   }
   return out;
@@ -56,6 +57,6 @@ async function play(players, team) {
     const runs = [];
     for (let i = 0; i < 60; i++) runs.push(await play(n, team));
     const avg = (s, k) => runs.reduce((t, r) => t + r[s][k], 0) / runs.length;
-    console.log(String(n).padEnd(8) + name.padEnd(9) + [0, 1, 2].map((s) => `${avg(s, 'kids').toFixed(0)} kids, ${(100 * avg(s, 'coal') / avg(s, 'kids')).toFixed(0)}% coal, ${avg(s, 'length').toFixed(0)}s, ${(100 * avg(s, 'busy')).toFixed(0)}% busy`.padEnd(34)).join(''));
+    console.log(String(n).padEnd(8) + name.padEnd(9) + [0, 1, 2].map((s) => `${avg(s, 'kids').toFixed(0)} kids, ${(100 * avg(s, 'coal') / avg(s, 'kids')).toFixed(0)}% coal, ${avg(s, 'length').toFixed(0)}s, ${avg(s, 'pile').toFixed(0)} piled up`.padEnd(34)).join(''));
   }
 })();

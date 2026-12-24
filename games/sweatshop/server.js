@@ -4,7 +4,7 @@
 const express = require('express');
 const path = require('path');
 const { qrRoute } = require('../../lib/qr');
-const { createEngine, STATIONS } = require('./lib/engine');
+const { createEngine } = require('./lib/engine');
 const { createJudge } = require('./lib/judge');
 const cfg = require('./lib/config');
 
@@ -24,14 +24,11 @@ function setup(ctx) {
 
   // ---------- views ----------
   const people = () => g.players.map((p) => ({ n: p.n, name: p.name, on: p.connected, vip: p.id === g.vip, toys: p.toys, at: p.job ? p.job.station : null }));
-  const waiting = () => Object.fromEntries(STATIONS.map((s) => [s, g.orders.filter((o) => o.stage === s && !o.by).length]));
   function tvView() {
     const v = { phase: g.phase, now: engine.time(), room: ctx.room, joinUrl: ctx.publicUrl, players: people(), min: cfg.MIN_PLAYERS, tts: g.tts, shift: g.shift, shifts: cfg.SHIFTS.length, shiftName: cfg.SHIFTS[g.shift].name, ends: g.phaseEnds };
     if (g.phase === 'lobby') v.ideas = g.pool.length;
     if (g.phase === 'shift' || g.phase === 'closing') {
-      v.orders = g.orders.map((o) => ({ id: o.id, kid: o.kid, lines: o.lines, stage: o.stage, busy: !!o.by, arrived: o.arrived, expires: o.expires }));
-      v.bins = waiting();
-      v.spots = g.spots;
+      v.orders = g.orders.map((o) => ({ id: o.id, kid: o.kid, lines: o.lines, stage: o.stage, by: o.by ? engine.player(o.by)?.n ?? null : null, arrived: o.arrived, expires: o.expires }));
     }
     if (g.phase === 'gallery') Object.assign(v, { step: g.step, toys: g.steps.filter((s) => s.type === 'toy').length, stage: g.stage, item: g.steps[g.step] });
     if (g.phase === 'final') v.final = g.final;
@@ -50,7 +47,7 @@ function setup(ctx) {
     const o = p.job && engine.order(p.job.order);
     if (!o) return null;
     const { station } = p.job;
-    const v = { order: o.id, station, now: engine.time(), deadline: o.deadline, expires: o.expires, limit: o.deadline - (o.claimedAt ?? o.deadline), draft: p.job.draft };
+    const v = { order: o.id, station, now: engine.time(), arrived: o.arrived, expires: o.expires, look: o.kid.look, draft: p.job.draft };
     if (station === 'draw') v.letter = o.toy;
     if (station === 'paint') Object.assign(v, { smudge: o.smudge, sketch: o.sketch });
     if (station === 'wrap') Object.assign(v, { sketch: o.sketch, paint: o.paint });

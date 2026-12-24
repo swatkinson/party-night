@@ -42,18 +42,26 @@ input[type=text] { font: 24px SweatHand, "Comic Sans MS", sans-serif; color: var
 .bin em { font-style: normal; grid-row: 1 / 3; grid-column: 2; background: var(--cream); color: var(--ink); min-width: 74px; padding: 14px 10px 8px; font-size: 42px; text-align: center; }
 .bin.draw { background: var(--red); } .bin.paint { background: var(--blue); } .bin.wrap { background: var(--green); }
 .bin.hot em { background: var(--gold); }
+/* The patience of the kid you'd get, along the bottom of the bin */
+.bin .wait { grid-row: 3; grid-column: 1 / -1; height: 14px; margin-top: 8px; background: rgba(43, 26, 16, .45); padding: 3px; }
+.bin .wait i { display: block; height: 100%; background: var(--cream); transform-origin: left; }
+.bin.late .wait i { background: var(--gold); animation: late .5s steps(2) infinite; }
+@keyframes late { 50% { opacity: .35; } }
 .bin:disabled { background: #A58C6E; color: #F2E4CC; } .bin:disabled em { background: #D9C6A5; color: #6B4A2E; }
 
 /* At a station */
-main.work { padding: calc(8px + env(safe-area-inset-top)) 10px calc(8px + env(safe-area-inset-bottom)); gap: 8px; height: 100dvh; min-height: 0; overflow: hidden; }
+main.work > * { flex: none; }
+main.work { padding: calc(8px + env(safe-area-inset-top)) 10px calc(8px + env(safe-area-inset-bottom)); gap: 8px; height: 100vh; height: var(--vh, 100dvh); min-height: 0; overflow: hidden; }
 .letter { padding: 10px 14px; text-align: center; min-height: 74px; display: grid; place-items: center; }
 .letter .big { font-size: 27px; line-height: 1.1; }
 .letter canvas { width: 100%; height: 72px; }
-.timer { height: 24px; background: #5A3418; padding: 4px; flex: none; }
+.kid { display: flex; align-items: center; gap: 8px; }
+.kid canvas { width: 56px; height: 56px; flex: none; margin: -6px 0; }
+.timer { flex: 1; height: 26px; background: #5A3418; padding: 4px; }
 .timer div { height: 100%; width: 100%; transform-origin: left; background: repeating-linear-gradient(120deg, #fff 0 13px, #D23A35 13px 26px); }
 .timer.low { background: var(--red); }
-.pad { position: relative; width: 100%; aspect-ratio: 5 / 4; flex: 0 1 auto; min-height: 0; max-height: 58dvh; display: grid; place-items: center; }
-.pad canvas { background: #FFFDF6; max-width: 100%; max-height: 100%; aspect-ratio: 5 / 4; width: 100%; touch-action: none; box-shadow: 3px 5px 0 rgba(43, 26, 16, .35); }
+main.work > .pad { position: relative; width: 100%; aspect-ratio: 5 / 4; flex: 0 1 auto; min-height: 0; display: grid; place-items: center; container-type: size; }
+.pad canvas { background: #FFFDF6; width: 100%; width: min(100cqw, 125cqh); aspect-ratio: 5 / 4; touch-action: none; box-shadow: 3px 5px 0 rgba(43, 26, 16, .35); }
 .hurry { position: absolute; left: 0; right: 0; top: 6px; text-align: center; pointer-events: none; font: 21px SweatCut, sans-serif; color: var(--red); }
 .tools { display: flex; gap: 7px; }
 .tools button { flex: 1; width: auto; min-height: 50px; padding: 6px 4px; font-size: 17px; background: var(--wood); display: grid; place-items: center; }
@@ -66,8 +74,25 @@ main.work { padding: calc(8px + env(safe-area-inset-top)) 10px calc(8px + env(sa
 .name { display: flex; gap: 8px; } .name input { flex: 1; } .name .ship { width: auto; min-height: 0; }
 .vip { min-height: 130px; font-size: 42px; }
 
-#toast { position: fixed; left: 14px; right: 14px; bottom: calc(18px + env(safe-area-inset-bottom)); background: var(--ink); color: #fff; padding: 14px 16px; text-align: center; transform: translateY(160%); opacity: 0; transition: transform .2s, opacity .2s; z-index: 5; }
+#toast { position: fixed; left: 14px; right: 14px; bottom: calc(18px + env(safe-area-inset-bottom)); background: var(--ink); color: #fff; padding: 14px 16px; text-align: center; transform: translateY(160%); opacity: 0; transition: transform .2s, opacity .2s; z-index: 5; pointer-events: none; }
 #toast.on { transform: none; opacity: 1; }
 #off { position: fixed; inset: 0 0 auto; background: var(--red); color: #fff; text-align: center; padding: calc(8px + env(safe-area-inset-top)) 8px 8px; z-index: 6; }
-@media (max-height: 640px) { .letter { min-height: 56px; padding: 6px 12px; } .letter .big { font-size: 22px; } .pad { max-height: 50dvh; } .swatches button { min-height: 34px; } .tools button { min-height: 42px; } button.ship { min-height: 46px; padding: 12px 12px 8px; } }
-@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+@media (max-height: 640px) { .letter { min-height: 56px; padding: 6px 12px; } .letter .big { font-size: 22px; } .swatches button { min-height: 34px; } .tools button { min-height: 42px; } button.ship { min-height: 46px; padding: 12px 12px 8px; } }
+/* Sideways (iPads, mostly): the picture on the left, everything else beside it */
+@media (min-aspect-ratio: 1/1) {
+  main.work { max-width: 1400px; display: grid; grid-template-columns: minmax(0, 1fr) clamp(270px, 32vw, 400px); grid-auto-rows: max-content; grid-template-rows: repeat(4, max-content) 1fr; gap: 10px 14px; align-content: start; }
+  main.work > * { grid-column: 2; min-width: 0; }
+  main.work > .pad { grid-column: 1; grid-row: 1 / 6; width: auto; height: 100%; aspect-ratio: auto; }
+  main.work .ship { align-self: end; }
+  main.work .name { flex-direction: column; } main.work .name .ship { width: 100%; min-height: 56px; }
+  main.work .tools { flex-wrap: wrap; } main.work .tools button { flex: 1 0 28%; }
+  main.work .swatches button { min-height: min(52px, 11vh); }
+}
+@media (min-aspect-ratio: 1/1) and (max-height: 480px) {
+  main.work { gap: 5px 10px; } main.work .letter { min-height: 44px; padding: 4px 10px; } main.work .letter canvas { height: 56px; } main.work .letter .big { font-size: 20px; }
+  .kid canvas { width: 40px; height: 40px; } .timer { height: 20px; }
+  main.work .swatches button { min-height: 32px; } main.work .tools button { min-height: 36px; flex: 1 0 17%; font-size: 14px; } main.work button.ship { min-height: 42px; padding: 10px 10px 6px; }
+}
+@media (min-width: 700px) and (max-aspect-ratio: 1/1) { main.work { max-width: 860px; } }
+@media (min-width: 700px) { main:not(.work) { max-width: 640px; } }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }

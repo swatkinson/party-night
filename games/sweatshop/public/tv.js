@@ -40,11 +40,19 @@
     P.rect(x, 0, 0, 1600, 900, '#C39A68', { shadow: false, jit: 0 });
     for (let i = 0; i < 5; i++) P.rect(x, 0, 86 + i * 92, 1600, 4, '#A98052', { shadow: false });
   }
+  // The workshop floor: a column per station, and Santa's end of the room on the right
+  const STATION = {
+    draw: { x: 20, name: 'DRAW', verb: 'drawing', colour: RED }, paint: { x: 462, name: 'PAINT', verb: 'painting', colour: '#2F7FC1' }, wrap: { x: 904, name: 'WRAP', verb: 'wrapping', colour: GREEN },
+  };
+  const COL = 428, STOCK = [196, 592], BENCH = 792;
   function shiftBack(x) {
     factoryWall(x);
-    P.rect(x, 0, 440, 1600, 460, '#94643B', { shadow: false });
-    for (let i = 0; i < 9; i++) P.rect(x, 60 + i * 190, 470, 5, 350, '#855730', { shadow: false });
-    P.rect(x, -10, 818, 1620, 100, '#6E4626');
+    for (const { x: l, colour } of Object.values(STATION)) {
+      P.rect(x, l, 60, COL, 770, '#94643B');
+      P.rect(x, l + 8, 98, COL - 16, STOCK[1] - 98, '#A87646', { shadow: false });
+      P.rect(x, l + 8, STOCK[1] + 12, COL - 16, 212, P.shade(colour, -.45), { shadow: false });
+    }
+    P.rect(x, -10, 832, 1620, 80, '#6E4626');
   }
   function room(x, night) {
     const w = night ? ['#6F4A3A', '#654233', '#4A3022', '#38231A'] : ['#B5493C', '#A94236', '#8A5A34', '#6E4626'];
@@ -124,129 +132,140 @@
       });
       if (t > 3.6) P.at(c, 800, 756, pop(t - 3.6), 0, () => { P.rect(c, -610, -52, 1220, 104, INK); P.text(c, "HOUSE RULES: no writing words in the drawings, and you can't work on the same toy twice.", 0, 14, 38, GOLD, { f: 'Hand', max: 1160 }); });
     } else {
-      const lines = S.shift === 1 ? ['Less time. Less patience.', 'And it snowed on the letters.'] : ['Every kid in the world wants their toy NOW.', 'The letters are basically soup.', 'Good luck.'];
+      const lines = S.shift === 1 ? ['The kids are getting impatient.', 'And it snowed on the letters.'] : ['Every kid in the world wants their toy NOW.', 'The letters are basically soup.', 'Good luck.'];
       lines.forEach((l, i) => { const a = t - .8 - i * .9; if (a > 0) P.at(c, 800, 340 + i * 130, pop(a), i % 2 ? 1 : -1, () => { P.rect(c, -520, -52, 1040, 104, CREAM); P.text(c, l, 0, 20, 58, INK, { max: 980 }); }); });
     }
     P.circ(c, 1500, 830, 54, CREAM); P.text(c, left, 1500, 852, 62, RED);
   }
 
   // ---------- a shift ----------
-  let people = new Map(); // order id → { x, seen, exit }
-  let rides = []; // paperwork moving down the line: { kind, from, at }
+  // Every kid stands wherever their present is: on the shelves of a station while it waits, down at
+  // the bench beside the elf who's working on it, and off past Santa when it's done.
+  let people = new Map(); // order id → { x, y, s, look, exit, mood }
   let elfAt = new Map(); // player n → { x, y }
-  const STATION_X = { draw: 330, paint: 768, wrap: 1206 };
-  function belt(x, w) {
-    P.rect(c, x, 716, w, 34, '#4A4038');
-    c.save(); c.beginPath(); c.rect(x + 4, 718, w - 8, 30); c.clip();
-    const o = (T * 40) % 44;
-    c.fillStyle = '#6C5F54';
-    for (let i = x - 44 + o; i < x + w; i += 44) { c.beginPath(); c.moveTo(i, 718); c.lineTo(i + 16, 718); c.lineTo(i + 4, 748); c.lineTo(i - 12, 748); c.fill(); }
-    c.restore();
-    for (let i = 0; i < 3; i++) { const cx = x + 28 + i * (w - 56) / 2; P.circ(c, cx, 764, 15, '#9A8D80'); P.circ(c, cx, 764, 5, '#4A4038', { shadow: false }); }
+  let packed = {}; // station → how tightly its shelves are packed
+  const SHELVES = [[3, 2], [4, 3], [5, 4], [6, 5]]; // [kids across, shelves]
+  function shelvesFor(st, n) {
+    let i = packed[st] || 0;
+    while (i < SHELVES.length - 1 && n > SHELVES[i][0] * SHELVES[i][1]) i++;
+    while (i > 0 && n <= SHELVES[i - 1][0] * SHELVES[i - 1][1] - 2) i--; // with some slack, so one kid can't make it flicker
+    packed[st] = i;
+    const [across, rows] = SHELVES[i], w = (COL - 28) / across, h = (STOCK[1] - STOCK[0]) / rows;
+    return { across, rows, w, h, s: Math.min(w / 156, h / 304) };
   }
-  function bin(cx, label, n, kind, colour) {
-    const show = Math.min(n, 6);
-    for (let j = 0; j < show; j++) P.sheet(c, kind, cx - 34 + (j % 3) * 34, 668 - j * 15, 1, [-6, 5, -3, 8, -7, 4][j]);
-    P.rect(c, cx - 116, 680, 232, 134, '#A8743F');
-    P.rect(c, cx - 116, 724, 232, 5, '#83562B', { shadow: false }); P.rect(c, cx - 116, 780, 232, 5, '#83562B', { shadow: false });
-    P.rect(c, cx - 116, 680, 16, 134, '#83562B', { shadow: false }); P.rect(c, cx + 100, 680, 16, 134, '#83562B', { shadow: false });
-    P.rect(c, cx - 88, 712, 176, 68, colour); P.text(c, label, cx, 764, 50, '#fff');
-    const hot = n >= 4;
-    P.at(c, cx + 108, 676, hot ? 1 + .08 * Math.sin(T * 7) : 1, 0, () => { P.circ(c, 0, 0, 37, hot ? '#E0302A' : CREAM); P.text(c, n, 0, 17, 46, hot ? '#fff' : INK); });
+  function patience(x, y, w, h, p) {
+    P.rect(c, x - w / 2, y, w, h, p < .36 ? (T % .6 < .3 && p < .15 ? '#FF6A50' : '#C22A20') : '#5A3418', { shadow: false });
+    const e = Math.max(2, h * .16), full = (w - 2 * e) * Math.max(0, Math.min(1, p));
+    c.save(); c.beginPath(); c.rect(x - w / 2 + e, y + e, full, h - 2 * e); c.clip();
+    c.fillStyle = '#fff'; c.fillRect(x - w / 2, y, w, h); c.fillStyle = '#D23A35';
+    for (let z = x - w / 2 - h; z < x + w / 2; z += h) { c.beginPath(); c.moveTo(z, y + h); c.lineTo(z + h / 2, y + h); c.lineTo(z + h * 1.1, y); c.lineTo(z + h * .6, y); c.fill(); }
+    c.restore();
   }
   function shiftScene() {
     backdrop('shift', shiftBack);
-    const now = serverNow(), dt = Math.min(.05, frameDt);
-    // signs
-    hanging(900, 1110, 22); hanging(1240, 1500, 18);
-    P.rect(c, 850, 20, 310, 78, RED); P.text(c, S.shiftName, 1005, 60, 36, '#fff', { max: 285 }); P.text(c, `SHIFT ${S.shift + 1} OF ${S.shifts}`, 1005, 86, 21, '#FFE3C2');
-    const left = Math.max(0, Math.ceil((S.ends - now) / 1000));
-    if (left > 0) {
-      P.rect(c, 1190, 16, 370, 88, CREAM); P.text(c, 'LETTERS', 1285, 54, 29, INK); P.text(c, 'STOP IN', 1285, 84, 29, INK);
-      P.text(c, `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`, 1455, 83, left <= 10 && T % 1 < .5 ? 74 : 66, RED);
-      if (left <= 10) once('tick' + S.shift + left, () => V.sfx('tick'));
-    } else { P.at(c, 1375, 60, 1, Math.sin(T * 2) * 1.2, () => { P.rect(c, -185, -44, 370, 88, INK); P.text(c, 'NO MORE LETTERS!', 0, 14, 42, GOLD, { max: 345 }); }); once('closed' + S.shift, () => V.sfx('whistle')); }
+    const now = serverNow(), dt = Math.min(.05, frameDt), late = (o) => (o.expires - now) / (o.expires - o.arrived);
+    const kids = [], walkers = [], bubbles = [];
+    const go = (e, x, y, speed) => { const d = Math.hypot(x - e.x, y - e.y), m = Math.min(1, speed * dt / (d || 1)); e.x += (x - e.x) * m; e.y += (y - e.y) * m; return d > 5; };
 
-    // kids behind the counter, longest-waiting on the left
-    const inLine = S.orders.filter((o) => !['sack', 'coal'].includes(o.stage)).sort((a, b) => a.expires - b.expires);
-    const gap = 1560 / S.spots, s = Math.min(.82, gap / 185);
-    const speak = [];
-    const drawKid = (o, q, extra) => P.person(c, { x: q.x, y: 432, s, look: q.look, t: T * 1000, ...extra });
+    // Who goes where
+    const elves = { draw: [], paint: [], wrap: [] }, idle = [];
+    for (const p of S.players) if (p.on || p.at) (elves[p.at] || idle).push(p);
+    for (const st of Object.keys(STATION)) {
+      const L = STATION[st].x, waiting = S.orders.filter((o) => o.stage === st && o.by === null).sort((a, b) => a.expires - b.expires || a.id - b.id);
+      const { across, rows, w, h, s } = shelvesFor(st, waiting.length);
+      for (let r = 0; r < rows; r++) { const y = STOCK[0] + (r + 1) * h; P.rect(c, L + 6, y - 60 * s, COL - 12, 60 * s - 2, '#6E4626'); }
+      waiting.slice(0, across * rows).forEach((o, i) => kids.push({ o, i, x: L + 14 + w * (i % across + .5), y: STOCK[0] + (Math.floor(i / across) + 1) * h, s, bar: [w * .84, Math.min(26, 40 * s)] }));
+
+      // The bench: each elf with the kid whose present they've got
+      const team = elves[st], lines = team.length > 4 ? 2 : 1, per = Math.ceil(team.length / lines);
+      team.forEach((p, i) => {
+        const row = Math.floor(i / per), n = row ? team.length - per : per, cw = (COL - 20) / Math.max(n, 2), size = Math.min(lines > 1 ? .3 : .56, cw / 300);
+        const x = L + COL / 2 + (i % per - (n - 1) / 2) * cw, y = lines > 1 ? 690 + row * 100 : BENCH - 8, o = S.orders.find((q) => q.stage === st && q.by === p.n);
+        let e = elfAt.get(p.n); if (!e) elfAt.set(p.n, e = { x, y });
+        go(e, x + cw * .23, y, 1300);
+        walkers.push(() => {
+          P.person(c, { x: e.x, y: e.y - Math.abs(Math.sin(T * 8 + p.n)) * 6, s: size, look: P.elfLook(p.n), open: idleFlap(T * 1.6, p.n), mirror: true });
+          const tag = lines > 1 ? 21 : 28; P.rect(c, x - cw * .46, y - tag + 6, cw * .92, tag, CREAM); P.rect(c, x - cw * .46, y + 3, cw * .92, 4, P.ELVES[p.n], { shadow: false });
+          P.text(c, n > 2 ? p.name : `${p.name} is ${STATION[st].verb}`, x, y - 1, lines > 1 ? 18 : 24, INK, { f: 'Hand', max: cw * .86 });
+        });
+        if (o) kids.push({ o, i: 99, x: x - cw * .23, y, s: size, bench: true, bar: [cw * .44, lines > 1 ? 13 : 22] });
+      });
+
+      // The sign shouts when there's a pile and nobody's on it
+      const n = waiting.length, alone = n >= 3 && !team.length, hot = n >= 5, on = alone && T % 1 < .55;
+      P.at(c, L + COL / 2, 50, alone ? 1 + .02 * Math.sin(T * 9) : 1, alone ? Math.sin(T * 6) * .8 : 0, () => {
+        P.rect(c, -COL / 2, -38, COL, 76, on ? GOLD : STATION[st].colour);
+        P.text(c, alone ? `SOMEONE ${STATION[st].name}!` : STATION[st].name, -34, 19, alone ? 46 : 56, on ? INK : '#fff', { max: 310 });
+        P.circ(c, 166, 0, 42, hot ? '#E0302A' : CREAM); P.text(c, n, 166, 19, 52, hot ? '#fff' : INK);
+      });
+      if (alone) once(`alone${S.shift}${st}${Math.floor(T / 12)}`, () => V.babble(9, { kind: 'elf', seed: L }));
+      if (!n && !team.length) P.text(c, 'Nothing here yet', L + COL / 2, 310, 34, '#6E4626', { f: 'Hand' });
+      if (st !== 'wrap') P.poly(c, [L + COL - 8, 24, L + COL + 24, 50, L + COL - 8, 76], GOLD);
+    }
+
+    // The kids. Standing ones first; anyone on the move is drawn over the top.
+    const placed = new Map(kids.map((k) => [k.o.id, k])), nag = {};
     for (const o of S.orders) {
+      const k = placed.get(o.id), p = late(o);
       let q = people.get(o.id);
-      if (!q) people.set(o.id, q = { x: 1720, look: P.kidLook(o.kid.look), exit: null });
-      const i = inLine.indexOf(o);
-      if (i >= 0) {
-        const goal = 20 + gap * (i + .5), walking = Math.abs(goal - q.x) > 4;
-        q.x += Math.sign(goal - q.x) * Math.min(Math.abs(goal - q.x), (q.x > 1600 ? 900 : 520) * dt);
-        const p = (o.expires - now) / (o.expires - o.arrived);
-        const mood = p < .15 ? 'furious' : p < .36 ? 'angry' : 'normal';
-        if (mood !== q.mood) { if (mood === 'furious' && !walking) V.babble(18, { seed: o.kid.look }); else if (mood === 'angry') V.babble(8, { seed: o.kid.look }); q.mood = mood; q.moodAt = T; }
-        const nag = mood === 'furious' || (mood === 'angry' && (Math.floor(T / 2.5) + i) % 3 === 0);
-        drawKid(o, q, { y: 432 - (walking ? Math.abs(Math.sin(T * 11)) * 10 : 0), mood, shake: mood === 'furious' ? 3 : 0, open: mood === 'furious' ? yellFlap(T, i) : nag ? talkFlap(T, i) : idleFlap(T, o.id) });
-        if (nag && !walking) speak.push([o.lines[mood === 'furious' ? 'furious' : 'grumpy'], q.x, i]);
-        q.slot = [i, p, goal, walking];
-      } else {
-        if (q.exit === null) { q.exit = T; q.slot = null; V.sfx(o.stage === 'coal' ? 'left' : 'gift'); if (o.stage === 'coal') V.babble(10, { seed: o.kid.look }); }
-        const a = T - q.exit, coal = o.stage === 'coal';
-        if (a > 5) continue;
-        if (a > 1.1) q.x += (coal ? 1 : -1) * 700 * dt;
-        if (q.x < -120 || q.x > 1720) continue;
-        drawKid(o, q, { y: 432 - (coal ? 0 : Math.abs(Math.sin(a * 9)) * 34), mood: coal ? 'furious' : 'happy', mirror: !coal && a > 1.1, open: a < 1.1 ? yellFlap(T) : 0, shake: coal ? 3 : 0 });
-        if (a < 1.5) speak.push([o.lines[coal ? 'boo' : 'yay'], q.x, -1]);
+      if (!q) people.set(o.id, q = { x: -90, y: k?.y ?? 400, s: k?.s ?? .4, look: P.kidLook(o.kid.look), exit: null });
+      if (o.stage === 'sack' || o.stage === 'coal') {
+        const coal = o.stage === 'coal';
+        if (q.exit === null) { q.exit = T; V.sfx(coal ? 'left' : 'gift'); if (coal) V.babble(10, { seed: o.kid.look }); }
+        const a = T - q.exit; if (a > 6 || q.x > 1700) continue;
+        q.s += (.5 - q.s) * Math.min(1, dt * 6);
+        if (a > .9) go(q, 1760, coal ? 860 : 640, 850);
+        walkers.push(() => {
+          P.person(c, { x: q.x, y: q.y - Math.abs(Math.sin(a * 9)) * (coal ? 8 : 26), s: q.s, look: q.look, mood: coal ? 'furious' : 'happy', open: a < 1.3 ? yellFlap(T) : 0, shake: coal ? 3 : 0, t: T * 1000, hold: () => (coal ? P.coal(c, 0, -52, .8) : P.gift(c, 0, -22, 1.3, P.ELVES[o.id % P.ELVES.length], GOLD)) });
+          if (a < 1.6) P.bubble(c, o.lines[coal ? 'boo' : 'yay'], q.x, q.y - 290 * q.s, { size: 26, w: 260, lo: 8 });
+        });
+        continue;
       }
+      if (!k) continue;
+      const moving = go(q, k.x, k.y, 950), mood = p < .15 ? 'furious' : p < .36 ? 'angry' : 'normal';
+      q.s += (k.s - q.s) * Math.min(1, dt * 9);
+      if (mood !== q.mood) { if (q.mood) V.babble(mood === 'furious' ? 16 : 7, { seed: o.kid.look }); q.mood = mood; }
+      const moan = mood !== 'normal' && !moving && !k.bench && k.i < SHELVES[packed[o.stage]][0];
+      if (moan) (nag[o.stage] ||= []).push([o.lines[mood === 'furious' ? 'furious' : 'grumpy'], q, o.id]);
+      const body = () => {
+        P.person(c, { x: q.x, y: q.y - (moving ? Math.abs(Math.sin(T * 12)) * 9 : 0), s: q.s, look: q.look, mood, t: T * 1000, shake: mood === 'furious' ? 2 : 0, open: mood === 'furious' ? yellFlap(T, o.id) : idleFlap(T, o.id), hold: moving ? () => P.sheet(c, o.stage, 0, -60, .9, 0) : null });
+        if (!moving && !k.bench) P.rect(c, q.x - k.bar[0] * .56, q.y - 60 * q.s, k.bar[0] * 1.12, 62 * q.s + 4, '#6E4626', { shadow: false, jit: 0 });
+        if (!moving) patience(q.x, k.bench ? q.y - 34 - k.bar[1] : q.y - 50 * q.s, k.bar[0], k.bar[1], p);
+      };
+      if (moving) walkers.push(body); else body();
     }
-    // counter
-    P.rect(c, -10, 352, 1620, 24, '#6E4626'); P.rect(c, -10, 374, 1620, 92, '#A06C39');
-    for (const o of inLine) {
-      const [i, p, goal, walking] = people.get(o.id).slot || []; if (walking || goal === undefined) continue;
-      const w = Math.min(190, gap - 20), low = p < .36;
-      if (o.stage === 'draw' && !o.busy) P.sheet(c, 'draw', goal, 340, .55, [-4, 3, -2, 5, -3, 2][i % 6]);
-      P.rect(c, goal - w / 2, 402, w, 34, low ? (T % .6 < .3 && p < .15 ? '#FF6A50' : '#C22A20') : '#5A3418', { shadow: false });
-      c.save(); c.beginPath(); c.rect(goal - w / 2 + 5, 407, Math.max(0, (w - 10) * Math.min(1, p)), 24); c.clip();
-      c.fillStyle = '#fff'; c.fillRect(goal - w / 2, 405, w, 30); c.fillStyle = '#D23A35';
-      for (let z = goal - w / 2 - 30; z < goal + w / 2; z += 30) { c.beginPath(); c.moveTo(z, 433); c.lineTo(z + 15, 433); c.lineTo(z + 33, 405); c.lineTo(z + 18, 405); c.fill(); }
-      c.restore();
+    // One kid per station speaks for the front shelf, taking turns
+    for (const [st, all] of Object.entries(nag)) {
+      const [line, q] = all[Math.floor(T / 2.4) % all.length], L = STATION[st].x;
+      bubbles.push(() => P.bubble(c, line, q.x, q.y - 296 * q.s, { size: 27, w: COL - 10, lo: L, hi: L + COL }));
     }
-    // Neighbours who are both shouting take turns being on top, and bubbles stay clear of the signs
-    speak.sort((a, b) => a[2] - b[2]).forEach(([line, x]) => P.bubble(c, line, x, 432 - 290 * s + 8, { size: 25, w: Math.min(270, gap + 60), lo: 8 }));
 
-    // the chute, the line and everyone on it
-    P.poly(c, [62, 452, 238, 452, 212, 520, 212, 590, 88, 590, 88, 520], '#7D8791'); P.rect(c, 88, 574, 124, 7, '#626B74', { shadow: false });
-    P.rect(c, 90, 484, 120, 32, CREAM); P.text(c, 'LETTERS', 150, 510, 25, INK);
-    const at = { draw: [], paint: [], wrap: [] }, idle = [];
-    for (const p of S.players) if (p.on) (at[p.at] || idle).push(p);
-    const place = (p, x, y) => { let e = elfAt.get(p.n); if (!e) elfAt.set(p.n, e = { x, y }); const d = Math.hypot(x - e.x, y - e.y), m = Math.min(1, 1100 * dt / (d || 1)); e.x += (x - e.x) * m; e.y += (y - e.y) * m; return d > 4; };
-    for (const st of ['draw', 'paint', 'wrap']) at[st].forEach((p, i, all) => {
-      const sp = Math.min(82, 170 / all.length), ps = all.length > 2 ? .52 : .66;
-      place(p, STATION_X[st] + (i - (all.length - 1) / 2) * sp, 752);
-      const e = elfAt.get(p.n);
-      P.person(c, { x: e.x, y: e.y - Math.abs(Math.sin(T * 8 + p.n)) * 7, s: ps, look: P.elfLook(p.n), open: idleFlap(T * 1.6, p.n), t: T * 1000 });
-    });
-    belt(262, 214); belt(700, 214); belt(1138, 170);
-    rides = rides.filter((r) => T - r.at < 1.5);
-    for (const r of rides) {
-      const a = T - r.at;
-      if (r.kind === 'letter') P.sheet(c, 'draw', 150, lerp(470, 668, ease(a / .7) ** 2), .6, a * 60);
-      if (r.kind === 'paint' || r.kind === 'wrap') { const x0 = r.kind === 'paint' ? 300 : 738; P.sheet(c, r.kind, lerp(x0, x0 + 250, a / 1.1), 676 - (a > .9 ? Math.sin((a - .9) / .6 * Math.PI) * 40 : 0), .8, a > .9 ? (a - .9) * 40 : 0); }
-      if (r.kind === 'gift') P.gift(c, lerp(1176, 1385, a / 1.4), 716 - (a > .7 ? Math.sin((a - .7) / .7 * Math.PI) * 130 : 0), .95, GREEN, GOLD, a > .7 ? (a - .7) * 90 : 0);
-    }
-    for (const st of ['draw', 'paint', 'wrap']) at[st].forEach((p, i) => { const x = STATION_X[st] + (at[st].length > 1 ? (i % 2 ? 54 : -54) : 0), y = 802 + Math.floor(i / 2) * 32; P.rect(c, x - 52, y - 20, 104, 30, CREAM); P.rect(c, x - 52, y + 6, 104, 5, P.ELVES[p.n], { shadow: false }); P.text(c, p.name, x, y + 3, 23, INK, { f: 'Hand', max: 96 }); });
-    bin(150, 'DRAW', S.bins.draw, 'draw', RED); bin(588, 'PAINT', S.bins.paint, 'paint', '#2F7FC1'); bin(1026, 'WRAP', S.bins.wrap, 'wrap', GREEN);
+    // Santa's end: the shift, the clock, the coal and the sack
+    P.rect(c, 1350, 14, 234, 74, RED); P.text(c, S.shiftName, 1467, 53, 34, '#fff', { max: 214 }); P.text(c, `SHIFT ${S.shift + 1} OF ${S.shifts}`, 1467, 78, 21, '#FFE3C2');
+    const left = Math.max(0, Math.ceil((S.ends - now) / 1000));
+    if (left > 0 && S.phase === 'shift') {
+      P.rect(c, 1350, 98, 234, 116, CREAM); P.text(c, 'LETTERS STOP IN', 1467, 130, 26, INK, { max: 210 });
+      P.text(c, `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`, 1467, 201, left <= 10 && T % 1 < .5 ? 76 : 68, RED);
+      if (left <= 10) once('tick' + S.shift + left, () => V.sfx('tick'));
+    } else { P.at(c, 1467, 156, 1, Math.sin(T * 2) * 1.2, () => { P.rect(c, -117, -58, 234, 116, INK); P.text(c, 'NO MORE', 0, -8, 40, GOLD); P.text(c, 'LETTERS!', 0, 36, 40, GOLD); }); once('closed' + S.shift, () => V.sfx('whistle')); }
+    const lumps = S.orders.filter((o) => o.stage === 'coal').length, made = S.orders.filter((o) => o.stage === 'sack').length;
+    if (lumps) { P.rect(c, 1350, 226, 234, 84, '#F0DDBE'); P.coal(c, 1400, 270, .75); P.text(c, lumps, 1467, 286, 52, INK, { max: 56 }); P.text(c, 'GOT', 1538, 264, 24, INK); P.text(c, 'COAL', 1538, 290, 24, INK); }
+    P.person(c, { x: 1480, y: 772, s: 1.05, look: P.SANTA, mirror: true, open: idleFlap(T, 3), t: T * 1000 });
+    if (made) [[1410, -14, '#3F94CF'], [1466, 4, RED], [1516, 15, '#7B4BB3']].slice(0, made).forEach(([x, r, q]) => P.gift(c, x, 676, 1, q, GOLD, r));
+    P.poly(c, [1376, 664, 1465, 684, 1558, 660, 1556, 706, 1580, 770, 1588, 826, 1550, 856, 1386, 856, 1344, 830, 1352, 770, 1380, 706], '#8C2F2A');
+    P.line(c, [1382, 690, 1465, 710, 1554, 688], GOLD, 8);
+    P.text(c, made, 1466, 800, 84, CREAM); P.text(c, 'IN THE SACK', 1466, 830, 22, CREAM);
 
-    // Santa and the sack
-    const made = S.orders.filter((o) => o.stage === 'sack').length;
-    P.person(c, { x: 1510, y: 852, s: .98, look: P.SANTA, mirror: true, open: idleFlap(T, 3), t: T * 1000 });
-    if (made) [[1335, -14, '#3F94CF'], [1388, 4, RED], [1436, 15, '#7B4BB3']].slice(0, made).forEach(([x, r, q]) => P.gift(c, x, 672, 1, q, GOLD, r));
-    P.poly(c, [1296, 664, 1385, 684, 1478, 660, 1476, 706, 1500, 770, 1508, 826, 1470, 856, 1306, 856, 1264, 830, 1272, 770, 1300, 706], '#8C2F2A');
-    P.line(c, [1302, 690, 1385, 710, 1474, 688], GOLD, 8);
-    P.text(c, made, 1386, 800, 84, CREAM); P.text(c, 'IN THE SACK', 1386, 830, 22, CREAM);
-    // elves with nothing to do stand about in front
+    // Elves with nothing to do stand about in front
     idle.forEach((p, i) => {
-      place(p, 350 + i * 118, 922); const e = elfAt.get(p.n);
-      P.person(c, { x: e.x, y: e.y, s: .4, look: P.elfLook(p.n), open: idleFlap(T, p.n) });
-      P.rect(c, e.x - 48, 871, 96, 26, CREAM); P.text(c, p.name, e.x, 891, 21, INK, { f: 'Hand', max: 88 });
+      let e = elfAt.get(p.n); if (!e) elfAt.set(p.n, e = { x: 360 + i * 122, y: 930 });
+      go(e, 360 + i * 122, 930, 1300);
+      walkers.push(() => {
+        P.person(c, { x: e.x, y: e.y, s: .36, look: P.elfLook(p.n), open: idleFlap(T, p.n) });
+        P.rect(c, e.x - 50, 873, 100, 26, CREAM); P.text(c, p.name, e.x, 893, 21, INK, { f: 'Hand', max: 90 });
+      });
     });
+    walkers.forEach((f) => f()); bubbles.forEach((f) => f());
     roomCode();
   }
   function closing() {
@@ -448,7 +467,7 @@
     if (!old || old.phase !== s.phase || old.shift !== s.shift) {
       phaseAt = T;
       if (s.phase !== 'gallery') { show = null; V.hush(); }
-      if (s.phase === 'intro') { people = new Map(); rides = []; elfAt = new Map(); V.sfx('start'); }
+      if (s.phase === 'intro') { people = new Map(); elfAt = new Map(); packed = {}; V.sfx('start'); }
       if (s.phase === 'lobby') { births.clear(); did.clear(); }
       if (s.phase === 'closing') V.sfx('whistle');
       if (s.phase === 'final') { V.sfx(s.final.total > s.final.best * .4 ? 'great' : 'bad'); setTimeout(async () => { if (S.phase !== 'final') return; finalTalk = true; await V.say(s.final.line, { kind: 'santa', tts: S.tts }); finalTalk = false; }, 1000); }
@@ -464,7 +483,7 @@
       const before = new Map(old.orders.map((o) => [o.id, o]));
       for (const o of s.orders) {
         const b = before.get(o.id);
-        if (!b) { V.sfx('bell'); rides.push({ kind: 'letter', at: T + .6 }); } else if (b.stage !== o.stage && o.stage !== 'coal') { rides.push({ kind: { paint: 'paint', wrap: 'wrap', sack: 'gift' }[o.stage], at: T }); V.sfx('drop'); }
+        if (!b) V.sfx('bell'); else if (b.stage !== o.stage && !['coal', 'sack'].includes(o.stage)) V.sfx('drop'); else if (!b.by && o.by !== null && b.by !== o.by) V.sfx('paper');
       }
     }
     if (s.phase === 'gallery') {

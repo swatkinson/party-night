@@ -9,7 +9,7 @@ const cfg = require('./config');
 const NEXT = { draw: 'paint', paint: 'wrap', wrap: 'sack' };
 const STATIONS = ['draw', 'paint', 'wrap'];
 const NAME_MAX = 14, TOY_MAX = 60, TOYS_EACH = 20;
-const GRACE = 1500; // after a station's timer, so the phone's own auto-ship arrives first
+const AWAY = 10_000; // how long a dropped phone keeps its toy
 const LOBBY_GRACE = 25_000, VIP_GRACE = 10_000;
 const INTRO = [14_000, 6_000, 6_000];
 const JUDGE_WAIT = 6_000, CLOSING_MIN = 3_000;
@@ -110,23 +110,25 @@ function createEngine({ judge, rng = Math.random, now: startNow = Date.now(), sp
     g.phase = 'shift';
     g.opened = now;
     g.phaseEnds = now + win; // when the letters stop
-    g.spots = cfg.counterSpots(team);
+    g.spots = cfg.floorSpace(team);
+    g.patience = T(cfg.patienceFor(g.shift, team, g.pace) * 1000);
     const names = shuffle(C.KID_NAMES), grumpy = deck(C.GRUMPY), furious = deck(C.FURIOUS), yay = deck(C.HAPPY_EXIT), boo = deck(C.COAL_EXIT);
-    // A few kids are waiting at the door; the rest trickle in until just before the window closes
-    const first = Math.min(count, Math.max(2, Math.floor(team * .6)));
+    // A crowd is waiting at the door; the rest trickle in until just before the window closes
+    const first = Math.ceil(count * cfg.RUSH);
     const gap = (win - T(8000)) / Math.max(1, count - first);
     g.queue = toysFor(count).map((toy, i) => ({
-      at: now + (i < first ? T(i * 1500) : (i - first + 1) * gap + (rng() - .5) * gap * .5),
+      at: now + (i < first ? T(i * 900) : (i - first + 1) * gap + (rng() - .5) * gap * .5),
       order: {
         id: nextId++, toy, kid: { name: names[i % names.length], look: Math.floor(rng() * 1e6) },
         lines: { grumpy: grumpy(), furious: furious(), yay: yay(), boo: boo() },
-        stage: 'draw', by: null, deadline: 0, touched: [], workers: {}, sketch: null, paint: null, tag: null,
+        calm: .8 + rng() * .4, // some kids are worse than others, so a crowd doesn't storm out all at once
+        stage: 'draw', by: null, touched: [], workers: {}, sketch: null, paint: null, tag: null,
         smudge: smudge(toy, S.smudge, rng), score: null, rating: null,
       },
     })).sort((a, b) => a.at - b.at);
   }
 
-  function release(o) { const p = o.by && player(o.by); if (p) p.job = null; o.by = null; o.deadline = 0; }
+  function release(o) { const p = o.by && player(o.by); if (p) p.job = null; o.by = null; }
 
   function claim(id, station) {
     const p = player(id);
@@ -137,8 +139,6 @@ function createEngine({ judge, rng = Math.random, now: startNow = Date.now(), sp
     const o = bin.sort((a, b) => a.expires - b.expires).find((x) => !x.touched.includes(id));
     if (!o) return fail(bin.length ? 'You already worked on those!' : 'Too slow, somebody grabbed it');
     o.by = id;
-    o.claimedAt = now;
-    o.deadline = now + T(cfg.SHIFTS[g.shift][station] * 1000);
     p.job = { order: o.id, station, draft: null };
     p.notice = null;
     return { ok: true };
@@ -247,10 +247,9 @@ function createEngine({ judge, rng = Math.random, now: startNow = Date.now(), sp
     }
     if (g.phase === 'intro' && now >= g.phaseEnds) { openShift(); changed = true; }
     if (g.phase === 'shift') {
-      const S = cfg.SHIFTS[g.shift];
       while (g.queue.length && g.queue[0].at <= now && active().length < g.spots) {
         const o = g.queue.shift().order;
-        o.arrived = now; o.expires = now + T(S.patience * 1000);
+        o.arrived = now; o.expires = now + g.patience * o.calm;
         g.orders.push(o);
         changed = true;
       }
@@ -261,10 +260,11 @@ function createEngine({ judge, rng = Math.random, now: startNow = Date.now(), sp
           if (p) p.notice = { id: nextId++, text: `${o.kid.name} gave up waiting and left! That one's coal.` };
           o.stage = 'coal';
           changed = true;
-        } else if (o.by && now >= o.deadline + T(GRACE)) {
+        } else if (o.by) {
           const p = player(o.by);
+          if (p.connected || now - p.leftAt < T(AWAY)) continue;
           // Somebody who dropped out without starting puts the toy back; otherwise it ships as it is
-          if (!p.connected && !p.job.draft?.length) { release(o); } else ship(p.id, o.id);
+          if (!p.job.draft?.length) release(o); else ship(p.id, o.id);
           changed = true;
         }
       }
@@ -281,10 +281,12 @@ function createEngine({ judge, rng = Math.random, now: startNow = Date.now(), sp
     return changed;
   }
 
-  // What a bin looks like to one player: how many toys wait there, and whether any is theirs to take
+  // What a bin looks like to one player: how many toys wait there, whether any is theirs to take, and
+  // the patience of the kid they'd get
   const bins = (id) => STATIONS.map((station) => {
     const waiting = g.orders.filter((o) => o.stage === station && !o.by);
-    return { station, count: waiting.length, open: waiting.some((o) => !o.touched.includes(id)) };
+    const next = waiting.filter((o) => !o.touched.includes(id)).sort((a, b) => a.expires - b.expires)[0];
+    return { station, count: waiting.length, open: !!next, arrived: next?.arrived, expires: next?.expires };
   });
 
   return { g, join, leave, submitToy, start, claim, draft, ship, advance, played, toLobby, tick, player, here, order, active, bins, time: () => now };
