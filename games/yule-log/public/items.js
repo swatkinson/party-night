@@ -135,6 +135,16 @@
       if (g.measureText(test).width > 128 && row) { g.fillText(row, -52, y); row = w; y += 18; if (y > 96) break; } else row = test;
     }
     if (y <= 96) g.fillText(row, -52, y);
+    if (extra.verdict) {
+      // Santa's stamp
+      const nice = extra.verdict === 'nice';
+      g.save(); g.translate(20, 62); g.rotate(-0.28);
+      g.strokeStyle = g.fillStyle = nice ? 'rgba(47,138,62,.9)' : 'rgba(200,40,40,.9)'; g.lineWidth = 5;
+      rr(g, -62, -22, 124, 44, 8); g.stroke();
+      g.font = '26px YuleCut, Impact, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+      g.fillText(nice ? 'NICE' : 'NAUGHTY', 0, 2, 112);
+      g.restore();
+    }
     g.restore();
   };
 

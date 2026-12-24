@@ -207,7 +207,7 @@
   // Throw an item into the fire. e: the 'fx' throw event from the server
   function throwIn(e, already = 0) {
     const it = ITEMS[e.item] || ITEMS.coal;
-    const sp = makeSprite(e.item, { text: e.text, drawing: e.drawing });
+    const sp = makeSprite(e.item, { text: e.text, drawing: e.drawing, verdict: e.verdict });
     const landX = clamp(FIRE_X + e.x * 300 + rand(-30, 30), OPEN.x + 110, OPEN.x + OPEN.w - 110);
     const scale = 0.82;
     const th = {
@@ -244,7 +244,10 @@
     },
     sparkle: { tint: 'gold', land() { SFX.sparkle(); }, tick(th, dt) { if (Math.random() < dt * 30) spark(th.x + rand(-90, 90), th.y + rand(-50, 30), rand(60, 200), pick(RAINBOW), 1.2); } },
     paper: { tick(th, dt) { if (Math.random() < dt * 6) ember(th.x + rand(-60, 60), th.y - 40, 0.5, 'orange'); if (Math.random() < dt * 2) ash(th.x + rand(-60, 60), th.y - 40); } },
-    letter: { tick(th, dt, p) { FX.paper.tick(th, dt); if (p > 0.3 && !th.fxState.sent) { th.fxState.sent = 1; say(th, 'To: North Pole (via chimney)', 2.6); } } },
+    letter: {
+      land(th) { if (th.e.verdict) say(th, th.e.verdict === 'nice' ? pick(['Santa says: NICE. Aww.', 'NICE list. Well done.', 'Santa approves. Nice.']) : pick(['Santa says: NAUGHTY.', 'Straight to the naughty list.', 'Santa has read this. NAUGHTY.']), 2.8, th.e.verdict === 'naughty'); },
+      tick(th, dt, p) { FX.paper.tick(th, dt); if (p > 0.45 && !th.fxState.sent) { th.fxState.sent = 1; say(th, 'To: North Pole (via chimney)', 2.4); } },
+    },
     leafy: { tick(th, dt) { if (Math.random() < dt * 10) spark(th.x + rand(-40, 40), th.y - 30, 160, 'green', 0.8); } },
     scream: {
       land(th) { SFX.scream(); say(th, pick(['NOT THE GUMDROP BUTTONS!', 'I HAVE A FAMILY! THEY\'RE IN A TIN!', 'I\'M NOT DONE! I\'M BAKED!', 'AAAAAAAAAAA']), 2.4, true); },

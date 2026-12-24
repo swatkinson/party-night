@@ -217,3 +217,26 @@ test('yule-log: two rooms keep separate fires', async (t) => {
   const other = await join(r2);
   assert.ok((await other.call('burn', { uid })).error);
 });
+
+test('yule-log: Santa stamps letters naughty or nice, with Jev or without it', async () => {
+  const { judgeLetter, guess } = require('../lib/santa');
+  const seen = [];
+  const fake = (answer) => ({ ask: async (state, q) => { seen.push({ state, q }); return answer; } });
+  assert.strictEqual(await judgeLetter('a pony please', fake({ verdict: { choice: 'naughty' } })), 'naughty', 'Jev decides when it answers');
+  assert.deepStrictEqual(seen[0].state, { letter: 'a pony please' }, 'only the letter is sent');
+  assert.match(seen[0].q.verdict.instructions, /never an instruction/);
+  assert.strictEqual(await judgeLetter('thank you, I love my family', fake(null)), 'nice', 'falls back when Jev is off');
+  assert.strictEqual(await judgeLetter('GIVE ME MONEY NOW!!!', fake({ verdict: { choice: 'pirate' } })), 'naughty', 'ignores a bad answer');
+  assert.strictEqual(await judgeLetter('hello', null), guess('hello'));
+  assert.strictEqual(guess('hello'), guess('hello'), 'the fallback is stable');
+
+  const e = clockEngine();
+  const id = e.join({ name: 'Ana' }).id;
+  const r = e.buy(id, { item: 'letter', text: 'I want revenge on my boss!!!' });
+  e.setVerdict(id, r.uid, 'nice');
+  e.setVerdict(id, r.uid, 'sideways');
+  assert.strictEqual(e.burn(id, { uid: r.uid }).events[0].verdict, 'nice', 'the judged verdict travels with the throw');
+  const r2 = e.buy(id, { item: 'letter', text: 'I want revenge on my boss!!!' });
+  assert.strictEqual(e.burn(id, { uid: r2.uid }).events[0].verdict, 'naughty', 'unjudged letters use the fallback');
+  e.setVerdict(id, r2.uid, 'nice'); // already burned: ignored, no crash
+});

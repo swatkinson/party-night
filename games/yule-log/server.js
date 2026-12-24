@@ -5,6 +5,10 @@ const express = require('express');
 const path = require('path');
 const { qrRoute } = require('../../lib/qr');
 const { createEngine } = require('./lib/engine');
+const { judgeLetter } = require('./lib/santa');
+const { jevFor } = require('../../lib/jev');
+
+const jev = jevFor('yule-log', { cap: 1500 });
 
 function setup(ctx) {
   const { router, io } = ctx;
@@ -74,7 +78,14 @@ function setup(ctx) {
       if (r.id) socket.data.playerId = r.id;
       return r;
     });
-    on('buy', (d) => engine.buy(me(), d));
+    on('buy', (d) => {
+      const id = me();
+      const r = engine.buy(id, d);
+      // Santa reads letters while they wait in the mailbox, so the verdict is ready when they burn
+      const parcel = r.uid && engine.player(id).mailbox.find((m) => m.uid === r.uid);
+      if (parcel?.text) judgeLetter(parcel.text, jev).then((v) => engine.setVerdict(id, r.uid, v));
+      return r;
+    });
     on('burn', (d) => engine.burn(me(), d));
     on('stoke', () => engine.stoke(me()));
     on('settings', (d) => {

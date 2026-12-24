@@ -2,6 +2,7 @@
 // createEngine({ now }) returns an object whose methods return { error } or a result, plus any
 // events for the TV in result.events.
 const C = require('./catalog');
+const { guess } = require('./santa');
 
 const NAME_MAX = 16;
 const MAX_PLAYERS = 12;
@@ -117,6 +118,7 @@ function createEngine({ now = Date.now, rng = Math.random } = {}) {
     const events = [{
       type: 'throw', uid: parcel.uid, item: item.id, name: item.name, by: p.name, color: p.color, x, power, line,
       burn: item.burn, fx: item.fx, reward: item.reward, text: parcel.text, drawing: parcel.drawing,
+      verdict: item.custom === 'text' ? parcel.verdict || guess(parcel.text) : undefined,
     }];
 
     // Combos: everything in the combo must be in the fire right now. Each burning thing counts once per combo.
@@ -148,6 +150,12 @@ function createEngine({ now = Date.now, rng = Math.random } = {}) {
       events.push({ type: 'unlock', tier: t, items: C.ITEMS.filter((it) => it.tier === t).map((it) => it.name) });
     }
     return { ok: true, reward: item.reward, events };
+  }
+
+  // Santa's verdict on a letter arrives a moment after it's written (lib/santa.js)
+  function setVerdict(id, uid, verdict) {
+    const parcel = player(id)?.mailbox.find((m) => m.uid === uid);
+    if (parcel && (verdict === 'nice' || verdict === 'naughty')) parcel.verdict = verdict;
   }
 
   function stoke(id) {
@@ -208,7 +216,7 @@ function createEngine({ now = Date.now, rng = Math.random } = {}) {
     return times.length ? Math.min(...times) : null;
   };
 
-  return { state, join, buy, burn, stoke, settings, disconnect, tvView, phoneView, tier, nextArrival, player };
+  return { state, join, buy, burn, setVerdict, stoke, settings, disconnect, tvView, phoneView, tier, nextArrival, player };
 }
 
 module.exports = { createEngine, ITEM, LETTER_MAX };
