@@ -1,0 +1,13 @@
+{
+  "title": "Frostbite Fort",
+  "by": "James",
+  "tagline": "Zombie penguins want your igloo. Build towers, throw snowballs, hold the line.",
+  "description": "A co-op tower defense for the whole couch. Zombie penguins waddle out of the sea toward your igloo. On your phone, tap pads to build and upgrade snowball cannons, frost fans, snow mortars and aurora lamps, or tap the trail to throw snowballs yourself. Fill the meter and everyone holds together to drop an avalanche. Ten waves, one Thawed King.",
+  "players": [1, 10],
+  "minutes": 10,
+  "accent": "#2F7FC1",
+  "tags": ["co-op", "christmas", "strategy"],
+  "added": "2026-12-24",
+  "tv": "tv",
+  "phone": ""
+}
