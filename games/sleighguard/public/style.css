@@ -105,7 +105,7 @@ body.tv { overflow: hidden; display: grid; place-items: center; background: #000
 .results .sum { text-align: center; font-size: 28px; color: var(--ice); margin: 6px 0 22px; }
 .board { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; flex: 1; align-content: start; }
 .pcard { background: #141C52; border-radius: 22px; padding: 14px 16px; border-top: 8px solid var(--c); position: relative; }
-.pcard canvas { width: 120px; height: 96px; float: right; margin: -6px -6px 0 0; }
+.stage .pcard canvas { position: static; inset: auto; width: 120px; height: 96px; float: right; margin: -6px -6px 0 0; }
 .pcard .nm { font-size: 30px; font-weight: 900; }
 .pcard .pts { font-size: 40px; font-weight: 900; color: var(--gold); }
 .pcard .st { font-size: 19px; color: var(--muted); line-height: 1.45; clear: both; }

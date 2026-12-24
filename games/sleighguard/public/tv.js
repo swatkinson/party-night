@@ -232,7 +232,7 @@
   }
   function drawWorld(kind, t, opts = {}) {
     drawSky(kind, t);
-    if (opts.dawn != null) { c.globalAlpha = opts.dawn; drawSky(4, t); c.globalAlpha = 1; }
+    if (opts.dawn) drawSky(4, t, opts.dawn);
     // stars
     const starA = kind === 1 ? 0.25 : kind === 3 ? 0.3 : 1;
     for (const s of stars) { c.globalAlpha = starA * (0.5 + 0.5 * Math.sin(t * 2 + s.p)) * (1 - (opts.dawn || 0)); c.fillStyle = kind === 3 ? '#FFB0A0' : '#FFFFFF'; c.fillRect(s.x, s.y, s.s, s.s); }
@@ -550,7 +550,7 @@
     const mins = Math.floor(r.time / 60), secs = String(r.time % 60).padStart(2, '0');
     const cards = ps.map((p, i) => { const fc = A.OUTFITS[p.outfit % 8]; return `<div class="pcard" style="--c:${fc.coat}"><span class="place">#${i + 1}</span>
       <canvas width="240" height="192" data-o="${p.outfit}"></canvas><div class="nm">${esc(p.name)}</div><div class="pts">${p.score}</div>
-      <div class="st">${p.kills} baddies blasted<br>${p.blocked} bullets taken for Santa<br>${p.presents} presents grabbed<br>${p.knocked} knock-outs</div>
+      <div class="st">${p.kills} ${p.kills === 1 ? "baddie" : "baddies"} blasted<br>${p.blocked} ${p.blocked === 1 ? "bullet" : "bullets"} taken for Santa<br>${p.presents} ${p.presents === 1 ? "present" : "presents"} grabbed<br>${p.knocked} knock-outs</div>
       ${(aw.get(p) || []).map((a) => `<span class="aw">${esc(a)}</span>`).join('')}</div>`; }).join('');
     return `<div class="results"><h2 class="${won ? 'won' : 'lost'}">${won ? 'Christmas is saved!' : 'Christmas is cancelled.'}</h2>
       <div class="sum">${won ? `Santa landed with ${r.santaHp}% of his sleigh left` : `Santa went down over ${esc(r.stageName)}`} · ${mins}:${secs} in the air · ${esc(r.difficulty)} difficulty</div>

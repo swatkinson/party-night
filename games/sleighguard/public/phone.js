@@ -168,7 +168,7 @@
         <h2>${r.outcome === 'won' ? 'Christmas is saved!' : 'Christmas is cancelled.'}</h2>
         ${i < 0 ? '<p class="muted">You joined after take-off. You\'re in for the next flight!</p>' : ''}
         <div class="res ${i < 0 ? 'hidden' : ''}"><div class="muted">You came #${i + 1} of ${r.players.length}</div><div class="pts">${me.score}</div>
-        <ul><li>${me.kills} baddies blasted</li><li>${me.blocked} bullets taken for Santa</li><li>${me.presents} presents grabbed</li><li>${me.knocked} knock-outs</li></ul></div>
+        <ul><li>${me.kills} ${me.kills === 1 ? "baddie" : "baddies"} blasted</li><li>${me.blocked} ${me.blocked === 1 ? "bullet" : "bullets"} taken for Santa</li><li>${me.presents} ${me.presents === 1 ? "present" : "presents"} grabbed</li><li>${me.knocked} knock-outs</li></ul></div>
         ${s.isVip ? '<div class="row"><button class="big" id="again">Fly again</button><button class="big ghost" id="lob">Lobby</button></div>' : '<p class="tiny">The VIP decides what\'s next.</p>'}
         <p class="err" id="err"></p>`;
       const a = document.getElementById('again'); if (a) a.onclick = () => send('start');
