@@ -108,6 +108,18 @@ test('a kid who runs out of patience takes the toy with them', () => {
   assert.ok(x.e.ship(a, o.id, LINE).error);
 });
 
+test('the gallery shows how far the coal kids\' toys got, half-done work included', async () => {
+  const x = shift(3); const [a, b, c] = x.ids, PAINT = [{ k: 'f', c: 3, x: 5, y: 5 }];
+  x.e.claim(a, 'draw'); const o = x.e.order(x.e.player(a).job.order); x.e.ship(a, o.id, LINE);
+  x.e.claim(b, 'paint'); x.e.draft(b, o.id, PAINT);
+  x.e.claim(c, 'draw'); const o2 = x.e.order(x.e.player(c).job.order); // never puts pen to paper
+  await drain(x);
+  const { kids } = x.e.g.steps.find((s) => s.type === 'coal'), of = (q) => kids.find((k) => k.kid === q.kid);
+  assert.deepStrictEqual([of(o).reached, of(o).by.name, of(o).sketch, of(o).paint], ['paint', 'Elf1', LINE, PAINT]);
+  assert.deepStrictEqual([of(o2).reached, of(o2).by.name, of(o2).sketch], ['draw', 'Elf2', null]);
+  assert.ok(kids.some((k) => k.reached === 'draw' && !k.by));
+});
+
 test('a whole lazy game: only coal, a negative score, and the worst grade', async () => {
   const x = open(3); x.e.start();
   for (let s = 0; s < 3; s++) {

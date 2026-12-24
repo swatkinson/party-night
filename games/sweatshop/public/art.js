@@ -87,8 +87,15 @@ window.Art = (() => {
   // A sheet of paper with an ink layer and a paint layer
   function sheet(sketch = [], paint = []) {
     const ink = layer(), colour = layer();
+    // Copies of a layer from before the latest operations, so undoing one or tidying up a stroke
+    // doesn't mean drawing everything again (every bucket fill takes a while on a tablet)
+    const past = [], spare = [], KEEP = 8;
+    const copy = (from, to) => { const c = to.getContext('2d'); c.save(); c.globalCompositeOperation = 'copy'; c.drawImage(from, 0, 0); c.restore(); };
     const s = {
       ink, colour,
+      mark(station) { const c = past.length >= KEEP ? past.shift() : spare.pop() || layer(); copy(station === 'draw' ? ink : colour, c); past.push(c); },
+      // Puts a layer back to the last mark. False if there isn't one: redo() it instead
+      back(station) { const c = past.pop(); if (c) { copy(c, station === 'draw' ? ink : colour); spare.push(c); } return !!c; },
       add(station, op) {
         if (station === 'draw') stroke(ink.getContext('2d'), op, '#17130F');
         else if (op.k === 'f') flood(colour, ink, op);

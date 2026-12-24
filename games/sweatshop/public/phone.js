@@ -158,7 +158,10 @@
     const cv = $('.pad canvas'), x = cv.getContext('2d');
     const ops = station !== 'wrap' && Array.isArray(mine.draft) ? mine.draft : [];
     const sheet = Art.sheet(draw ? ops : mine.sketch, draw ? [] : wrap ? mine.paint : ops);
-    const show = () => { x.fillStyle = '#FFFDF6'; x.fillRect(0, 0, 1000, 800); sheet.drawTo(x, 0, 0, 1000, 800); };
+    const show = (l = 0, t = 0, r = 1000, b = 800) => {
+      x.save(); x.beginPath(); x.rect(l, t, r - l, b - t); x.clip();
+      x.fillStyle = '#FFFDF6'; x.fillRect(l, t, r - l, b - t); sheet.drawTo(x, 0, 0, 1000, 800); x.restore();
+    };
     show();
     if (station === 'paint') {
       const s = $('#soggy'), fit = () => { const w = s.clientWidth || 300, r = Math.min(3, devicePixelRatio || 1); s.width = w * r; s.height = 72 * r; const q = s.getContext('2d'); q.scale(r, r); const len = mine.smudge.reduce((n, p) => n + (p.h || p.t.length), 0); const two = len > 26; Paper.smudged(q, mine.smudge, w / 2, two ? 31 : 45, two ? 26 : 30, two ? w * .8 : w - 10); };
@@ -172,36 +175,55 @@
       const pick = () => { app.querySelectorAll('[data-t]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.t === tool)); app.querySelectorAll('[data-c]').forEach((b) => b.setAttribute('aria-pressed', +b.dataset.c === colour)); };
       app.querySelectorAll('[data-t]').forEach((b) => { b.onclick = () => { tool = b.dataset.t; pick(); }; });
       app.querySelectorAll('[data-c]').forEach((b) => { b.onclick = () => { colour = +b.dataset.c; if (tool === 'erase') tool = 'fill'; pick(); }; });
-      $('[data-undo]').onclick = () => { if (cur || !ops.length) return; ops.pop(); sheet.redo(station, ops); show(); dirty = true; };
+      $('[data-undo]').onclick = () => { if (cur || !ops.length) return; ops.pop(); if (!sheet.back(station)) sheet.redo(station, ops); show(); dirty = true; };
       pick();
       const SIZE = { thin: 13, thick: 32, brush: 34, fat: 84, erase: draw ? 54 : 70 };
-      const point = (e) => { const r = cv.getBoundingClientRect(); return [Math.round((e.clientX - r.left) / r.width * 1000), Math.round((e.clientY - r.top) / r.height * 800)]; };
+      // An Apple Pencil reports up to 240 points a second. They're only collected here, and drawn
+      // once per screen refresh, touching just the part of the picture that changed.
+      let box = null, drawn = 0, waiting = false, pen = false;
+      const point = (e) => [Math.round((e.clientX - box.left) / box.width * 1000), Math.round((e.clientY - box.top) / box.height * 800)];
+      const flush = () => {
+        waiting = false;
+        if (!cur || cur.op.p.length <= drawn) return;
+        const { op } = cur, part = op.p.slice(Math.max(0, drawn - 2)), pad = op.w / 2 + 3;
+        drawn = op.p.length;
+        sheet.add(station, { ...op, p: part });
+        let l = 1e9, t = 1e9, r = -1e9, b = -1e9;
+        for (let i = 0; i < part.length; i += 2) { l = Math.min(l, part[i]); r = Math.max(r, part[i]); t = Math.min(t, part[i + 1]); b = Math.max(b, part[i + 1]); }
+        show(Math.floor(l - pad), Math.floor(t - pad), Math.ceil(r + pad), Math.ceil(b + pad));
+      };
+      const drop = () => { cur = null; if (!sheet.back(station)) sheet.redo(station, ops); show(); };
       cv.onpointerdown = (e) => {
-        if (cur || ops.length >= 400) return;
         e.preventDefault();
+        // With a pen in hand, a touch is a palm. A palm that landed first makes way for the pen.
+        if (e.pointerType === 'pen') { pen = true; if (cur && cur.type !== 'pen') drop(); } else if (pen && e.pointerType === 'touch') return;
+        if (cur || ops.length >= 400) return;
+        box = cv.getBoundingClientRect();
         const [px, py] = point(e);
+        sheet.mark(station);
         if (tool === 'fill') { const op = { k: 'f', c: colour, x: Math.max(0, Math.min(999, px)), y: Math.max(0, Math.min(799, py)) }; ops.push(op); sheet.add(station, op); show(); dirty = true; return; }
-        cv.setPointerCapture?.(e.pointerId);
-        cur = { id: e.pointerId, op: { k: 's', c: tool === 'erase' ? -1 : draw ? 0 : colour, w: SIZE[tool], p: [px, py] } };
-        sheet.add(station, cur.op); show();
+        try { cv.setPointerCapture(e.pointerId); } catch {}
+        cur = { id: e.pointerId, type: e.pointerType, op: { k: 's', c: tool === 'erase' ? -1 : draw ? 0 : colour, w: SIZE[tool], p: [px, py] } };
+        drawn = 0; flush();
       };
       cv.onpointermove = (e) => {
         if (!cur || e.pointerId !== cur.id) return;
-        const { op } = cur;
-        for (const q of (e.getCoalescedEvents?.() || []).concat(e)) {
-          const [px, py] = point(q), n = op.p.length, lx = op.p[n - 2], ly = op.p[n - 1];
-          if (Math.hypot(px - lx, py - ly) < 5) continue;
-          op.p.push(px, py);
-          sheet.add(station, { ...op, p: [lx, ly, px, py] });
+        const { p } = cur.op, all = e.getCoalescedEvents?.() || [];
+        for (const q of all.length ? all : [e]) {
+          const [px, py] = point(q), n = p.length;
+          if (Math.hypot(px - p[n - 2], py - p[n - 1]) >= 4) p.push(px, py);
         }
-        show();
+        if (!waiting) { waiting = true; requestAnimationFrame(flush); }
       };
       cv.onpointerup = cv.onpointercancel = (e) => {
         if (!cur || e.pointerId !== cur.id) return;
-        ops.push(cur.op); cur = null; dirty = true;
-        // Redraw the stroke the way everyone else will see it: smooth, not in segments
-        if (ops.length < 60) { sheet.redo(station, ops); show(); }
+        const { op } = cur;
+        cur = null; ops.push(op); dirty = true;
+        // Draw the stroke again the way everyone else will see it: smooth, not in pieces
+        if (sheet.back(station)) { sheet.mark(station); sheet.add(station, op); show(); }
       };
+      // Keeps iPadOS from holding strokes back to see whether they're handwriting or a gesture
+      for (const type of ['touchstart', 'touchmove']) cv.addEventListener(type, (e) => e.preventDefault(), { passive: false });
     } else {
       const tag = $('#tag');
       if (typeof mine.draft === 'string') tag.value = mine.draft;
@@ -236,7 +258,7 @@
       bar.classList.toggle('low', p < .36);
       if (mood !== felt) { felt = mood; face.clearRect(0, 0, 168, 168); Paper.person(face, { x: 84, y: 236, s: .76, look, mood, open: mood === 'normal' ? 0 : 16 }); }
       hurry.textContent = kid < 10000 && kid > 0 ? `The kid leaves in ${Math.ceil(kid / 1000)}!` : '';
-      if (dirty && Date.now() - lastDraft > 1500) { dirty = false; lastDraft = Date.now(); socket.emit('draft', { order: mine.order, work: work() }); }
+      if (dirty && !cur && Date.now() - lastDraft > 1500) { dirty = false; lastDraft = Date.now(); socket.emit('draft', { order: mine.order, work: work() }); }
       setTimeout(tick, 100);
     })();
   }

@@ -7,6 +7,7 @@ const { ratingOf } = require('./judge');
 const cfg = require('./config');
 
 const NEXT = { draw: 'paint', paint: 'wrap', wrap: 'sack' };
+const WORK = { draw: 'sketch', paint: 'paint', wrap: 'tag' }; // what each station adds to a toy
 const STATIONS = ['draw', 'paint', 'wrap'];
 const NAME_MAX = 14, TOY_MAX = 60, TOYS_EACH = 20;
 const AWAY = 10_000; // how long a dropped phone keeps its toy
@@ -156,7 +157,7 @@ function createEngine({ judge, rng = Math.random, now: startNow = Date.now(), sp
     if (!p?.job || p.job.order !== orderId) return fail('That toy is gone');
     const o = order(orderId), { station } = p.job;
     const done = work === undefined ? p.job.draft ?? tidy(station, station === 'wrap' ? '' : []) : tidy(station, work);
-    o[{ draw: 'sketch', paint: 'paint', wrap: 'tag' }[station]] = done;
+    o[WORK[station]] = done;
     o.workers[station] = { n: p.n, name: p.name };
     o.touched.push(id);
     p.stats[station]++;
@@ -193,7 +194,7 @@ function createEngine({ judge, rng = Math.random, now: startNow = Date.now(), sp
     });
     g.results.push({ name: cfg.SHIFTS[g.shift].name, ...tally, kids, points, toys });
     g.steps = [...toys];
-    if (missed.length) g.steps.push({ type: 'coal', kids: missed.map((o) => ({ kid: o.kid, toy: C.withArticle(o.toy), line: coal() })) });
+    if (missed.length) g.steps.push({ type: 'coal', kids: missed.map((o) => ({ kid: o.kid, toy: C.withArticle(o.toy), line: coal(), reached: o.reached, by: o.dropper || null, sketch: o.sketch, paint: o.paint, tag: o.tag })) });
     g.steps.push({ type: 'score', name: cfg.SHIFTS[g.shift].name, ...tally, kids, points, total: total(), santa: pick(C.SANTA[mood]), last: g.shift === cfg.SHIFTS.length - 1 });
     g.phase = 'gallery';
     g.step = 0; g.stage = 'playing';
@@ -256,6 +257,9 @@ function createEngine({ judge, rng = Math.random, now: startNow = Date.now(), sp
       for (const o of active()) {
         if (now >= o.expires) {
           const p = o.by && player(o.by);
+          // Remember how far it got, down to what was on somebody's phone, for the gallery
+          o.reached = o.stage;
+          if (p) { o.dropper = { n: p.n, name: p.name }; if (p.job.draft?.length) o[WORK[o.stage]] = p.job.draft; }
           release(o);
           if (p) p.notice = { id: nextId++, text: `${o.kid.name} gave up waiting and left! That one's coal.` };
           o.stage = 'coal';
