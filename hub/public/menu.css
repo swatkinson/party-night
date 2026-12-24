@@ -68,8 +68,9 @@ body.pointer-off { cursor: none; }
 .filter.focus { box-shadow: 0 0 0 calc(var(--u) * .25) var(--accent); transform: scale(1.06); }
 
 /* carousel */
-.shelf { padding: calc(var(--u) * 1.4) 0 calc(var(--u) * .6); }
-.row { display: flex; gap: calc(var(--u) * 1.4); overflow-x: auto; scroll-behavior: smooth; padding: calc(var(--u) * 1) calc(var(--u) * 4) calc(var(--u) * 1); scrollbar-width: none; scroll-snap-type: x proximity; }
+.shelf { padding: calc(var(--u) * .8) 0 calc(var(--u) * .2); }
+/* the row scrolls sideways, which also clips vertically: leave room for the focused tile's scale, lift and ring */
+.row { display: flex; gap: calc(var(--u) * 1.4); overflow-x: auto; scroll-behavior: smooth; padding: calc(var(--u) * 2) calc(var(--u) * 4) calc(var(--u) * 1.4); scrollbar-width: none; scroll-snap-type: x proximity; }
 .row::-webkit-scrollbar { display: none; }
 .tile { flex: none; width: calc(var(--u) * 9.5); scroll-snap-align: start; cursor: pointer; outline: none; }
 .cap { position: relative; aspect-ratio: 2 / 3; border-radius: calc(var(--u) * .8); overflow: hidden; background: var(--panel); box-shadow: 0 10px 30px #0008; transition: transform .18s cubic-bezier(.2,.8,.3,1.2), box-shadow .18s; }
