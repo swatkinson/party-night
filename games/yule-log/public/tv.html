@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Burn After Unwrapping: TV</title>
+<!-- Relative URLs only: the game is served under /<slug>/<CODE>/, never at the site root -->
+<link rel="stylesheet" href="style.css">
+</head>
+<body class="tv">
+<div class="stage" id="stage">
+  <canvas id="fire" width="1600" height="900"></canvas>
+  <div id="sign" class="sign"><span>Burn After</span><b>Unwrapping</b></div>
+  <div id="bug" class="bug"><i></i>YULE 25 <span id="bugroom"></span> <span id="clock"></span></div>
+  <div id="join" class="join"></div>
+  <div id="board" class="board"></div>
+  <div id="stockings" class="stockings"></div>
+  <div id="pops"></div>
+  <div id="banner" class="banner"></div>
+  <div id="ticker" class="ticker"><b>FIRESIDE NEWS</b><div class="tick-wrap"><span id="tick"></span></div></div>
+  <div id="sound" class="soundpill">Click or press Enter for the crackle</div>
+</div>
+<script src="../socket.io/socket.io.js"></script>
+<script src="party.js"></script>
+<script src="items.js"></script>
+<script src="audio.js"></script>
+<script src="tv.js"></script>
+</body>
+</html>
