@@ -227,17 +227,15 @@ test('word matching, and the judge falls back to it', async () => {
   assert.strictEqual(matchWords("A dinosaur that's also a toaster", 'toaster dinosaur'), 2);
   assert.strictEqual(matchWords("A dinosaur that's also a toaster", 'dinosuar'), 1);
   assert.strictEqual(matchWords('A shark in a tutu', 'a sad hat'), 0);
-  let calls = 0;
-  const ok = async () => { calls++; return { ok: true, json: async () => ({ answers: { r: { score: 1.6 } } }) }; };
-  const judge = createJudge({ key: () => 'k', fetch: ok, cap: 2 });
+  let calls = 0, answer = { r: { score: 1.6 } };
+  const judge = createJudge({ jev: { ask: async () => { calls++; return answer; } } });
   assert.deepStrictEqual(await judge('A cat', 'zzz'), { score: 1.6, by: 'jev' });
   assert.strictEqual((await judge('A cat', '  !')).by, 'blank');
-  await judge('A cat', 'x'); assert.strictEqual((await judge('A cat', 'x')).by, 'words', 'daily cap');
-  assert.strictEqual(calls, 2);
-  for (const f of [async () => { throw new Error('down'); }, async () => ({ ok: false, status: 402 }), async () => ({ ok: true, json: async () => ({}) })]) {
-    assert.deepStrictEqual(await createJudge({ key: () => 'k', fetch: f })('A cat', 'cat'), { score: 2, by: 'words' });
-  }
-  assert.strictEqual((await createJudge({ key: () => '', fetch: ok })('A cat', 'cat')).by, 'words');
+  assert.strictEqual(calls, 1, 'blank tags are never sent');
+  answer = { r: { score: 7 } };
+  assert.strictEqual((await judge('A cat', 'cat')).score, 2, 'clamped');
+  answer = null;
+  assert.deepStrictEqual(await judge('A cat', 'cat'), { score: 2, by: 'words' });
   assert.deepStrictEqual([0, .4, .6, 1.4, 1.6].map(ratingOf), ['bad', 'bad', 'okay', 'okay', 'great']);
 });
 
