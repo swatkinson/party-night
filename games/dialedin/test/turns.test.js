@@ -260,6 +260,19 @@ test('dialedin: every twist comes up before any repeats', (t) => {
   }
 });
 
+test('dialedin: players can change their name in the lobby, not mid-game', async (t) => {
+  const g = await setupGame(t);
+  const [ana] = g.phones;
+  assert.deepStrictEqual(await ana.call('rename', { name: 'bEN' }), { error: 'That name is taken' });
+  assert.deepStrictEqual(await ana.call('rename', { name: '  ' }), { error: 'Enter a name' });
+  assert.deepStrictEqual(await ana.call('rename', { name: ' Queen   Ana ' }), { ok: true });
+  const s = await g.tv.next('state', (x) => x.players[0].name === 'Queen Ana');
+  assert.strictEqual(s.players[0].id, ana.id, 'still the same player, and still the VIP');
+  assert.strictEqual(s.vipId, ana.id);
+  await ana.call('start');
+  assert.ok((await ana.call('rename', { name: 'Late' })).error);
+});
+
 test('dialedin: How to play: the VIP and TV drive it, stale auto-advances are ignored', async (t) => {
   const g = await setupGame(t, ['Ana', 'Ben'], { twists: true, powerups: { double: true, eraser: false, peek: false, zone: false } });
   const [vip, other] = g.phones;
