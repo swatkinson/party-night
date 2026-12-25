@@ -1,52 +1,96 @@
 # Dust-Up
 
-Dust bunnies brawl with household junk on whatever is floating over the vacuum. One hit knocks you out, falling feeds the vacuum, and the last bunny left takes the round. 1–8 players (add bots to fill up), about 12 minutes. Made for controllers on the TV; phones work too, and both can play together.
+Dust bunnies brawl with household junk in a level they build themselves, one nasty piece at a time. One hit knocks you out, falling feeds the vacuum, and the last bunny left takes the round. 1–8 players (add bots to fill up), about 12 minutes. Made for controllers on the TV; phones work too, and both can play together.
 
 ## How to play
 1. Open the game on the TV. Press **A** (the bottom button) on a controller to join, or scan the code with a phone. Two people can also share the keyboard.
-2. The ★ VIP picks first to 3, 5 or 7 and how many bots, then starts.
-3. **Draft.** Before every round, everyone grabs one of three gadgets. The first one out last round gets a choice of four. You have three pockets. Taking a gadget you own levels it up, to level 3 at most. With full pockets, a new one replaces one you choose.
-4. **Fight.** Last bunny left scores a point. If the last ones go together, nobody does. After 38 seconds the vacuum starts to climb.
-5. From round 3 on, about half the rounds have a **house rule**, such as low gravity or slippery floors.
+2. The ★ VIP picks the level, first to 5, 10 or 15, bots, and Extra Fluff, then starts.
+3. **Grab.** A pile of junk appears, two items more than there are players. Everyone grabs one at the same time, first come first served. The three gadgets everyone gets this round are shown here, so you can build for them.
+4. **Place.** Everyone puts their piece in the level at the same time. The starting spots stay clear. When the clock runs out, a piece lands as close as it fits.
+5. **Fight.** Last bunny left survives the round. Traps are harmless for the first moment and a half. After 40 seconds the vacuum starts to climb.
+6. Again, in the same level, which keeps filling up. Pieces can break in a fight, but they're back next round. The level's own platforms are bolted down and never break.
+
+### Scoring
+| | Points |
+|---|---|
+| Last bunny standing | 3 |
+| Knocking someone out (a fall soon after your shove counts) | 1 |
+| Someone going out to a piece you placed | 1 |
+| Going out to your own piece | 0, and the TV tells everyone |
+
+Reaching the target isn't enough: you have to survive a round to finish. After ten rounds the most points wins.
+
+### Nozzles
+Once the level has 12 pieces, vacuum nozzles turn up in the pile, and more of them the fuller it gets. Place one and every piece it touches is gone for good: **Crumb** clears 1×1, **Hose** 2×2 and **Big Gulp** 3×3. At 56 pieces the pile is all nozzles.
+
+### Extra Fluff
+Off by default. When it's on, everyone starts a fight with a layer of fluff that takes the first hit. Falling still ends you.
+
+## Levels
+Eight, 25 to 28 cells wide: The Bookshelf, Laundry Day (a gliding tray), Clean Dishes, The Toy Box, Bath Time (low gravity), Inside the Clock (lifts), The Attic (tall walls) and Under the Couch (a roof). In a fight the camera moves in a little when everyone is close together.
 
 ## Controls
+**Wall jumps:** push into any wall to slide down it slowly, and jump to spring off it. That works on the sides of placed pieces too, and doesn't use up your jump in the air.
+
 | | Controller | Keyboard 1 | Keyboard 2 | Phone |
 |---|---|---|---|---|
-| Move and aim | Left stick or D-pad | WASD | Arrows | Drag on the left |
+| Move and aim, or move a piece | Left stick or D-pad | WASD | Arrows | Drag on the left |
 | Aim only | Right stick | | | |
-| Jump, and once more in the air | A (or LB, LT) | Space | Right Shift | Jump |
-| Gadget 1, 2, 3 | X (RB), Y (RT), B | H, J, K | , . / | The pictures |
+| Jump, and once more in the air | LB / L1, or A | Space | Right Shift | Jump |
+| Grab, drop | A | Space | Right Shift | Tap a card, Drop |
+| Attack gadget | RB / R1, or X | H | , | First picture |
+| Move gadget | LT / L2, or Y | J | . | Second picture |
+| Wild gadget | RT / R2, or B | K | / | Third picture |
+| Turn a piece | LB, RB (or X) | H | , | Turn |
 
-Lobby: X changes fur, B leaves, and for the VIP Y changes the target, LB/RB the bots, START starts. TV keyboard: Enter starts, `+`/`-` change bots, Esc returns to the lobby, F is fullscreen, M mutes.
+Everything in a fight is on the shoulder buttons, so both thumbs can stay on the sticks. Lobby: X changes fur, B leaves, and for the VIP ▲ changes the level, ▼ Extra Fluff, Y the target, LB/RB the bots, START starts. TV keyboard: Enter starts, `L` level, `X` fluff, `T` target, `+`/`-` bots, Esc returns to the lobby, F is fullscreen, M mutes.
+
+## Pieces
+| Piece | Size | What it does |
+|---|---|---|
+| Plank | 3×1 | Somewhere to stand |
+| Cushion | 2×1 | Bouncy |
+| Gliding Tray | 2×1 | Slides back and forth, along or up and down |
+| Mousetrap | 1×1 | Knocks out whoever touches it, then resets |
+| Toast Turret | 1×1 | Fires toast the way it points, all fight long |
+| Desk Fan | 1×1 | Blows bunnies and shots away |
+| Bar of Soap | 3×1 | Slippery |
+| Jam Toast | 2×1 | Slows you down and weakens jumps |
+| Domino | 1×3 | A thick, tough wall |
+| Zipper Belt | 3×1 | Carries bunnies along; turn it to reverse it |
+| Shy Drawer | 3×1 | There for 2.6 seconds, gone for 1.3 |
+| Whirligig | 3×3 | A pencil that keeps spinning |
+| Pincushion | 1×1 | Knocks out whoever touches it, on every side |
+| Candle | 1×1 | Flares up on and off; the flame knocks out |
+| Party Cracker | 1×1 | Explodes just after someone touches it, once per fight |
+| Button on a String | 3×3 | Swings, and knocks out whoever it hits |
+| Bubble Pipe | 1×1 | Blows bubbles that trap bunnies |
 
 ## Gadgets
-| Gadget | What it does | Levels add |
+Everyone gets the same three each round, one of each kind.
+
+| Attack | Move | Wild |
 |---|---|---|
-| Popcorn | A bouncing kernel that explodes, on you too | Bigger; level 3 scatters more |
-| Scissors | Fly straight, knock out bunnies, cut platforms in two | One more cut each |
-| Hair Dryer | Shoves bunnies, shots and platforms, and pushes you back | Time |
-| Rubber Band | Pulls you to a platform, or a bunny to you | Reach |
-| Umbrella | Blocks everything, returns shots, slows your fall | Time |
-| Bed Spring | Launches whoever touches it | Power |
-| Static Shock | Zaps everyone nearby after a short charge | Range |
-| Toaster | Sticks down and fires toast | Slices |
-| Balloon | Lifts a platform or a bunny away | Time |
-| Marble | Rolling, untouchable, knocks out on contact | Time |
-| Paper Plane | You steer it, it explodes. You stand still meanwhile | Time, blast |
-| Bubble Wand | Traps a bunny in a drifting bubble | Size, time |
-| Odd Sock | Teleports you to where it lands | A blast where you left |
-| Flat Iron | Drops you hard, flattening what's below | Shockwave |
+| **Popcorn**: a bouncing kernel that explodes, on you too | **Hair Dryer**: shoves bunnies and shots, and pushes you back | **Umbrella**: blocks everything, returns shots, slows your fall |
+| **Scissors**: fly straight and cut placed pieces in two | **Rubber Band**: pulls you to a platform, or a bunny to you | **Balloon**: lifts a placed piece or a bunny away |
+| **Static Shock**: zaps everyone nearby after a short charge | **Bed Spring**: launches whoever touches it | **Bubble Wand**: traps a bunny in a drifting bubble |
+| **Marble**: rolling, untouchable, knocks out on contact | **Odd Sock**: teleports you to where it lands | |
+| **Paper Plane**: you steer it, it explodes. You stand still meanwhile | **Party Popper**: fires you the way you aim, shoving whoever is behind | **Switcheroo**: trades places with the bunny it hits |
+| **Flat Iron**: drops you hard, flattening what's below | **Feather**: two more jumps and a slow fall | **Chewing Gum**: no jumping, barely walking |
+| **Yo-Yo**: whirls around you | **Shoebox**: a box to stand on for 7 seconds | **Fridge Magnet**: drags bunnies nearby towards you |
+| **Bouncy Ball**: bounces off everything, and can hit you too | | |
+| **Jacks**: scatters three spikes, which hurt you too | | |
 
 ## Adding to it
-- **A gadget:** add an entry to `public/sim/gadgets.js` and a 64×64 picture with the same id to `public/sprites.js`. That's all: it joins the draft, the bots use it and the tests cover it. The comment at the top of `sim.js` lists the helpers (`shoot`, `stick`, `blast`, `push`, `split`…).
-- **An arena:** add an entry to `public/sim/arenas.js`. Platforms can glide, spin or swing. `scene` picks a backdrop from `backdrop()` in `art.js`.
-- **A house rule:** add an entry to `RULES` in the same file. The sim reads `grav`, `cd`, `grip`, `size`, `vacuum` and `loose`.
-- **Balance:** `node games/dust-up/design/simulate.js` plays bot matches and prints win rates per gadget, how bunnies go out, and round lengths. Bots are clumsy, so read it as a hint.
+- **A piece:** add an entry to `PIECES` in `public/sim/pieces.js` (the comment at the top explains the fields) and a drawing for it in `plat()` in `public/art.js`. It joins the pile, bots place it, and the tests cover it.
+- **A level:** add an entry to `public/sim/levels.js`: its size, bolted-down platforms (upright, solid or gliding if you like), eight starting spots, and a `scene` from `backdrop()` in `art.js`.
+- **A gadget:** add an entry to `public/sim/gadgets.js` and a 64×64 picture with the same id to `public/sprites.js`. The comment at the top of `sim.js` lists the helpers (`shoot`, `stick`, `blast`, `push`, `split`…).
+- **Balance:** `node games/dust-up/design/simulate.js 30 4` plays bot matches and prints fight length, pieces and trap knock-outs round by round. Bots are clumsy and place at random, so read it as a hint.
 
 ## How it works
-- **The fight runs in the TV page** (`public/sim/sim.js`, no drawing or network), not on the server as in most games here. Controllers are plugged into the TV, so this keeps them free of network lag. Phones send input through the server, which cleans it up and passes it to the TV.
-- **The server owns everything else**: players, offers and picks, arenas, rules, scores. It trusts the TV only for who won, who went out and knock-outs, and only from the newest TV and the current fight.
-- A TV that reloads mid-fight restarts that round. Players, gadgets and scores are kept. A second TV takes over from the first.
-- Controllers join as normal players through `pads.js` seats (CLAUDE.md → Controllers). Phones that drop rejoin by id (`dust-up-player` in localStorage) or by typing the same name. Late joiners play from the next draft, with a couple of random gadgets to catch up.
+- **The fight and the building cursors run in the TV page** (`public/sim/`, no drawing or network), not on the server as in most games here. Controllers are plugged into the TV, so this keeps them free of network lag. Phones send input through the server, which cleans it up and passes it to the TV.
+- **The server owns everything else**: players, the pile, the placed pieces, scores. It checks every placement with the same `pieces.js`. It trusts the TV only for who won, who went out and knock-outs, and only from the newest TV and the current fight.
+- A TV that reloads mid-fight restarts that fight. Players, pieces and scores are kept. A second TV takes over from the first.
+- Controllers join as normal players through `pads.js` seats (CLAUDE.md → Controllers). Phones that drop rejoin by id (`dust-up-player` in localStorage) or by typing the same name. Late joiners play from the next round.
 
 Fonts: Bagel Fat One and Figtree, both SIL Open Font License 1.1 (`public/fonts/BagelFatOne-OFL.txt`; the same licence text applies to Figtree). Art, sounds and music are original and made in code.
