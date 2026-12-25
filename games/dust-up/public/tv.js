@@ -124,10 +124,12 @@
       if (now > state.until && !h.busy) { const n = P.nearest(state.level, state.pieces, spot(p)); if (n) { h.busy = true; tvSend('tv:place', { id: p.id, ...n }).then(() => { h.busy = false; }); } }
     }
   }
+  // Everything a fight needs is on the shoulders, so both thumbs can stay on the sticks: jump, then attack,
+  // move and wild. The face buttons do the same (and are what the keyboards use)
   function localInput() {
     for (const seat of seats.list()) {
       const pad = seat.pad;
-      sim.input(seat.id, pad ? { x: pad.stick.x, y: pad.stick.y, ax: pad.aim.x, ay: pad.aim.y, jump: pad.down('A') || pad.down('LB') || pad.down('LT'), g: [pad.down('X') || pad.down('RB'), pad.down('Y') || pad.down('RT'), pad.down('B')] } : {});
+      sim.input(seat.id, pad ? { x: pad.stick.x, y: pad.stick.y, ax: pad.aim.x, ay: pad.aim.y, jump: pad.down('A') || pad.down('LB'), g: [pad.down('RB') || pad.down('X'), pad.down('LT') || pad.down('Y'), pad.down('RT') || pad.down('B')] } : {});
     }
   }
 
@@ -149,8 +151,10 @@
   // ---------- screens ----------
   const face = (p, w = 300, h = 276) => `<canvas width="${w}" height="${h}" data-look="${p.look}"></canvas>`;
   const seatOf = (p) => seats.byId(p.id);
-  const BTN = ['X', 'Y', 'B'];
-  const G = PartyPads.glyph;
+  const BTN = ['RB', 'LT', 'RT']; // attack, move, wild
+  // Shoulder buttons are named differently on each brand: R1 or RB. With a mix in the room, show both
+  const named = (b) => { const list = [...new Set(seats.list().filter((x) => x.pad && !x.pad.keyboard).map((x) => x.pad.label(b)))]; return list.length ? list.join(' / ') : b; };
+  const G = (b, label = named(b)) => PartyPads.glyph(b, label);
   const gadgetCards = (s) => `<div class="gadgets"><span class="lead">This round<br>everyone gets</span>${s.gadgets.map((id, i) => `<div class="gadget"><img src="${SPR[id]}" alt=""><div><b>${esc(GADGETS[id].name)} ${G(BTN[i])}</b><span>${esc(GADGETS[id].blurb)}</span></div></div>`).join('')}</div>`;
   const levelName = (c) => (c === 'random' ? 'Surprise me' : LEVELS[c].name);
 
@@ -166,7 +170,7 @@
         const by = it.by && who(it.by), on = s.players.filter((p) => seatOf(p) && !p.done && (at.get(p.id) || 0) === i);
         return `<div class="junk ${by ? 'gone' : ''} ${P.ALL[it.kind].nozzle ? 'nozzle' : ''}" ${by ? `style="--c:${color(by)}"` : ''}><canvas width="300" height="170" data-piece="${it.kind}"></canvas><b>${esc(P.ALL[it.kind].name)}</b><span>${esc(P.ALL[it.kind].blurb)}</span>${by ? `<em>${esc(by.name)}</em>` : ''}<div class="marks">${on.map((p) => `<i style="--c:${color(p)}">${esc(p.name)}</i>`).join('')}</div></div>`;
       }).join('')}</div></div>`,
-    place: (s) => `<div class="buildbar"><span class="clock fat" id="clock"></span>${s.gadgets.map((id) => `<img src="${SPR[id]}" alt="">`).join('')}<span>Move with the stick</span><span>Turn ${G('LB')} ${G('RB')}</span><span>Drop ${G('A')}</span></div>`,
+    place: (s) => `<div class="buildbar"><span class="clock fat" id="clock"></span>${s.gadgets.map((id) => `<img src="${SPR[id]}" alt="">`).join('')}<span>Move with the stick</span><span>Turn ${G('LB')} ${G('RB')}</span><span>Drop ${G('A')}</span><span>Jump ${G('LB')} in the fight</span></div>`,
     fight: (s) => `<div class="hud ${s.fighters.length > 5 ? 'many' : ''}">${s.fighters.map(who).filter(Boolean).map((p) => `<div class="chip" id="chip-${p.id}" style="--c:${color(p)}"><b>${esc(p.name)}</b> <u>${p.points}</u>${s.gadgets.map((id) => `<div class="g"><img src="${SPR[id]}" alt=""><i></i></div>`).join('')}</div>`).join('')}</div>
       <div class="title" id="title"><h2>Round ${s.round}</h2></div>`,
     tally: (s) => {

@@ -36,11 +36,14 @@ Eight, 25 to 28 cells wide: The Bookshelf, Laundry Day (a gliding tray), Clean D
 |---|---|---|---|---|
 | Move and aim, or move a piece | Left stick or D-pad | WASD | Arrows | Drag on the left |
 | Aim only | Right stick | | | |
-| Jump (and once more in the air), grab, drop | A | Space | Right Shift | Jump, Drop |
-| Gadgets | X (RB), Y (RT), B | H, J, K | , . / | The pictures |
+| Jump, and once more in the air | LB / L1, or A | Space | Right Shift | Jump |
+| Grab, drop | A | Space | Right Shift | Tap a card, Drop |
+| Attack gadget | RB / R1, or X | H | , | First picture |
+| Move gadget | LT / L2, or Y | J | . | Second picture |
+| Wild gadget | RT / R2, or B | K | / | Third picture |
 | Turn a piece | LB, RB (or X) | H | , | Turn |
 
-LB and LT also jump. Lobby: X changes fur, B leaves, and for the VIP ▲ changes the level, ▼ Extra Fluff, Y the target, LB/RB the bots, START starts. TV keyboard: Enter starts, `L` level, `X` fluff, `T` target, `+`/`-` bots, Esc returns to the lobby, F is fullscreen, M mutes.
+Everything in a fight is on the shoulder buttons, so both thumbs can stay on the sticks. Lobby: X changes fur, B leaves, and for the VIP ▲ changes the level, ▼ Extra Fluff, Y the target, LB/RB the bots, START starts. TV keyboard: Enter starts, `L` level, `X` fluff, `T` target, `+`/`-` bots, Esc returns to the lobby, F is fullscreen, M mutes.
 
 ## Pieces
 | Piece | Size | What it does |
