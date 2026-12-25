@@ -1,8 +1,8 @@
 // Dialed In: phone controller
 (function () {
   const socket = PARTY.socket(); // this room's channel (party.js is served by the hub)
-  const K_ID = 'dialedin:pid', K_NAME = 'dialedin:name';
-  let st = null, offset = 0, pid = store.get(K_ID), key = null, view = null, lastPhase = null;
+  const K_ID = 'dialedin:pid', K_NAME = 'dialedin:name', K_ROOM = 'dialedin:room';
+  let st = null, offset = 0, pid = store.get(K_ROOM) === PARTY.room ? store.get(K_ID) : null, key = null, view = null, lastPhase = null;
   let ui = { writing: false };
   const now = () => Date.now() + offset;
   const main = $('main');
@@ -22,13 +22,15 @@
   }
 
   // ---------- connection / join ----------
+  // Only the room you were just in lets you straight back in (a reload or a lost connection). Any other
+  // room starts at the name screen, filled in with your last name.
   let joined = false, joinErr = '';
   socket.on('connect', async () => {
     $('conn').classList.add('hidden');
     const name = store.get(K_NAME);
     if (pid || (joined && name)) {
       const r = await emit('join', { playerId: pid, name });
-      if (r.playerId) { pid = r.playerId; store.set(K_ID, pid); joined = true; }
+      if (r.playerId) { pid = r.playerId; store.set(K_ID, pid); store.set(K_ROOM, PARTY.room); joined = true; }
       else { joined = false; pid = null; store.set(K_ID, null); joinErr = r.error === 'Enter a name' ? '' : r.error || ''; render(); }
     } else render();
   });
@@ -101,11 +103,12 @@
           $('joinBtn').disabled = false;
           if (r.error) { $('joinErr').textContent = r.error; return; }
           pid = r.playerId; joined = true; joinErr = '';
-          store.set(K_ID, pid); store.set(K_NAME, name);
+          store.set(K_ID, pid); store.set(K_ROOM, PARTY.room); store.set(K_NAME, name);
           vib(30);
         };
         $('joinBtn').onclick = go;
         $('nameIn').onkeydown = (e) => { if (e.key === 'Enter') go(); };
+        $('nameIn').onfocus = (e) => e.target.select(); // type straight over last time's name
       },
     };
   }
@@ -139,7 +142,7 @@
           <button class="btn ghost block" id="write">✎ Write a card${st.myCardCount ? ` (${st.myCardCount} written)` : ''}</button>
           <button class="btn block" id="start" ${st.canStart ? '' : 'disabled'}>Start game (${n} player${n === 1 ? '' : 's'})</button>
           ${reason ? `<div class="hint">${reason}</div>` : ''}
-          <button class="linkbtn center" id="leave" style="color:var(--muted)">Leave game</button>
+          <div class="row namerow"><button class="linkbtn" id="rename">Change name</button><button class="linkbtn" id="leave" style="color:var(--muted)">Leave game</button></div>
         </div>`,
       mount: () => {
         main.querySelectorAll('[data-pack]').forEach((b) => b.onclick = () => emit('settings', { packs: { [b.dataset.pack]: !s.packs[b.dataset.pack] } }));
@@ -149,7 +152,7 @@
         $('write').onclick = () => { ui.writing = true; render(); };
         $('howto').onclick = () => { emit('tutorial', { action: 'start' }); vib(30); };
         $('start').onclick = () => { emit('start'); vib(40); };
-        $('leave').onclick = leave;
+        $('leave').onclick = leave; $('rename').onclick = rename;
         if ($('manage')) $('manage').onclick = manageCards;
       },
     };
@@ -176,8 +179,8 @@
           <button class="btn teal block" id="write">✎ Write a card</button>
           ${st.myCardCount ? `<div class="hint" style="margin-top:10px">You've written ${st.myCardCount} card${st.myCardCount > 1 ? 's' : ''}</div>` : ''}
         </div>
-        <div class="foot"><button class="linkbtn center" id="leave" style="color:var(--muted)">Leave game</button></div>`,
-      mount: () => { $('write').onclick = () => { ui.writing = true; render(); }; $('leave').onclick = leave; },
+        <div class="foot"><div class="row namerow"><button class="linkbtn" id="rename">Change name</button><button class="linkbtn" id="leave" style="color:var(--muted)">Leave game</button></div></div>`,
+      mount: () => { $('write').onclick = () => { ui.writing = true; render(); }; $('leave').onclick = leave; $('rename').onclick = rename; },
     };
   }
 
@@ -218,6 +221,21 @@
         };
       },
     };
+  }
+
+  function rename() {
+    openSheet(`<button class="back" data-close>${BACK}</button><h1 style="margin-top:18px">Change your name</h1>
+      <input type="text" id="renIn" style="margin-top:12px" maxlength="14" autocomplete="off" autocapitalize="words" enterkeyhint="done" value="${esc(me().name)}">
+      <div class="err" id="renErr"></div><div class="foot"><button class="btn block" id="renGo">Save</button></div>`, () => {
+      const go = async () => {
+        const name = $('renIn').value.trim(), r = await emit('rename', { name });
+        if (r.error) { if ($('renErr')) $('renErr').textContent = r.error; return; }
+        store.set(K_NAME, name); closeSheet(); vib(30);
+      };
+      $('renGo').onclick = go;
+      $('renIn').onkeydown = (e) => { if (e.key === 'Enter') go(); };
+      $('renIn').focus(); $('renIn').select();
+    });
   }
 
   async function leave() {

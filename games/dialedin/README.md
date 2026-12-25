@@ -18,6 +18,9 @@ The TV reads out each clue as it comes up (whose it is, the scale, then the clue
 
 Part of Party Night: the TV opens `/dialedin/tv`, and phones join at `/dialedin/` (the QR code on the TV). Locally, run `npm run dev` at the repo root and open http://localhost:8400/dialedin/tv. On the TV, press **F** for fullscreen, then click once to turn the sound on.
 
+## Names
+A phone goes straight back in as the same player only in the room it was just in. In any other room it asks for a name, filled in with the last one used. **Change name** in the lobby works any time before the game starts.
+
 ## The VIP sets up the game (on their phone)
 - **Card packs:** Default, Christmas, and Player cards. Player cards are drawn 3× as often as built-in ones.
 - **Rounds:** 0–5 Normal rounds, 0–5 Double-points rounds, and an optional Finale.
