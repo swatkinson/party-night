@@ -72,6 +72,7 @@ function setup(ctx) {
       if (r.playerId) socket.data.playerId = r.playerId;
       return r;
     });
+    on('rename', (d) => game.rename(me(), d.name));
     on('leave', () => { if (me()) game.leave(me()); socket.data.playerId = null; });
 
     // lobby

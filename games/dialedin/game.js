@@ -142,7 +142,7 @@ class Game {
   join({ playerId, name }) {
     let p = playerId && this.players.get(playerId);
     if (!p) {
-      name = String(name || '').replace(/\s+/g, ' ').trim().slice(0, 14);
+      name = cleanName(name);
       if (!name) return { error: 'Enter a name' };
       const same = [...this.players.values()].find((x) => x.name.toLowerCase() === name.toLowerCase());
       if (same && same.connected) return { error: 'That name is taken' };
@@ -165,6 +165,16 @@ class Game {
     this.ensureVip();
     if (this.phase === 'write' && !this.book.entries[p.id]) this.addEntry(p.id); // in time to write one too
     return { playerId: p.id };
+  }
+
+  rename(id, name) {
+    const p = this.players.get(id);
+    if (!p || this.phase !== 'lobby') return { error: 'You can only change it in the lobby' };
+    name = cleanName(name);
+    if (!name) return { error: 'Enter a name' };
+    if ([...this.players.values()].some((x) => x !== p && x.name.toLowerCase() === name.toLowerCase())) return { error: 'That name is taken' };
+    p.name = name;
+    return { ok: true };
   }
 
   leave(id) {
@@ -855,6 +865,7 @@ class Game {
   }
 }
 
+const cleanName = (s) => String(s || '').replace(/\s+/g, ' ').trim().slice(0, 14);
 const emptyClue = () => ({ text: '', emoji: [], sketch: [] });
 
 // Finale targets: n spots around the (circular) dial, in random order, kept as far apart as fits so that
