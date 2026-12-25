@@ -7,7 +7,7 @@ Dust bunnies brawl with household junk in a level they build themselves, one nas
 2. The ★ VIP picks the level, first to 5, 10 or 15, bots, and Extra Fluff, then starts.
 3. **Grab.** A pile of junk appears, two items more than there are players. Everyone grabs one at the same time, first come first served. The three gadgets everyone gets this round are shown here, so you can build for them.
 4. **Place.** Everyone puts their piece in the level at the same time. The starting spots stay clear. When the clock runs out, a piece lands as close as it fits.
-5. **Fight.** Last bunny left survives the round. Traps are harmless for the first moment and a half. After 38 seconds the vacuum starts to climb.
+5. **Fight.** Last bunny left survives the round. Traps are harmless for the first moment and a half. After 40 seconds the vacuum starts to climb.
 6. Again, in the same level, which keeps filling up. Pieces can break in a fight, but they're back next round. The level's own platforms are bolted down and never break.
 
 ### Scoring
@@ -21,12 +21,17 @@ Dust bunnies brawl with household junk in a level they build themselves, one nas
 Reaching the target isn't enough: you have to survive a round to finish. After ten rounds the most points wins.
 
 ### Nozzles
-Once the level has 8 pieces, vacuum nozzles turn up in the pile, and more of them the fuller it gets. Place one and every piece it touches is gone for good: **Crumb** clears 1×1, **Hose** 2×2 and **Big Gulp** 3×3. At 40 pieces the pile is all nozzles.
+Once the level has 12 pieces, vacuum nozzles turn up in the pile, and more of them the fuller it gets. Place one and every piece it touches is gone for good: **Crumb** clears 1×1, **Hose** 2×2 and **Big Gulp** 3×3. At 56 pieces the pile is all nozzles.
 
 ### Extra Fluff
 Off by default. When it's on, everyone starts a fight with a layer of fluff that takes the first hit. Falling still ends you.
 
+## Levels
+Eight, 25 to 28 cells wide: The Bookshelf, Laundry Day (a gliding tray), Clean Dishes, The Toy Box, Bath Time (low gravity), Inside the Clock (lifts), The Attic (tall walls) and Under the Couch (a roof). In a fight the camera moves in a little when everyone is close together.
+
 ## Controls
+**Wall jumps:** push into any wall to slide down it slowly, and jump to spring off it. That works on the sides of placed pieces too, and doesn't use up your jump in the air.
+
 | | Controller | Keyboard 1 | Keyboard 2 | Phone |
 |---|---|---|---|---|
 | Move and aim, or move a piece | Left stick or D-pad | WASD | Arrows | Drag on the left |
@@ -46,6 +51,17 @@ LB and LT also jump. Lobby: X changes fur, B leaves, and for the VIP ▲ changes
 | Mousetrap | 1×1 | Knocks out whoever touches it, then resets |
 | Toast Turret | 1×1 | Fires toast the way it points, all fight long |
 | Desk Fan | 1×1 | Blows bunnies and shots away |
+| Bar of Soap | 3×1 | Slippery |
+| Jam Toast | 2×1 | Slows you down and weakens jumps |
+| Domino | 1×3 | A thick, tough wall |
+| Zipper Belt | 3×1 | Carries bunnies along; turn it to reverse it |
+| Shy Drawer | 3×1 | There for 2.6 seconds, gone for 1.3 |
+| Whirligig | 3×3 | A pencil that keeps spinning |
+| Pincushion | 1×1 | Knocks out whoever touches it, on every side |
+| Candle | 1×1 | Flares up on and off; the flame knocks out |
+| Party Cracker | 1×1 | Explodes just after someone touches it, once per fight |
+| Button on a String | 3×3 | Swings, and knocks out whoever it hits |
+| Bubble Pipe | 1×1 | Blows bubbles that trap bunnies |
 
 ## Gadgets
 Everyone gets the same three each round, one of each kind.
@@ -56,12 +72,15 @@ Everyone gets the same three each round, one of each kind.
 | **Scissors**: fly straight and cut placed pieces in two | **Rubber Band**: pulls you to a platform, or a bunny to you | **Balloon**: lifts a placed piece or a bunny away |
 | **Static Shock**: zaps everyone nearby after a short charge | **Bed Spring**: launches whoever touches it | **Bubble Wand**: traps a bunny in a drifting bubble |
 | **Marble**: rolling, untouchable, knocks out on contact | **Odd Sock**: teleports you to where it lands | |
-| **Paper Plane**: you steer it, it explodes. You stand still meanwhile | | |
-| **Flat Iron**: drops you hard, flattening what's below | | |
+| **Paper Plane**: you steer it, it explodes. You stand still meanwhile | **Party Popper**: fires you the way you aim, shoving whoever is behind | **Switcheroo**: trades places with the bunny it hits |
+| **Flat Iron**: drops you hard, flattening what's below | **Feather**: two more jumps and a slow fall | **Chewing Gum**: no jumping, barely walking |
+| **Yo-Yo**: whirls around you | **Shoebox**: a box to stand on for 7 seconds | **Fridge Magnet**: drags bunnies nearby towards you |
+| **Bouncy Ball**: bounces off everything, and can hit you too | | |
+| **Jacks**: scatters three spikes, which hurt you too | | |
 
 ## Adding to it
 - **A piece:** add an entry to `PIECES` in `public/sim/pieces.js` (the comment at the top explains the fields) and a drawing for it in `plat()` in `public/art.js`. It joins the pile, bots place it, and the tests cover it.
-- **A level:** add an entry to `public/sim/levels.js`: bolted-down platforms, eight starting spots, and a `scene` from `backdrop()` in `art.js`.
+- **A level:** add an entry to `public/sim/levels.js`: its size, bolted-down platforms (upright, solid or gliding if you like), eight starting spots, and a `scene` from `backdrop()` in `art.js`.
 - **A gadget:** add an entry to `public/sim/gadgets.js` and a 64×64 picture with the same id to `public/sprites.js`. The comment at the top of `sim.js` lists the helpers (`shoot`, `stick`, `blast`, `push`, `split`…).
 - **Balance:** `node games/dust-up/design/simulate.js 30 4` plays bot matches and prints fight length, pieces and trap knock-outs round by round. Bots are clumsy and place at random, so read it as a hint.
 

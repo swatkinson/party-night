@@ -1,5 +1,5 @@
 // The pieces players build a level with, and the vacuum nozzles that clear them away.
-// The stage is a grid of 80px cells, 20 across and 10 down. A placed piece is
+// The stage is a grid of 80px cells; each level says how many (dims(level)). A placed piece is
 // { id, kind, x, y, rot, by }: x,y its top-left cell, rot in quarter turns, by the player who placed it.
 //
 // To add a piece, add an entry to PIECES (and a drawing for its plats' `k` in art.js plat()):
@@ -7,6 +7,8 @@
 //   turns         2 or 4 ways round (1: it doesn't turn)
 //   plats(c)      the solid parts, as platforms (see levels.js); c is { x, y, a } in px, centre and angle.
 //                 `out(c, d)` is the point d px from the centre towards the piece's own "up"
+//                 They can also be slick, sticky or bouncy, have a belt (px/s along the top), blink
+//                 (seconds there, then seconds gone), spin, swing, or be tough (extra hits to break)
 //   trap          true if it can knock bunnies out: it stays harmless for the first moments of a fight
 //   act(sim, pl, dt, up)   runs every step for each part; up is its unit "up" vector. Knock out with
 //                 sim.ko(bunny, pl.by, how, true), so whoever placed it gets the credit
@@ -14,7 +16,8 @@
   if (typeof module === 'object' && module.exports) module.exports = factory(require('./levels.js'));
   else root.DU_PIECES = factory(root.DU_LEVELS);
 })(typeof self !== 'undefined' ? self : this, (LEVELS) => {
-  const CELL = 80, COLS = 20, ROWS = 10;
+  const CELL = 80;
+  const dims = (level) => { const [cols, rows] = LEVELS[level].size; return { cols, rows, W: cols * CELL, H: (cols * CELL * 9) / 16 }; };
   const out = (c, d) => ({ x: c.x + Math.sin(c.a) * d, y: c.y - Math.cos(c.a) * d });
 
   const PIECES = {
@@ -60,6 +63,53 @@
         for (const s of sim.shots) push(s, 2600);
       } },
   };
+  const more = {
+    soap: { name: 'Bar of Soap', blurb: 'Very clean. Very, very slippery.', w: 3, h: 1, turns: 2,
+      plats: (c) => [{ k: 'soap', ...c, w: 232, h: 44, slick: true }] },
+    jam: { name: 'Jam Toast', blurb: 'Sticky. Slow feet, sad little jumps.', w: 2, h: 1, turns: 2,
+      plats: (c) => [{ k: 'jam', ...c, w: 156, h: 44, sticky: true }] },
+    domino: { name: 'Domino', blurb: 'Thick and tough. Made for wall jumps.', w: 1, h: 3, turns: 2,
+      plats: (c) => [{ k: 'domino', x: c.x, y: c.y, a: c.a + Math.PI / 2, w: 234, h: 70, tough: 4 }] },
+    belt: { name: 'Zipper Belt', blurb: 'Carries bunnies along. Turn it to reverse it.', w: 3, h: 1, turns: 4,
+      plats: (c) => [{ k: 'belt', ...c, w: 236, h: 36, belt: 270 }] },
+    drawer: { name: 'Shy Drawer', blurb: 'Here for a moment. Then it isn’t.', w: 3, h: 1, turns: 2,
+      plats: (c) => [{ k: 'drawer', ...c, w: 236, h: 40, blink: [2.6, 1.3] }] },
+    whirl: { name: 'Whirligig', blurb: 'A pencil that never stops spinning.', w: 3, h: 3, turns: 1,
+      plats: (c) => [{ k: 'pencil', ...c, w: 236, h: 30, spin: 1.5 }] },
+    pins: { name: 'Pincushion', blurb: 'Sharp on every side. Do not hug.', w: 1, h: 1, turns: 1, trap: true,
+      plats: (c) => [{ k: 'pins', ...c, w: 50, h: 50 }],
+      act(sim, pl) { for (const p of sim.near(pl.x, pl.y, 33)) sim.ko(p, pl.by, 'pricked', true); } },
+    candle: { name: 'Candle', blurb: 'Flares up tall, then rests. Then flares up.', w: 1, h: 1, turns: 4, trap: true,
+      plats: (c) => [{ k: 'candle', ...out(c, -14), a: c.a, w: 42, h: 50 }],
+      act(sim, pl, dt, up) {
+        const t = (sim.clock + pl.seed * 3) % 3;
+        pl.warm = t < 0.4; // a small flame first, as a warning
+        pl.lit = t >= 0.4 && t < 1.7;
+        if (pl.lit) for (const d of [42, 80, 116]) for (const p of sim.near(pl.x + up.x * d, pl.y + up.y * d, 13)) sim.ko(p, pl.by, 'singed', true);
+      } },
+    cracker: { name: 'Party Cracker', blurb: 'Touch it, then run. It takes out a big bite.', w: 1, h: 1, turns: 1, trap: true,
+      plats: (c) => [{ k: 'cracker', ...c, w: 54, h: 54 }],
+      act(sim, pl, dt) {
+        if (!pl.fuse) { if (sim.near(pl.x, pl.y, 34).length) { pl.fuse = 0.6; sim.fx('fuse', pl.x, pl.y); } return; }
+        pl.fuse -= dt;
+        if (pl.fuse > 0) return;
+        sim.blast(pl.x, pl.y, 135, { owner: pl.by, how: 'popped', trap: true });
+        sim.hurt(pl, 99);
+      } },
+    pendulum: { name: 'Button on a String', blurb: 'Swings back and forth. Bonks everyone it meets.', w: 3, h: 3, turns: 1, trap: true,
+      plats: (c) => [{ k: 'button', x: c.x, y: c.y + 76, a: 0, w: 58, h: 58, swing: { a: 0.62, len: 180, t: 2.6 } }],
+      act(sim, pl) { for (const p of sim.near(pl.x, pl.y, 36)) sim.ko(p, pl.by, 'conked', true); } },
+    bubbler: { name: 'Bubble Pipe', blurb: 'Blows bubbles that carry bunnies off.', w: 1, h: 1, turns: 4,
+      plats: (c) => [{ k: 'pipe', ...out(c, -8), a: c.a, w: 56, h: 58 }],
+      act(sim, pl, dt, up) {
+        pl.wait = (pl.wait ?? 1.2) - dt;
+        if (pl.wait > 0) return;
+        pl.wait = 3.4;
+        sim.shoot(null, { kind: 'bubble', trapBy: pl.by, x: pl.x + up.x * 62, y: pl.y + up.y * 62, vx: up.x * 330, vy: up.y * 330, r: 27, grav: -0.02, life: 2.4, bounce: 0.9,
+          player(s, q) { s.dead = true; if (sim.guarded(q)) return; q.trap = 1.5; q.vx *= 0.2; q.vy = -120; sim.tag(q, s.owner || s.trapBy, !s.owner); sim.fx('bubble', q.x, q.y); } });
+      } },
+  };
+  Object.assign(PIECES, more);
   // Nozzles are placed like pieces, but swallow every piece they touch and are gone
   const NOZZLES = {
     crumb: { name: 'Crumb Nozzle', blurb: 'Vacuums up what’s in one square.', w: 1, h: 1, turns: 1, nozzle: true },
@@ -78,7 +128,10 @@
   function reserved(level) {
     if (closed[level]) return closed[level];
     const base = new Set(), start = new Set();
-    for (const b of LEVELS[level].base) for (let i = 0; i < b.w; i++) base.add(`${b.x + i},${b.y}`);
+    for (const b of LEVELS[level].base) {
+      const w = b.up ? 1 : b.w, h = b.up ? b.w : b.h || 1, m = b.move || { x: 0, y: 0 }, steps = Math.max(Math.abs(m.x), Math.abs(m.y));
+      for (let s = 0; s <= steps; s++) for (let i = 0; i < w; i++) for (let j = 0; j < h; j++) base.add(`${b.x + i + Math.sign(m.x) * Math.min(s, Math.abs(m.x))},${b.y + j + Math.sign(m.y) * Math.min(s, Math.abs(m.y))}`);
+    }
     for (const [x, y] of LEVELS[level].spawns) { start.add(`${x},${y}`); start.add(`${x},${y - 1}`); }
     return (closed[level] = { base, start });
   }
@@ -86,8 +139,8 @@
   function blocked(level, placed, p) {
     const def = ALL[p.kind];
     if (!def || ![p.x, p.y, p.rot].every(Number.isInteger) || p.rot < 0 || p.rot >= def.turns) return 'That doesn’t fit';
-    const s = size(p.kind, p.rot);
-    if (p.x < 0 || p.y < 0 || p.x + s.w > COLS || p.y + s.h > ROWS) return 'That’s off the stage';
+    const s = size(p.kind, p.rot), { cols, rows } = dims(level);
+    if (p.x < 0 || p.y < 0 || p.x + s.w > cols || p.y + s.h > rows) return 'That’s off the stage';
     if (def.nozzle) return null;
     const { base, start } = reserved(level), mine = cells(p), used = new Set(placed.flatMap(cells));
     if (mine.some((c) => base.has(c) || used.has(c))) return 'Something’s already there';
@@ -97,10 +150,11 @@
   const swallowed = (placed, nozzle) => { const area = new Set(cells(nozzle)); return placed.filter((p) => cells(p).some((c) => area.has(c))); };
   // The closest spot to (x, y) where it fits, trying the given turn first; null if the stage is full
   function nearest(level, placed, { kind, x, y, rot }) {
+    const { cols, rows } = dims(level);
     for (let t = 0; t < ALL[kind].turns; t++) {
       const r = (rot + t) % ALL[kind].turns;
       let best = null, far = Infinity;
-      for (let j = 0; j < ROWS; j++) for (let i = 0; i < COLS; i++) {
+      for (let j = 0; j < rows; j++) for (let i = 0; i < cols; i++) {
         const d = (i - x) ** 2 + (j - y) ** 2;
         if (d < far && !blocked(level, placed, { kind, x: i, y: j, rot: r })) { far = d; best = { kind, x: i, y: j, rot: r }; }
       }
@@ -110,16 +164,16 @@
   }
 
   // ---------- the junk pile ----------
-  const FULL = 40; // from here on the pile is all nozzles
+  const FULL = 56; // from here on the pile is all nozzles
   function nozzleCount(pieces, items, rng) {
-    if (pieces < 8) return 0;
-    if (pieces < 16) return rng() < 0.5 ? 1 : 0;
-    if (pieces < 26) return rng() < 0.4 ? 2 : 1;
+    if (pieces < 12) return 0;
+    if (pieces < 22) return rng() < 0.5 ? 1 : 0;
+    if (pieces < 36) return rng() < 0.4 ? 2 : 1;
     if (pieces < FULL) return Math.max(2, Math.round(items / 3));
     return items;
   }
   function nozzleKind(pieces, rng) {
-    const [crumb, hose] = pieces < 16 ? [0.7, 0.25] : pieces < 26 ? [0.34, 0.36] : [0.12, 0.44];
+    const [crumb, hose] = pieces < 22 ? [0.6, 0.32] : pieces < 36 ? [0.34, 0.36] : [0.12, 0.44];
     const r = rng();
     return r < crumb ? 'crumb' : r < crumb + hose ? 'hose' : 'gulp';
   }
@@ -136,5 +190,5 @@
     return list;
   }
 
-  return { CELL, COLS, ROWS, FULL, PIECES, NOZZLES, ALL, size, cells, centre, parts, reserved, blocked, swallowed, nearest, pile };
+  return { CELL, dims, FULL, PIECES, NOZZLES, ALL, size, cells, centre, parts, reserved, blocked, swallowed, nearest, pile };
 });

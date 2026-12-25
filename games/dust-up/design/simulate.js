@@ -3,11 +3,11 @@
 const { createSim } = require('../public/sim/sim.js');
 const { GADGETS, deal } = require('../public/sim/gadgets.js');
 const LEVELS = require('../public/sim/levels.js');
-const { ALL, NOZZLES, pile, blocked, nearest, swallowed } = require('../public/sim/pieces.js');
+const { dims, ALL, NOZZLES, pile, blocked, nearest, swallowed } = require('../public/sim/pieces.js');
 const N = Number(process.argv[2]) || 30, PLAYERS = Number(process.argv[3]) || 4;
 const how = {}, usage = {};
 let draws = 0, total = 0;
-const any = (kind) => ({ kind, x: Math.floor(Math.random() * 20), y: 1 + Math.floor(Math.random() * 8), rot: Math.floor(Math.random() * ALL[kind].turns) });
+const any = (kind, { cols, rows }) => ({ kind, x: Math.floor(Math.random() * cols), y: 1 + Math.floor(Math.random() * (rows - 2)), rot: Math.floor(Math.random() * ALL[kind].turns) });
 for (const level of Object.keys(LEVELS)) {
   const rounds = Array.from({ length: 10 }, () => ({ time: 0, pieces: 0, nozzles: 0, traps: 0 }));
   for (let m = 0; m < N; m++) {
@@ -18,9 +18,9 @@ for (const level of Object.keys(LEVELS)) {
         const kind = junk[p];
         if (NOZZLES[kind]) {
           r.nozzles++;
-          const spot = Array.from({ length: 12 }, () => any(kind)).filter((s) => !blocked(level, pieces, s)).sort((a, b) => swallowed(pieces, b).length - swallowed(pieces, a).length)[0];
+          const spot = Array.from({ length: 12 }, () => any(kind, dims(level))).filter((s) => !blocked(level, pieces, s)).sort((a, b) => swallowed(pieces, b).length - swallowed(pieces, a).length)[0];
           if (spot) { const gone = swallowed(pieces, spot); pieces = pieces.filter((q) => !gone.includes(q)); }
-        } else { const spot = nearest(level, pieces, any(kind)); if (spot) pieces.push({ ...spot, id: ++id, by: 'p' + p }); }
+        } else { const spot = nearest(level, pieces, any(kind, dims(level))); if (spot) pieces.push({ ...spot, id: ++id, by: 'p' + p }); }
       }
       gadgets = deal(gadgets);
       const s = createSim({ level, pieces, gadgets, fighters: Array.from({ length: PLAYERS }, (_, k) => ({ id: 'p' + k, bot: true })) });

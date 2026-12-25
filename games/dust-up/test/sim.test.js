@@ -8,10 +8,13 @@ const { GADGETS, ROLES, deal } = require('../public/sim/gadgets.js');
 const LEVELS = require('../public/sim/levels.js');
 const P = require('../public/sim/pieces.js');
 
+// A small level just for these tests, hidden from anything that lists levels
+Object.defineProperty(LEVELS, 'bench', { value: { name: 'Bench', size: [20, 10], base: [{ k: 'book', x: 6, y: 7, w: 8 }, { k: 'book', x: 1, y: 5, w: 3 }, { k: 'book', x: 16, y: 5, w: 3 }], spawns: [[6, 6], [8, 6], [11, 6], [13, 6], [1, 4], [3, 4], [16, 4], [18, 4]] } });
+
 function seeded(n) { let s = n; return () => ((s = (s * 16807) % 2147483647) / 2147483647); }
 // Two bunnies standing still on the bookshelf's middle book, past the countdown
 function duel(gadget, options = {}) {
-  const sim = createSim({ level: 'bookshelf', rng: seeded(7), gadgets: gadget ? [gadget] : [], fighters: [{ id: 'a', look: 0 }, { id: 'b', look: 1 }], ...options });
+  const sim = createSim({ level: 'bench', rng: seeded(7), gadgets: gadget ? [gadget] : [], fighters: [{ id: 'a', look: 0 }, { id: 'b', look: 1 }], ...options });
   run(sim, C.READY + 0.05);
   const [a, b] = sim.players;
   Object.assign(a, { x: 700, y: 530, vx: 0, vy: 0 }); Object.assign(b, { x: 860, y: 530, vx: 0, vy: 0 });
@@ -199,7 +202,7 @@ test('dust-up: Extra Fluff takes the first hit, never a fall', () => {
 });
 
 test('dust-up: pieces fit the grid, and stay off platforms, each other and the starting spots', () => {
-  const at = (kind, x, y, rot = 0) => ({ kind, x, y, rot }), no = (p, placed = []) => P.blocked('bookshelf', placed, p);
+  const at = (kind, x, y, rot = 0) => ({ kind, x, y, rot }), no = (p, placed = []) => P.blocked('bench', placed, p);
   assert.equal(no(at('plank', 8, 3)), null);
   assert.match(no(at('plank', 18, 2)), /off the stage/);
   assert.match(no(at('plank', 0, 8, 1)), /off the stage/);
@@ -212,20 +215,23 @@ test('dust-up: pieces fit the grid, and stay off platforms, each other and the s
   assert.deepEqual(P.swallowed(placed, at('crumb', 10, 3)), [placed[0]], 'any touch takes the whole piece');
   assert.equal(P.swallowed(placed, at('hose', 8, 3)).length, 2);
   assert.equal(P.swallowed(placed, at('gulp', 10, 3)).length, 2);
-  const n = P.nearest('bookshelf', [], at('plank', 7, 7));
-  assert.equal(P.blocked('bookshelf', [], n), null);
+  const n = P.nearest('bench', [], at('plank', 7, 7));
+  assert.equal(P.blocked('bench', [], n), null);
 });
 
 test('dust-up: the pile has more nozzles the fuller the level is', () => {
   const share = (n) => { let c = 0; for (let i = 0; i < 300; i++) c += P.pile(n, 6).filter((k) => P.NOZZLES[k]).length; return c / 1800; };
-  assert.equal(share(7), 0);
-  assert.ok(share(8) > 0 && share(8) < share(16) && share(16) < share(26) && share(26) < 1);
+  assert.equal(share(11), 0);
+  assert.ok(share(12) > 0 && share(12) < share(22) && share(22) < share(36) && share(36) < 1);
   assert.equal(share(P.FULL), 1);
 });
 
 test('dust-up: every level seats eight bunnies, and bots finish on it however full it gets', () => {
   for (const [level, L] of Object.entries(LEVELS)) {
     assert.equal(new Set(L.spawns.map(String)).size, 8, level);
+    const { base, start } = P.reserved(level);
+    assert.ok([...start].every((c) => !base.has(c)), `${level}: a start is inside a platform`);
+    assert.ok(P.dims(level).H >= L.size[1] * P.CELL + 80, `${level}: no room for the vacuum`);
     const eight = createSim({ level, rng: seeded(3), fighters: Array.from({ length: 8 }, (_, i) => ({ id: 'p' + i })) });
     run(eight, C.READY + 0.7);
     assert.equal(eight.players.filter((p) => !p.out && p.ground).length, 8, level);
@@ -233,7 +239,7 @@ test('dust-up: every level seats eight bunnies, and bots finish on it however fu
     for (let round = 0; round < 24; round++) {
       for (let k = 0; k < 2; k++) {
         const kinds = Object.keys(P.PIECES), kind = kinds[pieces.length % kinds.length];
-        const spot = P.nearest(level, pieces, { kind, x: Math.floor(rng() * 20), y: Math.floor(rng() * 10), rot: Math.floor(rng() * P.ALL[kind].turns) });
+        const spot = P.nearest(level, pieces, { kind, x: Math.floor(rng() * L.size[0]), y: Math.floor(rng() * L.size[1]), rot: Math.floor(rng() * P.ALL[kind].turns) });
         if (spot) pieces.push({ ...spot, id: pieces.length + 1, by: 'p' + (pieces.length % 6) });
       }
       const sim = createSim({ level, pieces, rng, gadgets: deal([], rng), fluff: round % 3 === 0, fighters: Array.from({ length: 6 }, (_, i) => ({ id: 'p' + i, bot: true })) });
@@ -251,4 +257,84 @@ test('dust-up: a blasted platform never flings a bunny into orbit', () => {
   let top = 0, fastest = 0;
   run(sim, 1.5, () => { top = Math.min(top, a.y); fastest = Math.max(fastest, Math.hypot(plank.vx, plank.vy)); return false; });
   assert.ok(top > -500 && fastest <= 901, `${top}, ${fastest}`);
+});
+
+// ---------- movement ----------
+test('dust-up: bunnies slide down walls and jump off them, away from the wall', () => {
+  const { sim, a, b } = duel(null, { pieces: [piece('domino', 10, 1)] });
+  Object.assign(b, { x: 200, y: 370 });
+  const wall = sim.plats.find((p) => p.piece === 'domino'), side = wall.x - wall.h / 2;
+  Object.assign(a, { x: side - 40, y: 130, vx: 0, vy: 0, jumps: 0 });
+  sim.input('a', { x: 1 }); run(sim, 0.35);
+  assert.ok(a.vy <= C.SLIDE + 40, `slides, not falls: ${a.vy}`);
+  const y = a.y;
+  sim.input('a', { x: 1, jump: true }); run(sim, 0.15);
+  assert.ok(a.vx < -200 && a.y < y - 60, 'jumps up and away, with no jumps left');
+  // Falling past open air there's nothing to jump off
+  Object.assign(a, { x: 440, y: 200, vx: 0, vy: 100, jumps: 0, wall: null }); sim.input('a', {}); run(sim, 0.2);
+  const v = a.vy; sim.input('a', { jump: true }); run(sim, 0.05);
+  assert.ok(a.vy > v);
+});
+
+test('dust-up: a level\'s gliding platform carries bunnies, and its whole path is off limits', () => {
+  const sim = createSim({ level: 'laundry', rng: seeded(2), fighters: [{ id: 'a' }, { id: 'b' }] });
+  run(sim, C.READY + 0.05);
+  const tray = sim.plats.find((p) => p.fixed && p.move), [a] = sim.players;
+  Object.assign(a, { x: tray.x, y: tray.y - 47, vx: 0, vy: 0 });
+  const x = a.x; run(sim, 2);
+  assert.ok(a.x > x + 80 && a.ground === tray);
+  for (const cx of [8, 12, 16]) assert.match(P.blocked('laundry', [], { kind: 'pins', x: cx, y: 2, rot: 0 }), /already/);
+});
+
+// ---------- the newer pieces and gadgets ----------
+test('dust-up: soap slides, jam slows, the belt carries, the drawer vanishes and returns', () => {
+  const on = (kind, rot = 0) => { const d = duel(null, { pieces: [piece(kind, 9, 3, rot)] }); d.pl = d.sim.plats.find((p) => p.piece === kind); Object.assign(d.a, { x: d.pl.x, y: d.pl.y - d.pl.h / 2 - 25, vx: 0, vy: 0 }); run(d.sim, 0.15); return d; };
+  const push = (kind) => { const d = on(kind); d.sim.input('a', { x: 1 }); run(d.sim, 0.12); return d.a.vx; };
+  assert.ok(push('soap') < 120 && push('plank') > 300 && push('jam') < 220);
+  for (const [rot, dir] of [[0, 1], [2, -1]]) { const d = on('belt', rot); run(d.sim, 0.2); assert.ok(d.a.vx * dir > 200, `belt ${rot}`); }
+  const d = on('drawer'), seen = new Set();
+  run(d.sim, 4.5, () => { seen.add(!!d.pl.gone); return false; });
+  assert.equal(seen.size, 2); assert.ok(d.a.y > d.pl.y, 'and drops whoever was on it');
+});
+
+test('dust-up: pins, candle, cracker and swinging button knock out for their builder', () => {
+  for (const [kind, at] of [['pins', [0, -45]], ['candle', [0, -80]], ['cracker', [0, -50]], ['pendulum', [0, -45]]]) {
+    const { sim, a, b } = duel(null, { pieces: [piece(kind, 9, 2)] });
+    const pl = sim.plats.find((p) => p.piece === kind);
+    a.x = 520;
+    run(sim, 6, () => { if (!b.out) Object.assign(b, { x: pl.x + at[0], y: pl.y + at[1], vx: 0, vy: 0 }); return b.out; });
+    assert.ok(b.out, kind);
+    assert.deepEqual(sim.credit, { kos: {}, traps: { a: 1 } }, kind);
+  }
+});
+
+test('dust-up: the bubble pipe traps, the whirligig spins', () => {
+  const { sim, a, b } = duel(null, { pieces: [piece('bubbler', 4, 6, 1), piece('whirl', 15, 1)] });
+  a.x = 1000; b.x = 640;
+  run(sim, 4, () => b.trap > 0);
+  assert.ok(b.trap > 0 && b.tagged.by === 'a' && b.tagged.trap);
+  assert.ok(sim.plats.find((p) => p.piece === 'whirl').a > 0.5);
+});
+
+test('dust-up: yo-yo, ball and jacks knock out', () => {
+  for (const id of ['yoyo', 'ball', 'jacks']) {
+    const { sim, b } = duel(id);
+    b.x = 810; fire(sim, 'a', { x: 1, y: id === 'jacks' ? 0.4 : 0 });
+    run(sim, 2, () => b.out);
+    assert.ok(b.out, id); assert.deepEqual(sim.credit.kos, { a: 1 }, id);
+  }
+});
+
+test('dust-up: popper, feather and shoebox get you around', () => {
+  let d = duel('popper'); fire(d.sim, 'a', { y: -1 }); assert.ok(d.a.vy < -700);
+  d = duel('feather'); fire(d.sim); assert.equal(d.a.jumps, 3);
+  d = duel('box'); Object.assign(d.a, { x: 440, y: 300, vy: 0 }); fire(d.sim, 'a', { y: 1 }); run(d.sim, 0.5);
+  assert.equal(d.a.ground?.k, 'box'); run(d.sim, 7); assert.ok(!d.sim.plats.some((p) => p.k === 'box'));
+});
+
+test('dust-up: switcheroo trades places, gum stops jumps, the magnet pulls', () => {
+  let d = duel('swap'); fire(d.sim); run(d.sim, 0.4); assert.ok(d.a.x > 800 && d.b.x < 760);
+  d = duel('gum'); fire(d.sim, 'a', { x: 1, y: -0.1 }); run(d.sim, 0.5, () => d.b.gum > 0); assert.ok(d.b.gum > 0);
+  const y = d.b.y; d.sim.input('b', { jump: true }); run(d.sim, 0.2); assert.ok(d.b.y > y - 15);
+  d = duel('magnet'); d.b.x = 1040; fire(d.sim); run(d.sim, 0.4); assert.ok(d.b.x < 980);
 });

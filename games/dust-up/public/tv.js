@@ -88,14 +88,14 @@
   // ---------- placing: everyone holds a piece at once ----------
   const hands = new Map(); // player id → { x, y (centre, in cells), rot, in, was, busy, note }
   function hand(p) {
-    if (!hands.has(p.id)) { const i = state.players.indexOf(p); hands.set(p.id, { x: 3 + (i % 4) * 4.6, y: i < 4 ? 2.5 : 5, rot: 0, in: { x: 0, y: 0 }, was: {} }); }
+    if (!hands.has(p.id)) { const i = state.players.indexOf(p); const { cols, rows } = P.dims(state.level); hands.set(p.id, { x: cols * (0.17 + (i % 4) * 0.22), y: rows * (i < 4 ? 0.25 : 0.55), rot: 0, in: { x: 0, y: 0 }, was: {} }); }
     return hands.get(p.id);
   }
   const holders = () => (state?.phase === 'place' ? state.players.filter((p) => !p.done && p.holding && !p.bot) : []);
   function spot(p) {
-    const h = hand(p), s = P.size(p.holding, h.rot);
+    const h = hand(p), s = P.size(p.holding, h.rot), { cols, rows } = P.dims(state.level);
     const lock = (v, n, max) => Math.max(0, Math.min(max - n, Math.round(v - n / 2)));
-    return { kind: p.holding, x: lock(h.x, s.w, P.COLS), y: lock(h.y, s.h, P.ROWS), rot: h.rot };
+    return { kind: p.holding, x: lock(h.x, s.w, cols), y: lock(h.y, s.h, rows), rot: h.rot };
   }
   function turn(id, by) { const p = holders().find((q) => q.id === id); if (!p) return; const n = P.ALL[p.holding].turns, h = hand(p); h.rot = (h.rot + by + n) % n; if (n > 1) SND.play('ui'); }
   function drop(id) {
@@ -114,11 +114,12 @@
     h.was = { jump: d.jump, turn: d.g[0] };
   }
   function moveHands(dt, now) {
+    const { cols, rows } = P.dims(state.level);
     for (const p of holders()) {
       const h = hand(p), seat = seats.byId(p.id), s = seat ? seat.pad?.stick || { x: 0, y: 0 } : h.in;
       // Gentle near the middle of the stick, for lining things up
-      const m = Math.hypot(s.x, s.y), v = m ? (12 * Math.min(1, m) ** 1.7) / m : 0;
-      h.x = Math.max(0, Math.min(P.COLS, h.x + s.x * v * dt)); h.y = Math.max(0, Math.min(P.ROWS, h.y + s.y * v * dt));
+      const m = Math.hypot(s.x, s.y), v = m ? (15 * Math.min(1, m) ** 1.7) / m : 0;
+      h.x = Math.max(0, Math.min(cols, h.x + s.x * v * dt)); h.y = Math.max(0, Math.min(rows, h.y + s.y * v * dt));
       // Out of time: it lands as close as possible to where it's held
       if (now > state.until && !h.busy) { const n = P.nearest(state.level, state.pieces, spot(p)); if (n) { h.busy = true; tvSend('tv:place', { id: p.id, ...n }).then(() => { h.busy = false; }); } }
     }
@@ -229,7 +230,7 @@
         SND.play(e.name); view.event(e, sim);
         if (e.name === 'ko') { socket.emit('tv:out', { id: e.id, fight: fightNo }); seats.byId(e.id)?.pad?.rumble(1, 1, 380); $('chip-' + e.id)?.classList.add('out'); } else if (e.name === 'fluff') seats.byId(e.id)?.pad?.rumble(0.8, 0.6, 200); else if (LOUD[e.name]) for (const x of seats.list()) x.pad?.rumble(0.35, 0.2, 90);
       }
-      view.draw(g, sim, LEVELS[sim.level], names(), dt, T);
+      view.draw(g, sim, LEVELS[sim.level], names(), dt, T, true);
       const t = $('title'); if (t && sim.t > 1.7) t.hidden = true;
       const n = Math.floor(sim.t / 0.53); if (n > counted && counted < 3) { counted = n; SND.play(n >= 3 ? 'go' : 'count'); }
       if (state.phase === 'fight') for (const p of sim.players) { const c = $('chip-' + p.id); if (c) c.querySelectorAll('.g i').forEach((bar, i) => { bar.style.height = (p.cd[i] / p.cdMax[i]) * 100 + '%'; }); }
@@ -242,7 +243,7 @@
       }
     } else {
       lobbyBg ||= ART.backdrop({ ...LEVELS.bookshelf, scene: 'couch', sky: ['#5a2f45', '#c9874f'] });
-      g.drawImage(lobbyBg, 0, 0); ART.vacuum(g, 985, T, false);
+      g.drawImage(lobbyBg, 0, 0, 1600, 900); ART.vacuum(g, 985, T, false);
     }
     for (const c of drawn) { const q = c.getContext('2d'); q.clearRect(0, 0, c.width, c.height); ART.bunny(q, c.width / 2, c.height * 0.64, c.width * 0.25, { look: +c.dataset.look, t: T, aim: { x: Math.sin(T + +c.dataset.look), y: 0.1 }, squash: Math.max(0, Math.sin(T * 5 + +c.dataset.look)) * 0.18 }); }
     const c = $('clock'); if (c) c.textContent = Math.max(0, Math.ceil((state.until - now) / 1000));

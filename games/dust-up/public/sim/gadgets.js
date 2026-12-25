@@ -142,6 +142,83 @@
     },
   };
 
+  Object.assign(GADGETS, {
+    yoyo: {
+      name: 'Yo-Yo', blurb: 'Whirl it around you. Keep bunnies at arm’s length.', role: 'attack', cd: 5.4, bot: 190,
+      use(sim, p, dir) {
+        let a = Math.atan2(dir.y, dir.x);
+        sim.shoot(p, {
+          kind: 'yoyo', x: p.x, y: p.y, vx: 0, vy: 0, r: 18, life: 1.35, spin: 14, ghost: true, tether: true,
+          tick(s, dt) { if (p.out) { s.dead = true; return; } a += 10 * p.face * dt; const d = 135 * Math.min(1, s.t * 5, (s.life - s.t) * 6); s.x = p.x + Math.cos(a) * d; s.y = p.y + Math.sin(a) * d; },
+          player: (s, q) => sim.ko(q, p.id, 'clocked'),
+        });
+      },
+    },
+    ball: {
+      name: 'Bouncy Ball', blurb: 'Bounces off everything. Give it time and it finds you.', role: 'attack', cd: 5, bot: 560,
+      use(sim, p, dir) {
+        sim.shoot(p, {
+          kind: 'ball', x: p.x + dir.x * 34, y: p.y + dir.y * 34, vx: dir.x * 820, vy: dir.y * 820, r: 15, grav: 0.4, bounce: 1, life: 3, spin: 8, safe: 0.5,
+          player: (s, q) => sim.ko(q, s.owner, 'bonked'), end: (s) => sim.fx('pop', s.x, s.y),
+        });
+      },
+    },
+    jacks: {
+      name: 'Jacks', blurb: 'Scatter three. Everyone hates stepping on one.', role: 'attack', cd: 6, bot: 300,
+      use(sim, p, dir) {
+        const a = Math.atan2(dir.y, dir.x);
+        for (const k of [-0.42, 0, 0.42]) sim.stick(p, { x: Math.cos(a + k), y: Math.sin(a + k) }, {
+          kind: 'jacks', r: 13, life: 8, armed: 0.5, touch(prop, q) { if (sim.ko(q, p.id, 'pricked')) prop.life = 0; },
+        });
+      },
+    },
+    popper: {
+      name: 'Party Popper', blurb: 'Fires you the way you aim. Confetti shoves the rest.', role: 'move', cd: 3.2, bot: 300,
+      use(sim, p, dir) {
+        p.vx = dir.x * 1080; p.vy = dir.y * 1080 - 90; p.reel = null; p.jumps = Math.max(1, p.jumps);
+        for (const q of sim.others(p, 190)) { const dx = q.x - p.x, dy = q.y - p.y, d = Math.hypot(dx, dy) || 1; if ((dx * dir.x + dy * dir.y) / d < -0.3) sim.push(q, -dir.x * 820, -dir.y * 820 - 160, p.id); }
+        sim.fx('party', p.x, p.y, { dx: -dir.x, dy: -dir.y });
+      },
+    },
+    feather: {
+      name: 'Feather', blurb: 'Light as a feather: two more jumps and a slow fall.', role: 'move', cd: 4.6, bot: 500,
+      use(sim, p) { p.feather = 2.4; p.jumps = 3; p.vy = Math.min(p.vy, -380); sim.fx('puff', p.x, p.y); },
+    },
+    box: {
+      name: 'Shoebox', blurb: 'Pop a box down where you aim. Stand on it, or hide.', role: 'move', cd: 3.4, bot: 260,
+      use(sim, p, dir) { sim.box(p.x + dir.x * 78, p.y + dir.y * 74); },
+    },
+    swap: {
+      name: 'Switcheroo', blurb: 'Hit a bunny to trade places. Best done mid-fall.', role: 'wild', cd: 4.8, bot: 620,
+      use(sim, p, dir) {
+        sim.shoot(p, {
+          kind: 'swap', x: p.x + dir.x * 34, y: p.y + dir.y * 34, vx: dir.x * 1050, vy: dir.y * 1050, r: 18, life: 0.9, spin: 12, plat: (s) => { s.dead = true; },
+          player(s, q) {
+            s.dead = true;
+            const me = sim.players.find((o) => o.id === s.owner);
+            if (!me || me.out || me === q) return;
+            for (const k of ['x', 'y', 'vx', 'vy']) [me[k], q[k]] = [q[k], me[k]];
+            me.jumps = 1; me.reel = q.reel = me.ground = q.ground = null; sim.tag(q, me.id);
+            sim.fx('swap', me.x, me.y); sim.fx('puff', q.x, q.y);
+          },
+        });
+      },
+    },
+    gum: {
+      name: 'Chewing Gum', blurb: 'Glue up a bunny’s feet. No jumping, barely walking.', role: 'wild', cd: 4.4, bot: 430,
+      use(sim, p, dir) {
+        sim.shoot(p, {
+          kind: 'gum', x: p.x + dir.x * 30, y: p.y + dir.y * 30, ...lob(dir, 820, 120), r: 15, grav: 0.6, life: 1.6, spin: 6, plat: (s) => { s.dead = true; sim.fx('stick', s.x, s.y); },
+          player(s, q) { s.dead = true; if (sim.guarded(q)) return; q.gum = 1.9; q.vx *= 0.2; q.reel = null; sim.tag(q, s.owner); sim.fx('stick', q.x, q.y); },
+        });
+      },
+    },
+    magnet: {
+      name: 'Fridge Magnet', blurb: 'Drags every bunny nearby towards you. Mind the traps.', role: 'wild', cd: 5.2, bot: 400,
+      use(sim, p) { p.magnet = 0.8; sim.fx('open', p.x, p.y); },
+    },
+  });
+
   const ROLES = ['attack', 'move', 'wild'];
   // One gadget of each role, avoiding last round's where there's a choice
   function deal(last = [], rng = Math.random) {

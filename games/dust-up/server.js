@@ -7,7 +7,7 @@ const path = require('path');
 const { qrRoute } = require('../../lib/qr');
 const { deal } = require('./public/sim/gadgets.js');
 const LEVELS = require('./public/sim/levels.js');
-const { COLS, ROWS, ALL, blocked, swallowed, nearest, pile } = require('./public/sim/pieces.js');
+const { dims, ALL, blocked, swallowed, nearest, pile } = require('./public/sim/pieces.js');
 
 const MAX_PLAYERS = 8;
 const NAME_MAX = 12;
@@ -16,7 +16,7 @@ const ROUNDS = 10; // a match ends here even if nobody has reached the target
 const SURVIVE = 3; // points for the last bunny standing; a knock-out, by hand or by trap, is 1
 const LOOKS = 8;
 const BOT_NAMES = ['Lint', 'Crumb', 'Fuzz', 'Speck', 'Tuft', 'Mote', 'Fleck', 'Wisp'];
-const timing = { grab: 12000, place: 22000, late: 1500, settle: 900, bot: 1500, tally: 6500, grace: 60000 }; // tests shrink these
+const timing = { grab: 14000, place: 25000, late: 1500, settle: 900, bot: 1500, tally: 6500, grace: 60000 }; // tests shrink these
 
 const pick = (list) => list[Math.floor(Math.random() * list.length)];
 const shuffle = (list) => { const a = [...list]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
@@ -134,7 +134,8 @@ function setup(ctx) {
     return null;
   }
   function placeBot(p) {
-    const any = () => ({ kind: p.holding, x: Math.floor(Math.random() * COLS), y: 1 + Math.floor(Math.random() * (ROWS - 2)), rot: Math.floor(Math.random() * ALL[p.holding].turns) });
+    const { cols, rows } = dims(game.level);
+    const any = () => ({ kind: p.holding, x: Math.floor(Math.random() * cols), y: 1 + Math.floor(Math.random() * (rows - 2)), rot: Math.floor(Math.random() * ALL[p.holding].turns) });
     let best = null;
     if (ALL[p.holding].nozzle) {
       for (let i = 0; i < 12; i++) { const s = any(); if (blocked(game.level, game.pieces, s)) continue; const n = swallowed(game.pieces, s).length; if (!best || n > best.n) best = { ...s, n }; }

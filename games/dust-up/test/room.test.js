@@ -2,7 +2,7 @@
 const test = require('node:test');
 const assert = require('node:assert');
 const { startHub, connect } = require('../../../test/helpers');
-const { ALL, blocked, nearest } = require('../public/sim/pieces.js');
+const { dims, ALL, blocked, nearest } = require('../public/sim/pieces.js');
 Object.assign(require('../server.js').timing, { tally: 60, grace: 150, settle: 10, bot: 20 });
 
 async function room(t, names = ['Ana', 'Ben']) {
@@ -124,7 +124,7 @@ test('dust-up: nozzles arrive as the level fills, and clear what they touch', as
         await a.call('grab', { i }); await b.call('grab', { i: i ? 0 : 1 });
         s = await tv.next('state', (x) => x.phase === 'place' && x.round === round);
         const target = s.pieces[0];
-        assert.ok((await tv.call('tv:place', { id: a.id, x: Math.min(target.x, 17), y: Math.min(target.y, 7), rot: 0 })).ok);
+        assert.ok((await tv.call('tv:place', { id: a.id, x: Math.min(target.x, dims(s.level).cols - 3), y: Math.min(target.y, dims(s.level).rows - 3), rot: 0 })).ok);
         const placed = await tv.next('placed');
         const after = await tv.next('state', (x) => x.pieces.length < s.pieces.length);
         assert.ok(placed.gone.some((p) => p.id === target.id));
