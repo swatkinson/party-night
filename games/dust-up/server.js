@@ -1,21 +1,22 @@
-// Dust-Up: server. It owns the room: who's playing, the draft, scores and which arena comes next.
+// Dust-Up: server. It owns the room: who's playing, the junk pile, every piece in the level, and scores.
 // The fight itself (public/sim) runs in the TV page, because controllers are plugged into the TV and a
 // round trip to the server would make a fast game feel laggy. Phones' input is checked here and passed
 // to the TV, and the TV reports only who was left standing. See README.md → "How it works".
 const express = require('express');
 const path = require('path');
 const { qrRoute } = require('../../lib/qr');
-const GADGETS = require('./public/sim/gadgets.js');
-const { ARENAS, RULES } = require('./public/sim/arenas.js');
+const { deal } = require('./public/sim/gadgets.js');
+const LEVELS = require('./public/sim/levels.js');
+const { COLS, ROWS, ALL, blocked, swallowed, nearest, pile } = require('./public/sim/pieces.js');
 
 const MAX_PLAYERS = 8;
 const NAME_MAX = 12;
-const MAX_LEVEL = 3;
-const SLOTS = 3;
-const TARGETS = [3, 5, 7];
+const TARGETS = [5, 10, 15];
+const ROUNDS = 10; // a match ends here even if nobody has reached the target
+const SURVIVE = 3; // points for the last bunny standing; a knock-out, by hand or by trap, is 1
 const LOOKS = 8;
 const BOT_NAMES = ['Lint', 'Crumb', 'Fuzz', 'Speck', 'Tuft', 'Mote', 'Fleck', 'Wisp'];
-const timing = { draft: 25000, tally: 5500, grace: 60000 }; // tests shrink these
+const timing = { grab: 12000, place: 22000, late: 1500, settle: 900, bot: 1500, tally: 6500, grace: 60000 }; // tests shrink these
 
 const pick = (list) => list[Math.floor(Math.random() * list.length)];
 const shuffle = (list) => { const a = [...list]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
@@ -31,17 +32,19 @@ function setup(ctx) {
 
   // ---------- state ----------
   const game = {
-    phase: 'lobby', // lobby → draft → fight → tally → draft … → podium → lobby
-    players: [], // { id, name, look, bot, connected, wins, kos, gadgets: [{ id, level }], offer, picked, out }
-    vipId: null, target: 5, bots: 0,
+    phase: 'lobby', // lobby → grab → place → fight → tally → grab … → podium → lobby
+    players: [], // { id, name, look, bot, connected, points, wins, holding, done, out }
+    vipId: null, target: 10, bots: 0, fluff: false, choice: 'random', // choice: the level picked in the lobby
+    level: null, pieces: [], pile: [], gadgets: [], // pile: [{ kind, by }]
     round: 0, fight: 0, // fight counts attempts, so a report from an abandoned one is ignored
-    arena: null, rule: 'none', fighters: [], last: null, ends: 0,
+    fighters: [], last: null, champion: null, ends: 0,
   };
-  let bag = []; // arenas not played yet
+  let pieceIds = 0;
   let host = null; // the TV that runs the fight: the newest one
   let timer = null;
   const later = (ms, fn) => { clearTimeout(timer); game.ends = Date.now() + ms; timer = setTimeout(() => { fn(); broadcast(); }, ms); };
   const graces = new Set();
+  const soon = (ms, fn) => { const t = setTimeout(() => { graces.delete(t); fn(); }, ms); graces.add(t); };
   ctx.onClose(() => { clearTimeout(timer); for (const t of graces) clearTimeout(t); });
 
   const player = (id) => game.players.find((p) => p.id === id);
@@ -49,17 +52,18 @@ function setup(ctx) {
   const here = () => game.players.filter((p) => p.bot || p.connected);
   const ensureVip = () => { if (!player(game.vipId)?.connected) game.vipId = humans().find((p) => p.connected)?.id || null; };
   const freeLook = (from = 0, skip) => { for (let i = 0; i < LOOKS; i++) { const l = (from + i) % LOOKS; if (!game.players.some((p) => p.look === l && p.id !== skip)) return l; } return 0; };
-  const newPlayer = (name, bot) => ({ id: Math.random().toString(36).slice(2, 12), name, bot, look: freeLook(), connected: true, wins: 0, kos: 0, gadgets: [], offer: null, picked: false, out: false });
+  const newPlayer = (name, bot) => ({ id: Math.random().toString(36).slice(2, 12), name, bot, look: freeLook(), connected: true, points: 0, wins: 0, holding: null, done: true, out: false });
 
   const tvView = (socket) => ({
-    phase: game.phase, room: ctx.room, joinUrl: ctx.publicUrl, host: socket === host, vipId: game.vipId, target: game.target, bots: game.bots,
-    round: game.round, fight: game.fight, arena: game.arena, rule: game.rule, fighters: game.fighters, last: game.last, left: Math.max(0, game.ends - Date.now()),
-    players: game.players.map(({ id, name, look, bot, connected, wins, kos, gadgets, offer, picked }) => ({ id, name, look, bot, connected, wins, kos, gadgets, offer, picked })),
+    phase: game.phase, room: ctx.room, joinUrl: ctx.publicUrl, host: socket === host, vipId: game.vipId, target: game.target, bots: game.bots, fluff: game.fluff, choice: game.choice,
+    level: game.level, pieces: game.pieces, pile: game.pile, gadgets: game.gadgets, round: game.round, rounds: ROUNDS, fight: game.fight, fighters: game.fighters,
+    last: game.last, champion: game.champion, left: Math.max(0, game.ends - Date.now()), players: game.players,
   });
   const phoneView = (p) => ({
-    phase: game.phase, isVip: p.id === game.vipId, target: game.target, bots: game.bots, count: game.players.length, round: game.round,
-    fighting: game.fighters.includes(p.id), last: game.last && { winner: game.last.winner, name: player(game.last.winner)?.name || null },
-    me: { id: p.id, name: p.name, look: p.look, wins: p.wins, gadgets: p.gadgets, offer: p.offer, picked: p.picked, out: p.out },
+    phase: game.phase, isVip: p.id === game.vipId, target: game.target, bots: game.bots, fluff: game.fluff, choice: game.choice, round: game.round, gadgets: game.gadgets,
+    pile: game.phase === 'grab' ? game.pile : [], fighting: game.fighters.includes(p.id), champion: player(game.champion)?.name || null, champ: game.champion === p.id,
+    last: game.last && { winner: game.last.winner, name: player(game.last.winner)?.name || null, gain: game.last.gain[p.id] || null, own: game.last.selfTrapped.includes(p.id) },
+    me: { id: p.id, name: p.name, look: p.look, points: p.points, holding: p.holding, done: p.done, out: p.out },
   });
   let queued = false;
   function broadcast() {
@@ -75,82 +79,100 @@ function setup(ctx) {
     });
   }
 
-  // ---------- the draft ----------
-  function offerFor(p, n) {
-    const open = Object.keys(GADGETS).filter((id) => (p.gadgets.find((g) => g.id === id)?.level || 0) < MAX_LEVEL);
-    const mine = shuffle(open.filter((id) => p.gadgets.some((g) => g.id === id)));
-    const fresh = shuffle(open.filter((id) => !p.gadgets.some((g) => g.id === id)));
-    // Once your pockets are full, there's always a level-up on offer if one is left
-    const list = p.gadgets.length >= SLOTS && mine.length ? [mine[0], ...shuffle([...mine.slice(1), ...fresh])] : shuffle([...mine, ...fresh]);
-    return shuffle(list.slice(0, n));
-  }
-  function take(p, id, slot) {
-    const own = p.gadgets.find((g) => g.id === id);
-    if (own) own.level = Math.min(MAX_LEVEL, own.level + 1);
-    else if (p.gadgets.length < SLOTS) p.gadgets.push({ id, level: 1 });
-    else p.gadgets[slot] = { id, level: 1 };
-    p.picked = true;
-  }
-  function autoPick(p) {
-    if (p.picked || !p.offer) return;
-    const id = p.offer.find((o) => p.gadgets.some((g) => g.id === o)) || p.offer[0];
-    if (id) take(p, id, Math.floor(Math.random() * SLOTS)); else p.picked = true;
-  }
+  // ---------- building ----------
   const outsiders = () => game.players.filter((p) => !p.bot && !p.connected);
-  function maybeFight() {
-    if (game.phase === 'draft' && here().every((p) => p.picked)) later(900, startFight);
+  const builders = () => here().filter((p) => !p.done);
+  function startMatch() {
+    for (const p of outsiders()) drop(p);
+    reset();
+    game.level = LEVELS[game.choice] ? game.choice : pick(Object.keys(LEVELS).filter((l) => l !== game.level || Object.keys(LEVELS).length < 2));
+    startGrab();
   }
-  function startDraft() {
+  function startGrab() {
     // Bots don't play on alone after everyone has left
     if (here().length < 2 || !humans().some((p) => p.connected)) return toLobby();
-    game.phase = 'draft';
+    game.phase = 'grab';
     game.round += 1;
-    const firstOut = game.last?.order?.[0];
-    for (const p of game.players) {
-      p.out = false; p.picked = false;
-      // Joined late: catch up with a few random gadgets
-      while (p.gadgets.length < Math.min(SLOTS - 1, game.round - 1)) take(p, pick(Object.keys(GADGETS).filter((id) => !p.gadgets.some((g) => g.id === id))));
-      p.picked = false;
-      p.offer = offerFor(p, p.id === firstOut ? 4 : 3); // first out last round gets an extra choice
-      if (p.bot || !p.offer.length) autoPick(p);
-    }
-    later(timing.draft, startFight);
-    maybeFight();
+    game.gadgets = deal(game.gadgets);
+    game.pile = pile(game.pieces.length, here().length + 2).map((kind) => ({ kind, by: null }));
+    for (const p of game.players) Object.assign(p, { holding: null, done: !(p.bot || p.connected), out: false });
+    const round = game.round;
+    for (const p of here()) if (p.bot) soon(timing.bot * (0.7 + Math.random() * 1.6), () => { if (game.phase === 'grab' && game.round === round) { grabAny(p); broadcast(); } });
+    later(timing.grab, () => { for (const p of builders()) grabAny(p); startPlace(); });
   }
-  function startFight() {
-    if (game.phase !== 'draft') return;
-    for (const p of game.players) { autoPick(p); p.offer = null; }
-    if (here().length < 2) return toLobby();
-    if (!bag.length) bag = shuffle(Object.keys(ARENAS)).sort((a) => (a === game.arena ? -1 : 0)); // popped from the end, so no repeats back to back
-    game.arena = bag.pop();
-    game.rule = game.round >= 3 && Math.random() < 0.5 ? pick(Object.keys(RULES).filter((r) => r !== 'none' && r !== game.rule)) : 'none';
-    clearTimeout(timer);
-    beginFight();
+  const free = () => game.pile.map((item, i) => (item.by ? -1 : i)).filter((i) => i >= 0);
+  function grab(p, i) {
+    game.pile[i].by = p.id;
+    p.holding = game.pile[i].kind;
+    p.done = true;
+    if (!builders().length) later(timing.settle, startPlace);
   }
+  function grabAny(p) { const list = free(); if (!p.done && list.length) grab(p, pick(list)); }
+  function startPlace() {
+    if (game.phase !== 'grab') return;
+    game.phase = 'place';
+    for (const p of game.players) p.done = !p.holding || !(p.bot || p.connected);
+    const round = game.round;
+    for (const p of builders()) if (p.bot) soon(timing.bot * (1 + Math.random() * 2), () => { if (game.phase === 'place' && game.round === round && !p.done) { placeBot(p); broadcast(); } });
+    // The TV drops whatever is still held where its cursor is. If it doesn't, the server finds a spot
+    later(timing.place + timing.late, () => { for (const p of builders()) placeBot(p); beginFight(); });
+    game.ends -= timing.late;
+    if (!builders().length) later(timing.settle, beginFight);
+  }
+  function put(p, spot) {
+    const piece = { kind: p.holding, x: spot.x, y: spot.y, rot: spot.rot };
+    const why = blocked(game.level, game.pieces, piece);
+    if (why) return why;
+    let gone = [];
+    if (ALL[piece.kind].nozzle) {
+      gone = swallowed(game.pieces, piece);
+      game.pieces = game.pieces.filter((q) => !gone.includes(q));
+    } else game.pieces = [...game.pieces, { id: ++pieceIds, ...piece, by: p.id }];
+    p.done = true; p.holding = null;
+    if (host) host.emit('placed', { ...piece, by: p.id, gone });
+    if (!builders().length) later(timing.settle, beginFight);
+    return null;
+  }
+  function placeBot(p) {
+    const any = () => ({ kind: p.holding, x: Math.floor(Math.random() * COLS), y: 1 + Math.floor(Math.random() * (ROWS - 2)), rot: Math.floor(Math.random() * ALL[p.holding].turns) });
+    let best = null;
+    if (ALL[p.holding].nozzle) {
+      for (let i = 0; i < 12; i++) { const s = any(); if (blocked(game.level, game.pieces, s)) continue; const n = swallowed(game.pieces, s).length; if (!best || n > best.n) best = { ...s, n }; }
+    } else best = nearest(game.level, game.pieces, any());
+    if (!best || put(p, best)) { p.done = true; p.holding = null; } // nowhere left to put it
+  }
+
+  // ---------- the fight ----------
   function beginFight() {
+    if (here().length < 2) return toLobby();
+    clearTimeout(timer);
     game.phase = 'fight';
     game.fight += 1;
     game.fighters = here().map((p) => p.id);
-    for (const p of game.players) p.out = !game.fighters.includes(p.id);
+    for (const p of game.players) { p.out = !game.fighters.includes(p.id); p.holding = null; p.done = true; }
   }
-  function endFight({ winner, order, kos }) {
-    const known = (id) => game.fighters.includes(id);
+  function endFight({ winner, order, kos, traps, selfTrapped }) {
+    const known = (id) => game.fighters.includes(id) && !!player(id);
+    const ids = (list) => [...new Set(Array.isArray(list) ? list.filter(known) : [])];
+    const count = (from, id) => Math.max(0, Math.min(game.fighters.length - 1, Math.floor(Number(from?.[id]) || 0)));
     winner = known(winner) ? winner : null;
-    game.last = { winner, order: [...new Set(Array.isArray(order) ? order.filter(known) : [])], kos: {} };
-    for (const id of game.fighters) {
-      const p = player(id);
-      if (!p) continue;
-      const n = Math.max(0, Math.min(MAX_PLAYERS, Math.floor(Number(kos?.[id]) || 0)));
-      p.kos += n; game.last.kos[id] = n;
+    game.last = { winner, order: ids(order), selfTrapped: ids(selfTrapped), gain: {} };
+    for (const id of game.fighters.filter(known)) {
+      const p = player(id), gain = { win: id === winner ? SURVIVE : 0, kos: count(kos, id), traps: count(traps, id) };
+      game.last.gain[id] = gain;
+      p.points += gain.win + gain.kos + gain.traps;
       if (id === winner) p.wins += 1;
     }
-    const won = player(winner)?.wins >= game.target;
+    // Reaching the target isn't enough: you finish by winning a round
+    const done = player(winner)?.points >= game.target;
+    const byScore = [...game.players].sort((a, b) => b.points - a.points || b.wins - a.wins || (b.id === winner) - (a.id === winner));
+    if (done) game.champion = winner; else if (game.round >= ROUNDS) game.champion = byScore[0].id;
     game.phase = 'tally';
-    later(timing.tally, won ? () => { game.phase = 'podium'; } : startDraft);
+    later(timing.tally, game.champion ? () => { game.phase = 'podium'; } : startGrab);
   }
   function reset() {
-    game.round = 0; game.last = null; game.rule = 'none'; bag = [];
-    for (const p of game.players) Object.assign(p, { wins: 0, kos: 0, gadgets: [], offer: null, picked: false, out: false });
+    Object.assign(game, { round: 0, last: null, champion: null, pieces: [], pile: [], fighters: [] });
+    for (const p of game.players) Object.assign(p, { points: 0, wins: 0, holding: null, done: true, out: false });
   }
   function toLobby() {
     clearTimeout(timer);
@@ -213,47 +235,52 @@ function setup(ctx) {
         if (gone.bot) game.bots -= 1;
       }
       const p = newPlayer(name, false);
-      if (game.phase === 'draft') p.picked = true; // plays from the next draft
       p.out = game.phase === 'fight';
       game.players.push(p);
       socket.data.playerId = p.id;
       return { id: p.id };
     });
 
-    // Phone input, many times a second: cleaned up and handed to the TV that runs the fight
+    // Phone input, many times a second: cleaned up and handed to the TV. It moves a bunny in a fight and a
+    // piece while building
     socket.on('in', (d) => {
       const p = me();
-      if (!p || !d || typeof d !== 'object' || game.phase !== 'fight' || !host) return;
+      if (!p || !d || typeof d !== 'object' || !['place', 'fight'].includes(game.phase) || !host) return;
       host.emit('in', { id: p.id, x: num(d.x), y: num(d.y), jump: !!d.jump, g: [0, 1, 2].map((i) => !!(Array.isArray(d.g) && d.g[i])) });
     });
 
-    on('pick', ({ id, slot }) => {
+    on('grab', ({ i }) => {
       const p = me();
-      if (!p || game.phase !== 'draft' || p.picked || !p.offer) return { error: 'Not now' };
-      if (!p.offer.includes(id)) return { error: 'That gadget isn’t on offer' };
-      const full = p.gadgets.length >= SLOTS && !p.gadgets.some((g) => g.id === id);
-      if (full && ![0, 1, 2].includes(slot)) return { error: 'Choose a gadget to swap out', needSlot: true };
-      take(p, id, slot);
-      maybeFight();
+      if (!p || game.phase !== 'grab' || p.done) return { error: 'Not now' };
+      if (!Number.isInteger(i) || !game.pile[i]) return { error: 'That isn’t in the pile' };
+      if (game.pile[i].by) return { error: 'Someone beat you to it' };
+      grab(p, i);
+    });
+    // The cursors live on the TV, so the TV says where each player let go
+    on('tv:place', ({ id, x, y, rot }) => {
+      const p = player(id);
+      if (socket !== host || game.phase !== 'place' || !p || p.done || !p.holding) return { error: 'Not now' };
+      const why = put(p, { x, y, rot });
+      if (why) return { error: why };
     });
     on('look', () => {
       const p = me();
       if (!p || game.phase !== 'lobby') return { error: 'Change your look in the lobby' };
       p.look = freeLook(p.look + 1, p.id);
     });
-    on('settings', ({ target, bots }) => {
+    on('settings', ({ target, bots, fluff, level }) => {
       if (!isVip()) return { error: 'Only the VIP can change that' };
       if (game.phase !== 'lobby') return { error: 'Change that in the lobby' };
       if (TARGETS.includes(target)) game.target = target;
+      if (typeof fluff === 'boolean') game.fluff = fluff;
+      if (level === 'random' || Object.keys(LEVELS).includes(level)) game.choice = level;
       if (Number.isInteger(bots)) { game.bots = Math.max(0, Math.min(MAX_PLAYERS - humans().length, bots)); syncBots(); }
     });
     on('start', () => {
       if (!isVip()) return { error: 'Only the VIP can start' };
       if (game.phase !== 'lobby' && game.phase !== 'podium') return { error: 'Already playing' };
       if (here().length < 2) return { error: 'Need two bunnies. Add a bot?' };
-      for (const p of outsiders()) drop(p);
-      reset();
-      startDraft();
+      startMatch();
     });
     on('lobby', () => {
       if (!isVip()) return { error: 'Only the VIP can do that' };
@@ -275,7 +302,11 @@ function setup(ctx) {
         const t = setTimeout(() => { graces.delete(t); if (game.phase === 'lobby' && !p.connected && player(p.id) === p) { drop(p); broadcast(); } }, timing.grace);
         graces.add(t);
       }
-      maybeFight();
+      if (!p.done) {
+        // Whoever leaves mid-build gives up their piece, so nobody waits for them
+        p.done = true; p.holding = null;
+        if (!builders().length && here().length) later(timing.settle, game.phase === 'grab' ? startPlace : beginFight);
+      }
       broadcast();
     });
   });

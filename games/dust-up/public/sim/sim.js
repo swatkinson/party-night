@@ -1,27 +1,28 @@
 // Dust-Up's fight: physics, knock-outs and bots, with no drawing and no network. The TV page runs it
 // (controllers plugged into the TV then have no network lag) and the tests run it in Node.
 //
-// const sim = createSim({ arena, rule, fighters: [{ id, look, gadgets: [{ id, level }], bot }], rng });
+// const sim = createSim({ level, pieces, fluff, gadgets: [id, id, id], fighters: [{ id, look, bot }], rng });
 // sim.input(id, { x, y, ax, ay, jump, g: [bool, bool, bool] }); sim.step(dt); sim.events (drain it); sim.result
 //
-// For gadgets: shoot(p, shot), stick(p, dir, prop), blast(x, y, r, opts), ko(q, byId, how), push(thing, vx, vy),
-// split(plat, x, y), others(p, range), guarded(q), toLocal(plat, x, y), toWorld(plat, local), fx(name, x, y, data), rng()
+// For gadgets and pieces: shoot(p or null, shot), stick(p, dir, prop), blast(x, y, r, opts), ko(q, byId, how, trap),
+// push(q, vx, vy, byId), tag(q, byId, trap) (credits a fall soon after), split(plat, x, y), others(p, range),
+// near(x, y, r), guarded(q), toLocal(plat, x, y), toWorld(plat, local), fx(name, x, y, data), rng()
 (function (root, factory) {
-  if (typeof module === 'object' && module.exports) module.exports = factory(require('./gadgets.js'), require('./arenas.js'));
-  else root.DU_SIM = factory(root.DU_GADGETS, root.DU_ARENAS);
-})(typeof self !== 'undefined' ? self : this, (GADGETS, { ARENAS, RULES }) => {
+  if (typeof module === 'object' && module.exports) module.exports = factory(require('./gadgets.js'), require('./levels.js'), require('./pieces.js'));
+  else root.DU_SIM = factory(root.DU_GADGETS, root.DU_LEVELS, root.DU_PIECES);
+})(typeof self !== 'undefined' ? self : this, ({ GADGETS }, LEVELS, { CELL, PIECES, parts }) => {
   const W = 1600, H = 900;
-  const C = { R: 24, GRAV: 1900, RUN: 430, ACC: 4200, AIR: 2500, JUMP: 760, HOP: 640, FALL: 1150, LAUNCH: 1800, READY: 1.6, VACUUM_AT: 38, VACUUM_Y: 985, SETTLE: 1 };
+  const C = { R: 24, GRAV: 1900, RUN: 430, ACC: 4200, AIR: 2500, JUMP: 760, HOP: 640, FALL: 1150, LAUNCH: 1800, READY: 1.6, VACUUM_AT: 38, VACUUM_Y: 985, SETTLE: 1, TRAPS_AT: 1.5, TAG: 2.5 };
   const STEP = 1 / 120;
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
-  function createSim({ arena, rule = 'none', fighters, rng = Math.random }) {
-    const A = ARENAS[arena], rules = RULES[rule] || RULES.none;
-    const R = C.R * (rules.size || 1);
-    const grav = C.GRAV * (A.grav || 1) * (rules.grav || 1);
+  function createSim({ level, pieces = [], fluff = false, gadgets = [], fighters = [], rng = Math.random }) {
+    const A = LEVELS[level];
+    const R = C.R;
+    const grav = C.GRAV * (A.grav || 1);
     let ids = 0;
-    const S = { t: 0, clock: 0, arena, rule, plats: [], players: [], shots: [], props: [], events: [], vacuum: C.VACUUM_Y, order: [], result: null, over: 0, rng, W, H, R };
-    S.vacuumAt = C.VACUUM_AT * (rules.vacuum || 1);
+    const S = { t: 0, clock: 0, level, gadgets, plats: [], players: [], shots: [], props: [], events: [], vacuum: C.VACUUM_Y, order: [], credit: { kos: {}, traps: {} }, selfTrapped: [], result: null, over: 0, rng, W, H, R };
+    S.vacuumAt = C.VACUUM_AT;
 
     // ---------- platforms ----------
     function addPlat(d) {
@@ -30,11 +31,13 @@
         ox: 0, oy: 0, oa: 0, // how far knocks have moved it from where it wants to be
         base: { x: d.x, y: d.y, a: d.a || 0 }, move: d.move, spin: d.spin, swing: d.swing, lift: 0,
         hp: Math.ceil(d.w / 90) + 1, max: Math.ceil(d.w / 90) + 1, mass: (d.w * d.h) / 5000 + 1, seed: d.seed ?? rng(), from: d.from,
+        fixed: !!d.fixed, piece: d.piece, pieceId: d.pieceId, by: d.by,
       };
       S.plats.push(pl);
       return pl;
     }
-    for (const d of A.plats) addPlat(d);
+    A.base.forEach((b, i) => addPlat({ k: b.k, x: (b.x + b.w / 2) * CELL, y: b.y * CELL + 22, w: b.w * CELL, h: 44, fixed: true, seed: (i * 0.37 + 0.13) % 1 }));
+    for (const piece of pieces) parts(piece).forEach((d) => addPlat({ ...d, seed: (piece.id * 0.618) % 1 }));
 
     function target(pl) {
       let { x, y, a } = pl.base;
@@ -45,6 +48,7 @@
       return { x, y, a };
     }
     function movePlat(pl, dt) {
+      if (pl.fixed) return;
       if (pl.lift > 0) { pl.lift -= dt; pl.base.y -= 95 * dt; if (pl.lift <= 0) fx('pop', pl.x, pl.y); }
       // The resting place slides over. If it jumped, the platform would hit whoever stands on it at a huge speed
       const slide = Math.min(1, 4 * dt), sx = (pl.dx || 0) * slide, sy = (pl.dy || 0) * slide;
@@ -65,12 +69,14 @@
     }
     // An impulse at a point: shoves, turns, and moves its resting place a little for good
     function shove(pl, ix, iy, x = pl.x, y = pl.y) {
-      const k = (rules.loose || 1) / pl.mass;
+      if (pl.fixed) return;
+      const k = 1 / pl.mass;
       pl.kx = (pl.kx || 0) + ix * k; pl.ky = (pl.ky || 0) + iy * k;
       pl.ka = clamp((pl.ka || 0) + (((x - pl.x) * iy - (y - pl.y) * ix) * k) / (pl.w * pl.w * 0.35), -6, 6);
       pl.dx = (pl.dx || 0) + ix * k * 0.1; pl.dy = (pl.dy || 0) + iy * k * 0.1;
     }
     function hurt(pl, n) {
+      if (pl.fixed) return;
       pl.hp -= n;
       if (pl.hp <= 0 && S.plats.includes(pl)) { S.plats.splice(S.plats.indexOf(pl), 1); S.props = S.props.filter((q) => q.plat !== pl); fx('crumble', pl.x, pl.y, { w: pl.w, h: pl.h, a: pl.a, k: pl.k }); }
     }
@@ -94,12 +100,14 @@
       const cut = toLocal(pl, x, y).x, hw = pl.w / 2;
       const left = cut + hw, right = hw - cut;
       fx('snip', x, y);
-      if (left < 45 || right < 45) { hurt(pl, 1); return null; }
+      if (pl.fixed) return null;
+      // Only things with length can be halved; a turret or a trap just takes the hit
+      if (left < 45 || right < 45 || (pl.piece && PIECES[pl.piece].act)) { hurt(pl, 1); return null; }
       S.plats.splice(S.plats.indexOf(pl), 1);
       const t = target(pl);
       const halves = [[left - 5, (-hw + cut) / 2, -1], [right - 5, (cut + hw) / 2, 1]].map(([w, lx, side]) => {
         const at = toWorld(pl, { x: lx, y: 0 });
-        const q = addPlat({ k: pl.k, x: at.x, y: at.y, w, h: pl.h, a: pl.a, move: pl.move, seed: pl.seed, from: pl.id });
+        const q = addPlat({ k: pl.k, x: at.x, y: at.y, w, h: pl.h, a: pl.a, move: pl.move, seed: pl.seed, from: pl.id, piece: pl.piece, by: pl.by });
         // Keep gliding from where it was cut; spinning and swinging halves settle down
         q.base = { x: at.x - (pl.move ? t.x - pl.base.x : 0), y: at.y - (pl.move ? t.y - pl.base.y : 0), a: pl.spin ? pl.a : pl.base.a };
         q.oa = q.a - q.base.a; q.lift = pl.lift; q.liftAt = { x: 0, y: -pl.h / 2 };
@@ -118,20 +126,26 @@
     // ---------- what gadgets use ----------
     const fx = (name, x, y, data) => { S.events.push({ name, x, y, ...data }); };
     const guarded = (p) => p.marble > 0 || p.shield > 0 || p.safe > 0;
-    function push(p, vx, vy) { p.vx += vx; p.vy += vy; p.ground = null; }
-    function ko(p, by, how) {
+    function push(p, vx, vy, by) { p.vx += vx; p.vy += vy; p.ground = null; if (by) tag(p, by); }
+    // Whoever last shoved a bunny (or whose piece did) gets the credit if it falls soon after
+    function tag(p, by, trap = false) { if (by) p.tagged = { by, trap, t: S.clock }; }
+    function ko(p, by, how, trap = false) {
       if (p.out || S.t < C.READY) return false;
       if (guarded(p) && how !== 'vacuumed') { fx('block', p.x, p.y); return false; }
+      if (p.fluff && how !== 'vacuumed') { p.fluff = false; p.safe = 0.9; p.trap = 0; fx('fluff', p.x, p.y, { id: p.id }); return false; }
+      if (how === 'vacuumed' && p.tagged && S.clock - p.tagged.t < C.TAG) { by = p.tagged.by; trap = p.tagged.trap; }
       p.out = true; p.pilot = null;
       S.order.push(p.id);
-      const byPlayer = by && by !== p.id ? S.players.find((q) => q.id === by) : null;
-      if (byPlayer) byPlayer.kos += 1;
-      fx('ko', p.x, p.y, { id: p.id, by: byPlayer?.id || null, how });
+      const own = trap && by === p.id;
+      if (own) S.selfTrapped.push(p.id);
+      else if (by && by !== p.id) S.credit[trap ? 'traps' : 'kos'][by] = (S.credit[trap ? 'traps' : 'kos'][by] || 0) + 1;
+      fx('ko', p.x, p.y, { id: p.id, by: by && by !== p.id ? by : null, how, trap, own });
       return true;
     }
     const others = (p, range) => S.players.filter((q) => q !== p && !q.out && Math.hypot(q.x - p.x, q.y - p.y) <= range + R);
+    const near = (x, y, r) => S.players.filter((q) => !q.out && Math.hypot(q.x - x, q.y - y) < r + R);
     function shoot(p, s) {
-      const shot = { id: ++ids, owner: p.id, t: 0, a: 0, spin: 0, grav: 0, bounce: 0, ...s, safe: s.safe ?? 0.12 };
+      const shot = { id: ++ids, owner: p ? p.id : null, t: 0, a: 0, spin: 0, grav: 0, bounce: 0, ...s, safe: s.safe ?? 0.12 };
       S.shots.push(shot);
       fx('shoot', shot.x, shot.y, { kind: shot.kind });
       return shot;
@@ -150,7 +164,7 @@
         if (p.out) continue;
         const dx = p.x - x, dy = p.y - y, d = Math.hypot(dx, dy) || 1;
         if (d < r + R * 0.6) ko(p, owner, how);
-        else if (d < r * 2) push(p, (dx / d) * 520 * (1 - d / (r * 2)) * 2, (dy / d) * 520 * (1 - d / (r * 2)) * 2);
+        else if (d < r * 2) push(p, (dx / d) * 520 * (1 - d / (r * 2)) * 2, (dy / d) * 520 * (1 - d / (r * 2)) * 2, owner);
       }
       for (const pl of [...S.plats]) {
         const h = hit(pl, x, y, r);
@@ -162,15 +176,12 @@
       for (const s of S.shots) { const d = Math.hypot(s.x - x, s.y - y); if (d > 0 && d < r * 1.4 && !s.dead) { s.vx += ((s.x - x) / d) * 420; s.vy += ((s.y - y) / d) * 420; } }
       S.props = S.props.filter((q) => { if (Math.hypot(q.x - x, q.y - y) > r) return true; fx('puff', q.x, q.y); return false; });
     }
-    const api = Object.assign(S, { shoot, stick, blast, ko, push, split, others, guarded, toLocal, toWorld, fx, shove });
+    const api = Object.assign(S, { shoot, stick, blast, ko, push, tag, split, others, near, guarded, toLocal, toWorld, fx, shove });
 
     // ---------- bunnies ----------
     function spawns(n) {
-      const spots = [];
-      for (const pl of S.plats) {
-        if (pl.spin) continue;
-        for (let x = -pl.w / 2 + 34; x <= pl.w / 2 - 34; x += 12) { const at = toWorld(pl, { x, y: -pl.h / 2 - R - 4 }); spots.push(at); }
-      }
+      if (!n) return [];
+      const spots = A.spawns.map(([x, y]) => ({ x: (x + 0.5) * CELL, y: (y + 1) * CELL - R - 4 }));
       const picked = [spots[Math.floor(rng() * spots.length)]];
       while (picked.length < n) {
         let best = null, far = -1;
@@ -181,17 +192,16 @@
     }
     const at = spawns(fighters.length);
     fighters.forEach((f, i) => S.players.push({
-      id: f.id, look: f.look, bot: !!f.bot, gadgets: (f.gadgets || []).slice(0, 3), x: at[i].x, y: at[i].y, vx: 0, vy: 0, face: at[i].x < W / 2 ? 1 : -1,
+      id: f.id, look: f.look, bot: !!f.bot, fluff: !!fluff, tagged: null, x: at[i].x, y: at[i].y, vx: 0, vy: 0, face: at[i].x < W / 2 ? 1 : -1,
       aim: { x: 1, y: 0 }, in: { x: 0, y: 0, ax: 0, ay: 0, jump: false, g: [] }, was: { jump: false, g: [] }, buffer: 0, coyote: 0, jumps: 1, ground: null,
-      cd: [0, 0, 0], cdMax: [1, 1, 1], shield: 0, marble: 0, trap: 0, stun: 0, lift: 0, safe: 0, dry: null, charge: null, reel: null, iron: null, pilot: null, out: false, kos: 0, think: rng() * 0.2,
+      cd: [0, 0, 0], cdMax: [1, 1, 1], shield: 0, marble: 0, trap: 0, stun: 0, lift: 0, safe: 0, dry: null, charge: null, reel: null, iron: null, pilot: null, out: false, think: rng() * 0.2,
     }));
 
     function use(p, i) {
-      const g = p.gadgets[i];
-      if (!g || p.cd[i] > 0 || p.stun > 0 || p.trap > 0) return;
-      const def = GADGETS[g.id];
-      if (!def || def.use(api, p, { ...p.aim }, g.level) === false) return;
-      p.cd[i] = p.cdMax[i] = def.cd * (rules.cd || 1);
+      const def = GADGETS[S.gadgets[i]];
+      if (!def || p.cd[i] > 0 || p.stun > 0 || p.trap > 0) return;
+      if (def.use(api, p, { ...p.aim }) === false) return;
+      p.cd[i] = p.cdMax[i] = def.cd;
     }
 
     function stepPlayer(p, dt) {
@@ -210,7 +220,7 @@
       const drive = busy || p.pilot || p.iron ? 0 : clamp(inp.x, -1, 1);
       const carry = p.ground ? velAt(p.ground, p.x, p.y + R) : { x: 0, y: 0 };
       const speed = (p.marble ? 640 : C.RUN);
-      const grip = p.ground ? C.ACC * (rules.grip || 1) * (p.marble ? 0.5 : 1) : C.AIR * (drive ? 1 : 0.25);
+      const grip = p.ground ? C.ACC * (p.marble ? 0.5 : 1) : C.AIR * (drive ? 1 : 0.25);
       if (!p.reel && p.stun <= 0 && p.trap <= 0) {
         const want = carry.x + drive * speed;
         // In the air, never brake someone who was thrown faster than they can run
@@ -248,7 +258,7 @@
         d.t -= dt; d.x = p.aim.x; d.y = p.aim.y;
         p.vx -= d.x * 1500 * dt; p.vy -= d.y * 3300 * dt;
         const inCone = (o) => { const dx = o.x - p.x, dy = o.y - p.y, l = Math.hypot(dx, dy); return l < 340 && l > 1 && (dx * d.x + dy * d.y) / l > 0.82 ? 1 - l / 480 : 0; };
-        for (const q of S.players) if (q !== p && !q.out && !(q.shield > 0)) { const k = inCone(q); if (k) { q.vx += d.x * 6800 * k * dt; q.vy += (d.y * 6800 - 1500) * k * dt; q.stun = Math.max(q.stun, 0.05); } }
+        for (const q of S.players) if (q !== p && !q.out && !(q.shield > 0)) { const k = inCone(q); if (k) { q.vx += d.x * 6800 * k * dt; q.vy += (d.y * 6800 - 1500) * k * dt; q.stun = Math.max(q.stun, 0.05); tag(q, p.id); } }
         for (const s of S.shots) { const k = inCone(s); if (k && s.owner !== p.id) { s.vx += d.x * 5200 * k * dt; s.vy += d.y * 5200 * k * dt; } }
         for (const pl of S.plats) { if (pl === p.ground) continue; const h = hit(pl, p.x + d.x * 150, p.y + d.y * 150, 60); if (h) shove(pl, d.x * 2600 * dt, d.y * 2600 * dt, p.x + d.x * 150, p.y + d.y * 150); }
         if (d.t <= 0) p.dry = null;
@@ -312,7 +322,7 @@
         const lead = rng() * 0.25;
         const ax = foe.x + foe.vx * lead - p.x, ay = foe.y - p.y + (rng() - 0.5) * 60, l = Math.hypot(ax, ay) || 1;
         inp.ax = ax / l; inp.ay = ay / l;
-        const i = p.gadgets.findIndex((g, n) => p.cd[n] <= 0 && d < GADGETS[g.id].bot && rng() < 0.22);
+        const i = S.gadgets.findIndex((g, n) => p.cd[n] <= 0 && d < GADGETS[g].bot && rng() < 0.16);
         if (i >= 0) inp.g[i] = true;
       }
       p.in = inp;
@@ -373,6 +383,10 @@
       if (S.t < C.READY) return;
       S.clock += dt;
       for (const pl of [...S.plats]) { movePlat(pl, dt); if (pl.y < -160 || pl.y > S.vacuum + 80) hurt(pl, 99); }
+      for (const pl of [...S.plats]) {
+        const def = pl.piece && PIECES[pl.piece];
+        if (def?.act && S.plats.includes(pl) && (!def.trap || S.clock > C.TRAPS_AT)) def.act(api, pl, dt, turn(pl, { x: 0, y: -1 }));
+      }
       const live = S.players.filter((p) => !p.out);
       for (const p of live) { if (p.bot) stepBot(p, dt); if (!p.out) stepPlayer(p, dt); }
       // Bunnies bump each other; a marble does worse
@@ -401,7 +415,7 @@
       if (left.length <= 1 && !S.result) {
         S.over += dt;
         // A moment to see whether the last bunny survives what's already in the air
-        if (S.over > C.SETTLE || !left.length) S.result = { winner: left[0]?.id || null, order: [...S.order], kos: Object.fromEntries(S.players.map((p) => [p.id, p.kos])) };
+        if (S.over > C.SETTLE || !left.length) S.result = { winner: left[0]?.id || null, order: [...S.order], kos: S.credit.kos, traps: S.credit.traps, selfTrapped: S.selfTrapped };
       }
     }
     S.step = (dt) => { acc = Math.min(acc + dt, 0.1); while (acc >= STEP) { acc -= STEP; if (!S.result) tick(STEP); } };

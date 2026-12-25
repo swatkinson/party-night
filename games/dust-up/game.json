@@ -1,8 +1,8 @@
 {
   "title": "Dust-Up",
   "by": "Spencer",
-  "tagline": "Dust bunnies brawl with household junk. Last one out of the vacuum wins.",
-  "description": "A fast platform brawl for controllers and phones. One hit knocks you out. Draft a new gadget between rounds, from exploding popcorn to scissors that cut the floor in half, level up your favourites, and don't fall: the vacuum is hungry.",
+  "tagline": "Build a deathtrap out of household junk, then brawl in it. Last dust bunny wins.",
+  "description": "A platform brawl for controllers and phones, in a level you build as you go. Every round, everyone grabs a piece of junk and puts it wherever it hurts most: mousetraps, toaster turrets, desk fans. Then you fight in it. One hit knocks you out, and the vacuum below is hungry.",
   "players": [1, 8],
   "minutes": 12,
   "accent": "#F2A65A",

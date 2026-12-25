@@ -11,7 +11,6 @@ window.DU_SPRITES = (() => {
     umbrella: '<path d="M32 30v22c0 7 10 7 10 0"/><path fill="#8d6cc9" d="M6 32C8 4 56 4 58 32c-5-5-12-5-17 0-5-5-13-5-18 0-5-5-12-5-17 0z"/><path d="M23 32c1-12 5-18 9-21 4 3 8 9 9 21"/>',
     spring: '<path fill="#8a5a44" d="M8 52h48v7H8z"/><path d="M16 50c0-7 32-5 32-12s-32-4-32-11 32-4 32-10" stroke-width="8"/><path d="M16 50c0-7 32-5 32-12s-32-4-32-11 32-4 32-10" stroke="#c9d3dc" stroke-width="4"/><path fill="#e8574b" d="M12 8h40v8H12z"/>',
     static: '<path fill="#ffd84d" d="M36 4 14 36h14l-6 24 28-34H35l9-22z"/>',
-    toaster: '<path fill="#c98a4b" d="M18 24V10c0-5 28-5 28 0v14z"/><path fill="#c9d3dc" d="M8 30c0-8 48-8 48 0v24H8z"/><path d="M16 24h32M14 58v-4M50 58v-4"/><circle cx="20" cy="42" r="4" fill="#e8574b"/><path d="M34 38h14M34 45h14"/>',
     balloon: '<path d="M32 46c-6 6 6 8 0 15"/><path fill="#e8574b" d="M32 4c26 0 20 34 0 42C12 38 6 4 32 4z"/><path fill="#e8574b" d="m28 50 4-5 4 5z"/><path d="M22 14c-4 3-5 8-4 12" stroke="#ffd9d0"/>',
     marble: '<circle cx="32" cy="32" r="25" fill="#7cc7e8"/><path fill="#e8574b" stroke="none" d="M16 42c4-22 26-4 32-24 6 24-20 14-32 24z"/><path fill="#ffd84d" stroke="none" d="M20 48c8-12 24-4 30-18 0 16-16 14-30 18z"/><path d="M17 24c2-5 6-8 11-9" stroke="#fff"/>',
     plane: '<path fill="#fdf6e8" d="M4 14 60 32 4 50l8-18z"/><path fill="#d9cfe8" d="M12 32h48L4 50z"/><path d="M12 32h48"/>',
@@ -21,6 +20,7 @@ window.DU_SPRITES = (() => {
     // thrown things
     kernel: '<path fill="#f2b632" d="M32 8c16 8 22 40 0 48-22-8-16-40 0-48z"/><path fill="#fff3d6" stroke="none" d="M32 40c9 0 9 13 0 14-9-1-9-14 0-14z"/>',
     toast: '<path fill="#c98a4b" d="M12 24C4 8 60 8 52 24v32H12z"/><path fill="#5b3a2c" stroke="none" d="M19 26c-3-9 29-9 26 0v23H19z"/>',
+    nozzle: '<path d="M44 6c14 2 14 18 2 20L34 32" stroke-width="13"/><path d="M44 6c14 2 14 18 2 20L34 32" stroke="#8a8fa3" stroke-width="7"/><path fill="#c23b3b" d="M26 26h16l14 24H10z"/><path fill="#1a0f1f" d="M8 50h50v8H8z"/><path d="M16 58v4M26 58v4M36 58v4M46 58v4" stroke="#e9d9c0"/>',
     hook: '<circle cx="32" cy="32" r="16" stroke-width="12"/><circle cx="32" cy="32" r="16" stroke="#f2a65a" stroke-width="6"/>',
   };
   const out = {};
