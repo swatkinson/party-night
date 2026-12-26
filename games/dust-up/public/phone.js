@@ -3,7 +3,7 @@
 (() => {
   const app = document.getElementById('app');
   const esc = (t) => String(t ?? '').replace(/[&<>"']/g, (c) => '&#' + c.charCodeAt(0) + ';');
-  const { GADGETS: G } = window.DU_GADGETS, P = window.DU_PIECES, LEVELS = window.DU_LEVELS, SPR = window.DU_SPRITES, ART = window.DU_ART;
+  const { GADGETS: G } = window.DU_GADGETS, P = window.DU_PIECES, LEVELS = window.DU_LEVELS, SPR = window.DU_SPRITES, { SKILLS } = window.DU_BOTS, ART = window.DU_ART;
   const KEY = 'dust-up-player';
   const socket = PARTY.socket();
   let myId = null, state = null, key = '', error = '';
@@ -51,7 +51,7 @@
   addEventListener('contextmenu', (e) => e.preventDefault());
 
   // ---------- screens ----------
-  const bunny = () => { const c = app.querySelector('canvas'); if (c) ART.bunny(c.getContext('2d'), 200, 240, 76, { look: state.me.look, t: 1, aim: { x: 0.3, y: 0 } }); };
+  const bunny = (mood) => { const c = app.querySelector('canvas'); if (c) ART.bunny(c.getContext('2d'), 200, 240, 76, { look: state.me.look, t: 1, aim: { x: 0.3, y: 0 }, mood }); };
   const gadgets = (s) => s.gadgets.map((id) => `<div class="row"><img src="${SPR[id]}" width="56" alt=""><div><b>${esc(G[id].name)}</b><br>${esc(G[id].blurb)}</div></div>`).join('');
   const gained = (n) => (n && n.win + n.kos + n.traps ? `<p>+${n.win + n.kos + n.traps} this round</p>` : '');
   function render() {
@@ -71,11 +71,12 @@
     if (s.phase === 'lobby') {
       app.innerHTML = `<div class="me"><canvas width="400" height="370"></canvas></div><h2 style="text-align:center">${esc(me.name)}</h2><button id="look">Change fur</button>
         ${s.isVip ? `<div class="row"><span>First to</span>${[5, 10, 15].map((n) => `<button data-t="${n}" class="${n === s.target ? 'on' : ''}">${n}</button>`).join('')}</div>
-        <div class="row"><span>Bots: ${s.bots}</span><button id="less">−</button><button id="more">+</button></div>
+        <div class="row"><span>Bots: ${s.bots}</span><button id="less">−</button><button id="more">+</button>${s.bots ? `<button id="skill">${esc(SKILLS[s.skill].name)}</button>` : ''}</div>
         <div class="row"><button id="level">Level: ${s.choice === 'random' ? 'Surprise me' : esc(LEVELS[s.choice].name)}</button><button id="fluff" class="${s.fluff ? 'on' : ''}">Extra Fluff: ${s.fluff ? 'On' : 'Off'}</button></div><button class="main" id="go">Everyone's in, start</button>` : '<p>The ★ VIP starts the game. Look at the TV.</p>'}${err}`;
       bunny();
       const L = ['random', ...Object.keys(LEVELS)];
       on('level', () => send('settings', { level: L[(L.indexOf(s.choice) + 1) % L.length] })); on('fluff', () => send('settings', { fluff: !s.fluff }));
+      const K = Object.keys(SKILLS); on('skill', () => send('settings', { skill: K[(K.indexOf(s.skill) + 1) % K.length] }));
       on('look', () => send('look')); on('go', () => send('start')); on('less', () => send('settings', { bots: Math.max(0, s.bots - 1) })); on('more', () => send('settings', { bots: s.bots + 1 }));
       for (const b of app.querySelectorAll('[data-t]')) b.onclick = () => send('settings', { target: +b.dataset.t });
     } else if (s.phase === 'grab') {
@@ -96,8 +97,8 @@
     } else if (s.phase === 'tally') {
       app.innerHTML = `<div style="margin:auto;text-align:center"><h1>${s.last?.winner === me.id ? 'You survived!' : s.last?.name ? esc(s.last.name) + ' survived' : 'Nobody survived'}</h1><h2>${me.points} of ${s.target} points</h2>${gained(s.last?.gain)}${s.last?.own ? '<p>Your own trap got you. Embarrassing.</p>' : ''}</div>`;
     } else {
-      app.innerHTML = `<div class="me" style="margin:auto"><canvas width="400" height="370"></canvas><h1 style="text-align:center">${s.champ ? 'You win!' : esc(s.champion || 'Nobody') + ' wins'}</h1></div>${s.isVip ? '<button class="main" id="go">Play again</button><button id="lob">Back to lobby</button>' : ''}${PARTY.backButton()}${err}`;
-      bunny(); on('go', () => send('start')); on('lob', () => send('lobby'));
+      app.innerHTML = `<div class="me" style="margin:auto"><canvas width="400" height="370"></canvas><h1 style="text-align:center">${s.champ ? 'You win!' : esc(s.champion || 'Nobody') + ' wins'}</h1>${s.award ? `<div class="prize"><b>${esc(s.award.title)}</b>${esc(s.award.why)}</div>` : ''}</div>${s.isVip ? '<button class="main" id="go">Play again</button><button id="lob">Back to lobby</button>' : ''}${PARTY.backButton()}${err}`;
+      bunny(s.champ ? 'happy' : ''); on('go', () => send('start')); on('lob', () => send('lobby'));
     }
   }
   render();

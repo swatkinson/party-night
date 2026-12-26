@@ -163,6 +163,36 @@
     return null;
   }
 
+  // Where a sneaky bot would put it: traps next to where people walk, somewhere to stand where there's a gap,
+  // a nozzle over the most junk. Looks at `tries` random spots and takes the best; null if nothing fits
+  function cunning(level, placed, kind, rng = Math.random, tries = 40) {
+    const def = ALL[kind], { cols, rows } = dims(level), walk = new Set();
+    for (const b of LEVELS[level].base) if (!b.up) for (let i = 0; i < b.w; i++) walk.add(`${b.x + i},${b.y - 1}`);
+    for (const p of placed) if (!PIECES[p.kind].trap && !(p.rot % 2)) { const s = size(p.kind, p.rot); for (let i = 0; i < s.w; i++) walk.add(`${p.x + i},${p.y - 1}`); }
+    const steps = [...walk].map((c) => c.split(',').map(Number));
+    let best = null, top = -Infinity;
+    for (let i = 0; i < tries; i++) {
+      let spot = { kind, x: Math.floor(rng() * cols), y: 1 + Math.floor(rng() * (rows - 2)), rot: Math.floor(rng() * def.turns) };
+      if (def.trap && i % 2 && steps.length) { const [x, y] = steps[Math.floor(rng() * steps.length)]; spot = { kind, x: x - (def.w >> 1), y: y - (def.h >> 1), rot: 0 }; }
+      if (blocked(level, placed, spot)) continue;
+      const s = size(kind, spot.rot), cx = spot.x + s.w / 2, cy = spot.y + s.h / 2;
+      let score = rng() * 2;
+      if (def.nozzle) score += swallowed(placed, spot).length * 3;
+      else if (def.trap || kind === 'fan' || kind === 'bubbler') {
+        const a = (spot.rot * Math.PI) / 2, ux = Math.sin(a), uy = -Math.cos(a), reach = { turret: 6, fan: 5, bubbler: 4, candle: 2 }[kind] || 0;
+        score += Math.max(...steps.map(([x, y]) => (Math.hypot(x + 0.5 - cx, y + 0.5 - cy) < 1.7 ? 4 : 0)), 0);
+        // Pointed at people: how many places to stand it covers
+        for (let d = 1; d <= reach; d++) if (walk.has(`${Math.floor(cx + ux * d)},${Math.floor(cy + uy * d)}`)) score += 1;
+      } else {
+        const gap = Math.min(...steps.map(([x, y]) => Math.hypot(x + 0.5 - cx, (y + 1.5 - cy) * 1.3)));
+        score += gap > 1.8 && gap < 5 ? 4 : 0;
+        if (spot.rot % 2) score -= 2;
+      }
+      if (score > top) { top = score; best = spot; }
+    }
+    return best || (def.nozzle ? null : nearest(level, placed, { kind, x: cols >> 1, y: rows >> 1, rot: 0 }));
+  }
+
   // ---------- the junk pile ----------
   const FULL = 56; // from here on the pile is all nozzles
   function nozzleCount(pieces, items, rng) {
@@ -190,5 +220,5 @@
     return list;
   }
 
-  return { CELL, dims, FULL, PIECES, NOZZLES, ALL, size, cells, centre, parts, reserved, blocked, swallowed, nearest, pile };
+  return { CELL, dims, FULL, PIECES, NOZZLES, ALL, size, cells, centre, parts, reserved, blocked, swallowed, nearest, cunning, pile };
 });

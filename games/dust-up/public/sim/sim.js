@@ -1,26 +1,27 @@
 // Dust-Up's fight: physics, knock-outs and bots, with no drawing and no network. The TV page runs it
 // (controllers plugged into the TV then have no network lag) and the tests run it in Node.
 //
-// const sim = createSim({ level, pieces, fluff, gadgets: [id, id, id], fighters: [{ id, look, bot }], rng });
-// sim.input(id, { x, y, ax, ay, jump, g: [bool, bool, bool] }); sim.step(dt); sim.events (drain it); sim.result
+// const sim = createSim({ level, pieces, fluff, gadgets: [id, id, id], skill, fighters: [{ id, look, bot }], rng });
+// sim.input(id, { x, y, ax, ay, jump, g: [bool, bool, bool] }); sim.step(dt, slow); sim.events (drain it); sim.result
+// skill is how good the bots are (bots.js). slow (0 to 1) is for slow motion: it takes smaller steps, so it stays smooth
 //
 // For gadgets and pieces: shoot(p or null, shot), stick(p, dir, prop), blast(x, y, r, opts), ko(q, byId, how, trap),
 // push(q, vx, vy, byId), tag(q, byId, trap) (credits a fall soon after), split(plat, x, y), others(p, range),
 // near(x, y, r), box(x, y), hurt(plat, n), guarded(q), toLocal(plat, x, y), toWorld(plat, local), fx(name, x, y, data), rng()
 (function (root, factory) {
-  if (typeof module === 'object' && module.exports) module.exports = factory(require('./gadgets.js'), require('./levels.js'), require('./pieces.js'));
-  else root.DU_SIM = factory(root.DU_GADGETS, root.DU_LEVELS, root.DU_PIECES);
-})(typeof self !== 'undefined' ? self : this, ({ GADGETS }, LEVELS, { CELL, PIECES, parts, dims }) => {
+  if (typeof module === 'object' && module.exports) module.exports = factory(require('./gadgets.js'), require('./levels.js'), require('./pieces.js'), require('./bots.js'));
+  else root.DU_SIM = factory(root.DU_GADGETS, root.DU_LEVELS, root.DU_PIECES, root.DU_BOTS);
+})(typeof self !== 'undefined' ? self : this, ({ GADGETS }, LEVELS, { CELL, PIECES, parts, dims }, { createBrain }) => {
   const C = { R: 24, GRAV: 1900, RUN: 430, ACC: 4200, AIR: 2500, JUMP: 820, HOP: 680, WALL: 540, SLIDE: 210, FALL: 1150, LAUNCH: 1800, READY: 1.6, VACUUM_AT: 40, DEEP: 85, SETTLE: 1, TRAPS_AT: 1.5, TAG: 2.5 };
   const STEP = 1 / 120;
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
-  function createSim({ level, pieces = [], fluff = false, gadgets = [], fighters = [], rng = Math.random }) {
+  function createSim({ level, pieces = [], fluff = false, gadgets = [], fighters = [], skill = 'normal', rng = Math.random }) {
     const A = LEVELS[level], { W, H } = dims(level), FLOOR = H + C.DEEP; // where the vacuum waits
     const R = C.R;
     const grav = C.GRAV * (A.grav || 1);
     let ids = 0;
-    const S = { t: 0, clock: 0, level, gadgets, plats: [], players: [], shots: [], props: [], events: [], vacuum: FLOOR, order: [], credit: { kos: {}, traps: {} }, selfTrapped: [], result: null, over: 0, rng, W, H, R };
+    const S = { t: 0, clock: 0, level, gadgets, plats: [], players: [], shots: [], props: [], events: [], vacuum: FLOOR, order: [], credit: { kos: {}, traps: {} }, selfTrapped: [], fell: [], result: null, over: 0, rng, W, H, R };
     S.vacuumAt = C.VACUUM_AT;
 
     // ---------- platforms ----------
@@ -153,7 +154,8 @@
       const own = trap && by === p.id;
       if (own) S.selfTrapped.push(p.id);
       else if (by && by !== p.id) S.credit[trap ? 'traps' : 'kos'][by] = (S.credit[trap ? 'traps' : 'kos'][by] || 0) + 1;
-      fx('ko', p.x, p.y, { id: p.id, by: by && by !== p.id ? by : null, how, trap, own });
+      if (how === 'vacuumed' && !by) S.fell.push(p.id); // nobody's fault but their own
+      fx('ko', p.x, p.y, { id: p.id, by: by && by !== p.id ? by : null, how, trap, own, self: by === p.id, vx: p.vx, vy: p.vy });
       return true;
     }
     const others = (p, range) => S.players.filter((q) => q !== p && !q.out && Math.hypot(q.x - p.x, q.y - p.y) <= range + R);
@@ -218,6 +220,7 @@
       if (!def || p.cd[i] > 0 || p.stun > 0 || p.trap > 0) return;
       if (def.use(api, p, { ...p.aim }) === false) return;
       p.cd[i] = p.cdMax[i] = def.cd;
+      fx('use', p.x, p.y, { id: p.id, gadget: S.gadgets[i] });
     }
 
     function stepPlayer(p, dt) {
@@ -325,42 +328,7 @@
       if (p.trap > 0 || p.lift > 0) p.y = Math.max(p.y, R + 4);
     }
 
-    function stepBot(p, dt) {
-      p.think -= dt;
-      if (p.think > 0) return;
-      p.think = 0.1 + rng() * 0.12;
-      const foe = others(p, 9999).sort((a, b) => Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y))[0];
-      const inp = { x: 0, y: 0, ax: 0, ay: 0, jump: false, g: [false, false, false] };
-      const reach = (pl) => (Math.abs(Math.cos(pl.a)) * pl.w + Math.abs(Math.sin(pl.a)) * pl.h) / 2;
-      const flat = (pl) => !PIECES[pl.piece]?.trap && Math.abs(Math.sin(pl.a)) < 0.5;
-      const under = (x) => S.plats.some((pl) => flat(pl) && Math.abs(x - pl.x) < reach(pl) && pl.y > p.y - 10 && pl.y < S.vacuum - 20);
-      const danger = (dir) => S.plats.some((pl) => PIECES[pl.piece]?.trap && Math.abs(pl.y - p.y) < 70 && (pl.x - p.x) * dir > 0 && Math.abs(pl.x - p.x) < 130);
-      const home = [...S.plats].filter((pl) => flat(pl) && pl.y < S.vacuum - 60).sort((a, b) => Math.hypot(a.x - p.x, (a.y - p.y) * 1.3) - Math.hypot(b.x - p.x, (b.y - p.y) * 1.3))[0];
-      let goal = foe ? foe.x : W / 2;
-      if (!p.ground && !under(p.x + p.vx * 0.15) && home) { goal = home.x; inp.jump = p.vy > 60 && (p.jumps > 0 || !!p.wall) && !p.was.jump; }
-      const dx = goal - p.x;
-      inp.x = Math.abs(dx) < 40 ? 0 : Math.sign(dx);
-      if (p.ground) {
-        const low = p.y > S.vacuum - 220;
-        const dir = Math.sign(p.vx) || inp.x, ahead = p.x + p.vx * 0.22 + dir * 30;
-        if (!under(ahead)) {
-          // Only leap at something: another platform on that side, close enough to reach
-          const next = S.plats.some((pl) => pl !== p.ground && pl.y < S.vacuum - 60 && flat(pl) && pl.y > p.y - 250 && (pl.x - p.x) * dir > 0 && Math.abs(pl.x - p.x) - reach(pl) < 380);
-          if (next && inp.x === dir && (low || rng() < 0.3)) inp.jump = true; else inp.x = under(p.x) ? -dir : Math.sign(p.ground.x - p.x);
-        }
-        if (danger(inp.x || dir)) { if (rng() < 0.5) inp.jump = true; else inp.x = -inp.x; }
-        if (low || (foe && foe.y < p.y - 90 && rng() < 0.4) || rng() < 0.06) inp.jump = true;
-      }
-      if (foe && S.t > C.READY + 0.6) {
-        const d = Math.hypot(foe.x - p.x, foe.y - p.y) || 1;
-        const lead = rng() * 0.25;
-        const ax = foe.x + foe.vx * lead - p.x, ay = foe.y - p.y + (rng() - 0.5) * 60, l = Math.hypot(ax, ay) || 1;
-        inp.ax = ax / l; inp.ay = ay / l;
-        const i = S.gadgets.findIndex((g, n) => p.cd[n] <= 0 && d < GADGETS[g].bot && rng() < 0.16);
-        if (i >= 0) inp.g[i] = true;
-      }
-      p.in = inp;
-    }
+    const brain = createBrain(api, { skill, C, GADGETS, PIECES });
 
     // ---------- shots and props ----------
     function stepShot(s, dt) {
@@ -422,7 +390,7 @@
         if (def?.act && S.plats.includes(pl) && (!def.trap || S.clock > C.TRAPS_AT)) def.act(api, pl, dt, turn(pl, { x: 0, y: -1 }));
       }
       const live = S.players.filter((p) => !p.out);
-      for (const p of live) { if (p.bot) stepBot(p, dt); if (!p.out) stepPlayer(p, dt); }
+      for (const p of live) { if (p.bot) brain(p, dt); if (!p.out) stepPlayer(p, dt); }
       // Bunnies bump each other; a marble does worse
       for (let i = 0; i < live.length; i++) for (let j = i + 1; j < live.length; j++) {
         const a = live[i], b = live[j];
@@ -449,10 +417,10 @@
       if (left.length <= 1 && !S.result) {
         S.over += dt;
         // A moment to see whether the last bunny survives what's already in the air
-        if (S.over > C.SETTLE || !left.length) S.result = { winner: left[0]?.id || null, order: [...S.order], kos: S.credit.kos, traps: S.credit.traps, selfTrapped: S.selfTrapped };
+        if (S.over > C.SETTLE || !left.length) S.result = { winner: left[0]?.id || null, order: [...S.order], kos: S.credit.kos, traps: S.credit.traps, selfTrapped: S.selfTrapped, fell: S.fell };
       }
     }
-    S.step = (dt) => { acc = Math.min(acc + dt, 0.1); while (acc >= STEP) { acc -= STEP; if (!S.result) tick(STEP); } };
+    S.step = (dt, slow = 1) => { const h = STEP * slow; acc = Math.min(acc + dt * slow, 0.1); while (acc >= h) { acc -= h; if (!S.result) tick(h); } };
     return S;
   }
   return { createSim, C };
