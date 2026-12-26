@@ -4,9 +4,9 @@ Dust bunnies brawl with household junk in a level they build themselves, one nas
 
 ## How to play
 1. Open the game on the TV. Press **A** (the bottom button) on a controller to join, or scan the code with a phone. Two people can also share the keyboard.
-2. The ★ VIP picks the level, first to 5, 10 or 15, bots, and Extra Fluff, then starts.
+2. The ★ VIP picks the level, first to 5, 10 or 15, bots, and Extra Fluff, then starts. Bots can be Easy, Normal or Mean.
 3. **Grab.** A pile of junk appears, two items more than there are players. Everyone grabs one at the same time, first come first served. The three gadgets everyone gets this round are shown here, so you can build for them.
-4. **Place.** Everyone puts their piece in the level at the same time. The starting spots stay clear. When the clock runs out, a piece lands as close as it fits.
+4. **Place.** Everyone puts their piece in the level at the same time. A piece in hand shows what it would hit: the toast's arc, the flame, the swing. The starting spots stay clear. When the clock runs out, a piece lands as close as it fits.
 5. **Fight.** Last bunny left survives the round. Traps are harmless for the first moment and a half. After 40 seconds the vacuum starts to climb.
 6. Again, in the same level, which keeps filling up. Pieces can break in a fight, but they're back next round. The level's own platforms are bolted down and never break.
 
@@ -18,7 +18,7 @@ Dust bunnies brawl with household junk in a level they build themselves, one nas
 | Someone going out to a piece you placed | 1 |
 | Going out to your own piece | 0, and the TV tells everyone |
 
-Reaching the target isn't enough: you have to survive a round to finish. After ten rounds the most points wins.
+Reaching the target isn't enough: you have to survive a round to finish. After ten rounds the most points wins. Whoever leads on their own wears a crown in the fight. The podium also hands out up to four awards, such as Most Dangerous Decorator.
 
 ### Nozzles
 Once the level has 12 pieces, vacuum nozzles turn up in the pile, and more of them the fuller it gets. Place one and every piece it touches is gone for good: **Crumb** clears 1×1, **Hose** 2×2 and **Big Gulp** 3×3. At 56 pieces the pile is all nozzles.
@@ -27,7 +27,7 @@ Once the level has 12 pieces, vacuum nozzles turn up in the pile, and more of th
 Off by default. When it's on, everyone starts a fight with a layer of fluff that takes the first hit. Falling still ends you.
 
 ## Levels
-Eight, 25 to 28 cells wide: The Bookshelf, Laundry Day (a gliding tray), Clean Dishes, The Toy Box, Bath Time (low gravity), Inside the Clock (lifts), The Attic (tall walls) and Under the Couch (a roof). In a fight the camera moves in a little when everyone is close together.
+Eight, 25 to 28 cells wide: The Bookshelf, Laundry Day (a gliding tray), Clean Dishes, The Toy Box, Bath Time (low gravity), Inside the Clock (lifts), The Attic (tall walls) and Under the Couch (a roof). In a fight the camera moves in a little when everyone is close together. Each level has its own backdrop life (gears, laundry, a cat) and its own band.
 
 ## Controls
 **Wall jumps:** push into any wall to slide down it slowly, and jump to spring off it. That works on the sides of placed pieces too, and doesn't use up your jump in the air.
@@ -43,7 +43,7 @@ Eight, 25 to 28 cells wide: The Bookshelf, Laundry Day (a gliding tray), Clean D
 | Wild gadget | RT / R2, or B | K | / | Third picture |
 | Turn a piece | LB, RB (or X) | H | , | Turn |
 
-Everything in a fight is on the shoulder buttons, so both thumbs can stay on the sticks. Lobby: X changes fur, B leaves, and for the VIP ▲ changes the level, ▼ Extra Fluff, Y the target, LB/RB the bots, START starts. TV keyboard: Enter starts, `L` level, `X` fluff, `T` target, `+`/`-` bots, Esc returns to the lobby, F is fullscreen, M mutes.
+Everything in a fight is on the shoulder buttons, so both thumbs can stay on the sticks. Lobby: X changes fur, B leaves, and for the VIP ▲ changes the level, ▼ Extra Fluff, Y the target, LB/RB the bots, ▶ how good they are, START starts. TV keyboard: Enter starts, `L` level, `X` fluff, `T` target, `+`/`-` bots, `B` how good they are, Esc returns to the lobby, F is fullscreen, M turns all sound off.
 
 ## Pieces
 | Piece | Size | What it does |
@@ -83,13 +83,16 @@ Everyone gets the same three each round, one of each kind.
 
 ## Adding to it
 - **A piece:** add an entry to `PIECES` in `public/sim/pieces.js` (the comment at the top explains the fields) and a drawing for it in `plat()` in `public/art.js`. It joins the pile, bots place it, and the tests cover it.
-- **A level:** add an entry to `public/sim/levels.js`: its size, bolted-down platforms (upright, solid or gliding if you like), eight starting spots, and a `scene` from `backdrop()` in `art.js`.
-- **A gadget:** add an entry to `public/sim/gadgets.js` and a 64×64 picture with the same id to `public/sprites.js`. The comment at the top of `sim.js` lists the helpers (`shoot`, `stick`, `blast`, `push`, `split`…).
-- **Balance:** `node games/dust-up/design/simulate.js 30 4` plays bot matches and prints fight length, pieces and trap knock-outs round by round. Bots are clumsy and place at random, so read it as a hint.
+- **A level:** add an entry to `public/sim/levels.js`: its size, bolted-down platforms (upright, solid or gliding if you like), eight starting spots, and a `scene` from `backdrop()` (what stands still) and `AMBIENT` (what moves) in `art.js`. Give it a band in `MOODS` in `music.js`.
+- **A gadget:** add an entry to `public/sim/gadgets.js` a 64×64 picture with the same id to `public/sprites.js`, and its sound to `USE` in `public/sound.js`. If bots should do more than aim it straight, add a line to `shot()` in `public/sim/bots.js`. The comment at the top of `sim.js` lists the helpers (`shoot`, `stick`, `blast`, `push`, `split`…).
+- **A song:** `public/music.js` holds the notes as text, by scale degree, so every song works in every level's key. `sound.js` is the band. The songs share one tune, the “0 2 4 3 2” hook.
+- **Balance:** `node games/dust-up/design/simulate.js 30 4` plays bot matches and prints fight length, pieces and trap knock-outs round by round. It places pieces at random, so read it as a hint.
 
 ## How it works
 - **The fight and the building cursors run in the TV page** (`public/sim/`, no drawing or network), not on the server as in most games here. Controllers are plugged into the TV, so this keeps them free of network lag. Phones send input through the server, which cleans it up and passes it to the TV.
 - **The server owns everything else**: players, the pile, the placed pieces, scores. It checks every placement with the same `pieces.js`. It trusts the TV only for who won, who went out and knock-outs, and only from the newest TV and the current fight.
+- **The big moments are the TV's alone.** It freezes for a blink on a knock-out, slows the last one down (`sim.step(dt, slow)`), and gives the winner two seconds before it reports the result. The server just hears about it a little later.
+- **Bots** (`public/sim/bots.js`) press the same buttons as players. They run in the TV; the server only places their pieces (`cunning()` in `pieces.js`).
 - A TV that reloads mid-fight restarts that fight. Players, pieces and scores are kept. A second TV takes over from the first.
 - Controllers join as normal players through `pads.js` seats (CLAUDE.md → Controllers). Phones that drop rejoin by id (`dust-up-player` in localStorage) or by typing the same name. Late joiners play from the next round.
 

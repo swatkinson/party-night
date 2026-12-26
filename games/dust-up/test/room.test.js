@@ -41,23 +41,28 @@ test('dust-up: grab, place, fight, and first to the target by winning a round', 
   assert.ok((await b.call('start')).error);
   assert.ok((await b.call('settings', { target: 5 })).error);
   await a.call('settings', { target: 5, fluff: true, level: 'laundry' });
-  await a.call('settings', { target: 6, level: 'moon', fluff: 'yes' });
+  await a.call('settings', { skill: 'mean' });
+  await a.call('settings', { target: 6, level: 'moon', fluff: 'yes', skill: 'constructor' });
+  assert.ok((await b.call('settings', { skill: 'easy' })).error);
   await a.call('start');
   let f = await build(tv, phones, 1);
-  assert.equal(f.level, 'laundry'); assert.equal(f.fluff, true); assert.equal(f.target, 5);
+  assert.equal(f.level, 'laundry'); assert.equal(f.fluff, true); assert.equal(f.target, 5); assert.equal(f.skill, 'mean');
   assert.equal(f.pieces.length, 2); assert.equal(f.gadgets.length, 3);
   assert.deepEqual([...f.fighters].sort(), [a.id, b.id].sort());
   assert.ok((await a.call('tv:result', { fight: f.fight, winner: a.id })).error, 'a phone cannot report');
   assert.ok((await tv.call('tv:result', { fight: f.fight - 1, winner: b.id })).error, 'nor can an old fight');
-  await tv.call('tv:result', { fight: f.fight, winner: a.id, order: [b.id, 'nobody'], kos: { [a.id]: 1, [b.id]: 'x' }, traps: { [a.id]: 99 }, selfTrapped: [b.id, 'nobody'] });
+  await tv.call('tv:result', { fight: f.fight, winner: a.id, order: [b.id, 'nobody'], kos: { [a.id]: 1, [b.id]: 'x' }, traps: { [a.id]: 99 }, selfTrapped: [b.id, 'nobody'], fell: 'junk' });
   let s = await tv.next('state', (x) => x.phase === 'tally');
   assert.deepEqual(s.last.gain[a.id], { win: 3, kos: 1, traps: 1 });
   assert.deepEqual(s.last.selfTrapped, [b.id]);
   // Ana has reached 5 by winning, so that's the match
   s = await tv.next('state', (x) => x.phase === 'podium');
   assert.equal(s.champion, a.id);
+  assert.deepEqual(s.awards.map((w) => [w.to, w.title]), [[b.id, 'Own Worst Enemy']]);
+  assert.equal((await b.next('state', (x) => x.phase === 'podium')).award.title, 'Own Worst Enemy');
   await a.call('start');
   s = await tv.next('state', (x) => x.phase === 'grab' && x.round === 1);
+  assert.ok(!s.awards.length && s.players.every((p) => !p.stats.own));
   assert.ok(!s.pieces.length && s.players.every((p) => p.points === 0));
 });
 
