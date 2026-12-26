@@ -38,4 +38,4 @@ The VIP (or Space/Enter on the TV) can skip the round cards, reveals and leaderb
 - **The TV handshake**: in the `loading` phase the server sends the TV the track ids; the TV fetches and decodes them and replies `tv:ready` (or `tv:failed`, which swaps in the round's spare song). The clock only starts when the TV is ready. If no TV is connected, the game waits.
 - The phones get the options but never the track ids or the answer. Late answers are rejected by `token`.
 - Tests shrink `module.exports.timing` and use a fake TV, so they never touch the network.
-- Font: Figtree (SIL Open Font License 1.1, copied from `games/carol`, whose `LICENSES.txt` has the full licence).
+- Font: Figtree (SIL Open Font License 1.1, full text in `public/f/figtree-OFL.txt`).

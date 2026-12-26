@@ -22,7 +22,7 @@ Part of Party Night: the TV opens `/dialedin/tv`, and phones join at `/dialedin/
 A phone goes straight back in as the same player only in the room it was just in. In any other room it asks for a name, filled in with the last one used. **Change name** in the lobby works any time before the game starts.
 
 ## The VIP sets up the game (on their phone)
-- **Card packs:** Default, Christmas, and Player cards. Player cards are drawn 3× as often as built-in ones.
+- **Card packs:** Default, Christmas (off in every new room, so the VIP turns it on for the season), and Player cards. Player cards are drawn 3× as often as built-in ones.
 - **Rounds:** 0–5 Normal rounds, 0–5 Double-points rounds, and an optional Finale.
 - **Twists** on/off: each clue has a 1-in-4 chance of a twist (at most a third of a round's clues). The author sees it while writing, and the TV's wheel reveals it when the clue comes up. Twists are dealt from a shuffled bag, so none repeats until all five have come up:
   - Emoji: the clue is up to 3 emoji.
