@@ -1,0 +1,72 @@
+/* The classic theme (Fire Sale): a summer night by a lake, cardboard and enamel. Only what differs from
+   style.css, for html[data-theme="classic"], which tv.js and phone.js set from the room's state. */
+html:not([data-theme]) body > * { visibility: hidden; } /* until the room says which theme it is */
+[data-theme="classic"] { --bg: #0B1626; --wood: #23415A; --wood2: #35597A; --cream: #F7EEDC; --ink: #1B2A3A; --red: #E0662A; --green: #1F7F8C; --gold: #FFC24A; --ember: #FF9A4A; --muted: #A9BDCF; }
+
+/* ---------------- TV ---------------- */
+/* A flattened box, painted by somebody with small hands */
+[data-theme="classic"] .tv .sign { top: 26px; background: linear-gradient(100deg, #C99A62, #B9854C 60%, #A87440); border: 0; border-radius: 5px; padding: 12px 60px 12px; box-shadow: 0 12px 30px rgba(0,0,0,.55), inset 0 0 0 3px rgba(90,50,15,.28), inset 0 -10px 0 rgba(90,50,15,.16); }
+[data-theme="classic"] .tv .sign span { font-size: 30px; line-height: 1; margin-bottom: 14px; color: #4A2A10; letter-spacing: .04em; }
+[data-theme="classic"] .tv .sign b { font-size: 84px; line-height: .86; color: #FFF3DC; text-shadow: 0 5px 0 #B23C0E, 0 0 26px rgba(255,150,50,.5); -webkit-text-stroke: 3px #B23C0E; paint-order: stroke fill; }
+[data-theme="classic"] .tv .sign::before, [data-theme="classic"] .tv .sign::after { height: 40px; top: -34px; width: 5px; background: #C8A872; }
+[data-theme="classic"] .tv .bug { color: rgba(255,255,255,.85); }
+[data-theme="classic"] .tv .bug i { background: #FF9A3A; box-shadow: 0 0 10px #FF9A3A; }
+
+[data-theme="classic"] .tv .join { border-radius: 8px; box-shadow: 0 14px 40px rgba(0,0,0,.6); }
+[data-theme="classic"] .tv .join::before { content: ''; position: absolute; left: 50%; top: -14px; width: 92px; height: 28px; transform: translateX(-50%) rotate(-2deg); background: rgba(232,196,120,.82); }
+[data-theme="classic"] .tv .join .jt { color: #D2551C; margin-top: 4px; }
+[data-theme="classic"] .tv .join .code { font-size: 58px; }
+[data-theme="classic"] .tv .join .url { color: #4A5E70; }
+
+[data-theme="classic"] .tv .board { background: #1B2B3F; border-color: #A87440; }
+[data-theme="classic"] .tv .board .bt { color: #E6EEF6; }
+
+[data-theme="classic"] .tv .hang .mug { fill: var(--c); stroke: rgba(0,0,0,.28); stroke-width: 1.5; }
+[data-theme="classic"] .tv .hang .mug-ear { fill: none; stroke: var(--c); stroke-width: 7; filter: brightness(.82); }
+[data-theme="classic"] .tv .hang .cuff { fill: #FFF8EA; }
+[data-theme="classic"] .tv .hang .nm { left: 5px; right: 7px; top: 40px; }
+[data-theme="classic"] .tv .hang .cl { left: 5px; right: 7px; top: 70px; text-shadow: 0 2px 3px rgba(0,0,0,.65); }
+[data-theme="classic"] .tv .hang .cl i { border-radius: 4px; }
+[data-theme="classic"] .tv .floater { top: 420px; }
+
+[data-theme="classic"] .tv .banner { background: rgba(9,20,36,.95); border-color: rgba(255,190,110,.5); }
+[data-theme="classic"] .tv .banner.gold { border-color: var(--gold); }
+[data-theme="classic"] .tv .banner.green { border-color: #4FC4D0; box-shadow: 0 0 100px rgba(70,190,210,.45); }
+[data-theme="classic"] .tv .banner .bby { color: #8FE0E6; }
+
+[data-theme="classic"] .tv .ticker { background: rgba(7,15,28,.9); }
+[data-theme="classic"] .tv .xmas { background: rgba(7,15,28,.72); }
+
+/* ---------------- Phone ---------------- */
+[data-theme="classic"] body.phone { background: radial-gradient(120% 60% at 50% 108%, #8A3F12 0%, #2A2A3A 38%, #0B1626 78%) fixed; }
+[data-theme="classic"] .phone h1 { font-size: 64px; color: #FFF3DC; text-shadow: 0 5px 0 #B23C0E, 0 0 34px rgba(255,140,50,.55); }
+[data-theme="classic"] .phone h1 small { font-size: 24px; margin-bottom: 8px; }
+[data-theme="classic"] .phone input, [data-theme="classic"] .phone textarea { border-color: #35597A; }
+[data-theme="classic"] .phone textarea { background: repeating-linear-gradient(#FFF3EC 0 28px, #E2C8DC 28px 29px); }
+[data-theme="classic"] .phone .btn { box-shadow: 0 5px 0 #983A10; }
+[data-theme="classic"] .phone .btn:active { box-shadow: 0 2px 0 #983A10; }
+[data-theme="classic"] .phone .btn.alt, [data-theme="classic"] .phone .switch { background: #2A4258; box-shadow: 0 5px 0 #14222F; }
+[data-theme="classic"] .phone .btn.green { box-shadow: 0 5px 0 #0F4A54; }
+[data-theme="classic"] .phone .top { background: rgba(11,22,38,.94); border-bottom-color: #23415A; }
+[data-theme="classic"] .phone .coal { background: #1B2E44; border-color: #3C5C78; }
+[data-theme="classic"] .phone .coal i, [data-theme="classic"] .phone .lump { border-radius: 5px; }
+[data-theme="classic"] .phone .coal.bump { animation-name: bump-classic; }
+@keyframes bump-classic { 40% { transform: scale(1.25); background: #A85A1C; } }
+[data-theme="classic"] .phone .tabs { background: linear-gradient(rgba(11,22,38,.94), rgba(11,22,38,0)); }
+[data-theme="classic"] .phone .tab { background: #1B2E44; }
+[data-theme="classic"] .phone .tab.on { background: var(--cream); }
+[data-theme="classic"] .phone .page h2 { color: #C84E18; }
+[data-theme="classic"] .phone .page .note, [data-theme="classic"] .phone .combo .ci, [data-theme="classic"] .phone .slot .lb, [data-theme="classic"] .phone .vip h3 { color: #4A5E70; }
+[data-theme="classic"] .phone .card, [data-theme="classic"] .phone .combo, [data-theme="classic"] .phone .slot { border-color: #DCD3BE; }
+[data-theme="classic"] .phone .card.locked { background: #E6DDC8; color: #6A7A88; }
+[data-theme="classic"] .phone .card .meta { color: #5A6C7C; gap: 8px; }
+[data-theme="classic"] .phone .unlock { background: #1B2E44; }
+[data-theme="classic"] .phone .combo.found { background: #FFF3D0; border-color: var(--gold); }
+[data-theme="classic"] .phone .combo .ck { color: #6A7A88; }
+[data-theme="classic"] .phone .slot.sel { border-color: var(--red); box-shadow: 0 0 0 3px rgba(224,102,42,.28); }
+[data-theme="classic"] .phone .slot.emptyslot { border-color: #B9C2C8; }
+[data-theme="classic"] .phone .slot .eta { background: rgba(20,36,54,.8); }
+/* Looking over the campfire, at the lake */
+[data-theme="classic"] .phone .throwzone { background: radial-gradient(75% 46% at 50% 0%, #FFD98A 0%, #FF9A3A 22%, rgba(214,84,24,.75) 52%, rgba(214,84,24,0) 100%), linear-gradient(#3A2A38 0%, #16304A 45%, #0D1D30 100%); }
+[data-theme="classic"] .phone .toast { background: #1B2E44; }
+[data-theme="classic"] .phone .switch.on i { background: #1FA0A8; }

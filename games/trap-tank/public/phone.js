@@ -37,12 +37,15 @@
     strokes = m.strokes || []; trap = trap || m.trap || ''; drawRound = m.round;
     redrawPad(); const n = $('#trapname'); if (n) n.value = trap;
   });
+  // Sent on connecting and on every switch, so the join screen is dressed right before there's a state
+  socket.on('theme', ({ theme }) => Theme.apply(theme, s?.me ? s.phase : 'join'));
   socket.on('state', (next) => {
     const prevRound = s?.round;
     s = next;
     endsAt = s.left ? Date.now() + s.left : 0;
     if (s.round !== prevRound && s.phase === 'brief') { strokes = []; trap = ''; drawRound = s.round; sentLast = false; }
     if (s.phase !== 'vote') picked = null;
+    Theme.apply(s.theme, s.phase);
     render();
   });
 
@@ -66,7 +69,7 @@
   function render(force) {
     if (!s || !s.me) return renderJoin();
     const m = s.mine;
-    const key = [s.phase, s.phase === 'lobby' ? JSON.stringify(s.settings) : '', s.round, s.pitch?.idx ?? '', s.phase === 'draw' ? '' : m?.done, s.myVote, s.isVip].join('|');
+    const key = [s.theme, s.phase, s.phase === 'lobby' ? JSON.stringify(s.settings) : '', s.round, s.pitch?.idx ?? '', s.phase === 'draw' ? '' : m?.done, s.myVote, s.isVip].join('|');
     if (key === screen && !force) return patch();
     screen = key;
     (SCREENS[s.phase] || (() => { app.innerHTML = ''; }))();
@@ -101,10 +104,11 @@
       app.innerHTML = `<h1>You're in, ${esc(s.me.name)}!</h1>
         <p class="muted" id="count">${countLine()}</p>
         <div class="box"><h2>How it works</h2><p>Each round you get a room of the house and three bits of junk. Draw a trap, name it, then pitch it out loud to everyone. The Den votes, and only the winning trap gets built.</p></div>
-        ${s.isVip ? `<div class="box" style="display:flex;flex-direction:column;gap:10px"><h2>👑 You're the VIP</h2>${Object.keys(SETTING_LABELS).map((k) => `<div class="setting"><span>${SETTING_LABELS[k][0]}</span><div class="row">${s.choices[k].map((v) => `<button data-k="${k}" data-v="${v}" class="${s.settings[k] === v ? 'on' : ''}">${v}${SETTING_LABELS[k][1]}</button>`).join('')}</div></div>`).join('')}</div>
+        ${s.isVip ? `<div class="box" style="display:flex;flex-direction:column;gap:10px"><h2>👑 You're the VIP</h2>${Object.keys(SETTING_LABELS).map((k) => `<div class="setting"><span>${SETTING_LABELS[k][0]}</span><div class="row">${s.choices[k].map((v) => `<button data-k="${k}" data-v="${v}" class="${s.settings[k] === v ? 'on' : ''}">${v}${SETTING_LABELS[k][1]}</button>`).join('')}</div></div>`).join('')}${Theme.switchHtml()}</div>
           <button class="big gold" id="start">Everyone's in. Start!</button>` : '<p class="muted center">The VIP starts the game.</p>'}
         <p class="err" id="err">${esc(error)}</p>`;
       app.querySelectorAll('[data-k]').forEach((b) => { b.onclick = () => send('settings', { [b.dataset.k]: Number(b.dataset.v) }); });
+      const t = $('#theme'); if (t) t.onclick = () => { vibrate(20); send('theme', { theme: Theme.other() }); };
       const b = $('#start'); if (b) b.onclick = () => { Sound.unlock(); send('start'); };
     },
     brief() {
@@ -183,7 +187,7 @@
     },
     final() {
       const champ = s.champions.includes(s.me.id);
-      app.innerHTML = `<div class="huge" style="margin-top:20px">${champ ? '🏆' : '🎄'}</div><h1 class="center">${champ ? 'Master Trapsmith!' : 'Christmas is saved'}</h1>
+      app.innerHTML = `<div class="huge" style="margin-top:20px">${champ ? '🏆' : Theme.now.words.savedIcon}</div><h1 class="center">${champ ? 'Master Trapsmith!' : Theme.now.words.saved}</h1>
         <div class="box">${s.standings.map((p) => `<p style="display:flex;justify-content:space-between"><span>${esc(p.name)}</span><span>🏆 ${p.trophies}</span></p>`).join('')}</div>
         ${s.isVip ? '<button class="big gold vip" id="again">Play again</button>' : '<p class="muted center">The VIP can start another game.</p>'}
         ${PARTY.backButton()}`;
@@ -266,5 +270,6 @@
     $('#unlock').onclick = () => send('unsubmit');
   }
 
+  Theme.apply('classic', 'join');
   render();
 })();

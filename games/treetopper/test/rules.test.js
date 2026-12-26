@@ -4,14 +4,16 @@ const assert = require('node:assert');
 const { createEngine } = require('../lib/engine');
 const { clean } = require('../lib/art');
 const cfg = require('../lib/config');
-const { SHAPE_IDS, LAYOUTS } = require('../public/kinds');
+const { THEMES } = require('../public/kinds');
+const { CONTENT } = require('../lib/content');
 
 const DOT = [{ k: 's', c: 1, w: 30, p: [100, 100, 200, 200] }];
 
-function game(names = ['Ana', 'Ben', 'Cal', 'Dee'], rand) {
+function game(names = ['Ana', 'Ben', 'Cal', 'Dee'], rand, theme = 'classic') {
   const e = createEngine(rand ? { rand } : {});
   let t = 1000;
   e.setTime(t);
+  e.setTheme(theme);
   const ids = names.map((n) => e.join(null, n).id);
   const later = (s) => { t += s * 1000; e.tick(t); };
   return { e, g: e.g, ids, later };
@@ -41,8 +43,8 @@ test('rules: hands are made of other players\' work', () => {
   }
 });
 
-test('rules: a short pool fills with own work, then the Elves', () => {
-  const G = game(['Ana', 'Ben', 'Cal']);
+for (const [theme, house] of [['classic', 'the Kitchen Staff'], ['christmas', 'the Elves']]) test(`rules: a short pool fills with own work, then ${house}`, () => {
+  const G = game(['Ana', 'Ben', 'Cal'], undefined, theme);
   const { e, g, ids } = G;
   e.start(); e.advance();
   assert.ok(e.submitDrawing(ids[0], 0, DOT).ok); // only one drawing in the whole room
@@ -54,19 +56,21 @@ test('rules: a short pool fills with own work, then the Elves', () => {
   const ana = e.player(ids[0]);
   assert.strictEqual(ana.hand.drawings.length, 3);
   assert.ok(ana.hand.drawings.some((d) => e.drawingOf(r, d).by === ids[0]), 'her own drawing fills the gap');
-  assert.ok(ana.hand.drawings.some((d) => e.drawingOf(r, d).by === null), 'the Elves fill the rest');
+  assert.ok(ana.hand.drawings.some((d) => e.drawingOf(r, d).by === null), 'the house fills the rest');
+  assert.strictEqual(e.name(null), house);
+  assert.ok(ana.hand.labels.map((l) => e.labelOf(r, l)).filter((l) => !l.by).every((l) => CONTENT[theme].labels.ornament.includes(l.text)), 'with this theme\'s labels');
   assert.ok(ana.hand.labels.some((l) => e.labelOf(r, l).by === null));
   assert.strictEqual(new Set(ana.hand.labels.map((l) => e.labelOf(r, l).text)).size, 4, 'house labels are not repeated in a hand');
 });
 
-test('rules: cookie shapes are dealt per slot and never twice to one player', () => {
-  const { e, g, ids } = game();
+for (const theme of ['classic', 'christmas']) test(`rules: ${theme} cookie shapes are dealt per slot and never twice to one player`, () => {
+  const { e, g, ids } = game(undefined, undefined, theme);
   e.start();
   while (g.round < 2) e.advance();
   assert.strictEqual(g.rounds[2].kind, 'cookie');
   for (const id of ids) {
     const shapes = e.player(id).slots.map((s) => s.shape);
-    assert.ok(shapes.every((s) => SHAPE_IDS.includes(s)));
+    assert.ok(shapes.every((s) => Object.hasOwn(THEMES[theme].SHAPES, s)));
     assert.notStrictEqual(shapes[0], shapes[1]);
   }
 });
@@ -153,7 +157,7 @@ test('rules: king of the hill, voting rights and scoring', () => {
   assert.strictEqual(g.phase, 'roundEnd');
 });
 
-test('rules: a tie goes to Santa\'s casting vote', () => {
+test('rules: a tie goes to a casting vote', () => {
   let flip = 0.9;
   const G = game(['Ana', 'Ben', 'Cal', 'Dee'], () => flip);
   const { e, g, ids } = G;
@@ -216,7 +220,7 @@ test('rules: relaxed timers and sweater choices', () => {
   const h2 = e.player(ids[1]).hand;
   e.assemble(ids[1], { drawing: h2.drawings[0], label: h2.labels[0], colour: 99, layout: '<script>' });
   const en2 = e.entry(e.player(ids[1]).entry);
-  assert.deepStrictEqual([en2.colour, en2.layout], [0, LAYOUTS[0].id], 'bad choices fall back');
+  assert.deepStrictEqual([en2.colour, en2.layout], [0, THEMES.classic.LAYOUTS[0].id], 'bad choices fall back');
 });
 
 test('rules: relaxed timers stretch the showdown vote too', () => {

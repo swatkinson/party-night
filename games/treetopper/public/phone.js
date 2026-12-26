@@ -1,7 +1,7 @@
 // A player's phone. Screens are rebuilt only when the screen itself changes, so a new state from the
 // server never wipes what someone is drawing or typing.
 (() => {
-  const { KINDS, SWEATERS, LAYOUTS, REACTIONS } = window.Kinds;
+  const craft = () => Theme.kinds.KINDS[S.kind]; // the current round's, in the room's theme
   const app = document.getElementById('app');
   const $ = (s) => app.querySelector(s);
   const $$ = (s) => [...app.querySelectorAll(s)];
@@ -31,7 +31,14 @@
     if (screen === `draw${r.round}-${r.slot}` && drawing && drawing.count() > 0) return; // local strokes are newer
     resume = r; if (screen.startsWith('draw')) { screen = ''; render(); }
   });
-  socket.on('state', (s) => { S = s; skew = s.now - Date.now(); render(); });
+  socket.on('state', (s) => { S = s; skew = s.now - Date.now(); dress(s.theme); render(); });
+  socket.on('theme', ({ theme }) => { if (dress(theme)) render(); }); // before joining, there's no state yet
+  // The room changed theme: every screen is built again in the new one
+  function dress(theme) {
+    if (!Theme.set(theme)) return false;
+    prompts = null; screen = '';
+    return true;
+  }
 
   function to(name, html, cls = '') {
     if (screen === name) return false;
@@ -41,7 +48,8 @@
   }
   const card = (inner, cls = '') => `<div class="card ${cls}">${inner}</div>`;
   const top = (title) => `<div class="top"><h2>${title}</h2><button class="hurry" hidden></button></div><div class="ribbon"><i></i></div>`;
-  const kindName = () => KINDS[S.kind].one;
+  const kindName = () => craft().one;
+  const a = (word) => (/^[aeiou]/i.test(word) ? 'an ' : 'a ') + word;
 
   function render() {
     if (!S || !S.me) return joinScreen();
@@ -82,9 +90,10 @@
   // ---------- joining and the lobby ----------
   function joinScreen() {
     if (me) { to('wait-join', card('<h2 class="center">Finding your seat…</h2>')); return; }
-    if (!to('join', `<div class="lights"></div><h1 class="center" style="margin-top:4vh;color:var(--gold)">Tree Topper</h1><p class="center small">Christmas crafts. Fierce competition.</p>
-      <form>${card(`<h2>Who's crafting?</h2>
-      <input type="text" id="name" maxlength="14" autocomplete="off" autocapitalize="words" enterkeyhint="go" placeholder="Your name" aria-label="Your name" value="${esc(store.get(NAME))}" style="margin-top:12px">
+    const W = Theme.words, typedName = $('#name')?.value ?? store.get(NAME);
+    if (!to('join', `<div class="lights"></div><h1 class="center" style="margin-top:4vh;color:var(--gold)">${W.title}</h1><p class="center small">${W.tagline}</p>
+      <form>${card(`<h2>${W.makers.who}</h2>
+      <input type="text" id="name" maxlength="14" autocomplete="off" autocapitalize="words" enterkeyhint="go" placeholder="Your name" aria-label="Your name" value="${esc(typedName)}" style="margin-top:12px">
       <p class="err" id="err"></p><button>Join</button>`)}</form>`)) return;
     $('form').onsubmit = async (e) => {
       e.preventDefault();
@@ -94,29 +103,31 @@
     };
   }
   function lobbyScreen() {
-    const vip = S.me.vip;
+    const vip = S.me.vip, W = Theme.words;
     if (to('lobby' + vip, `<div class="lights"></div><p class="small">You're in,</p><h1 id="hi" style="color:var(--gold)"></h1>
-      ${card(`<h2>How it works</h2><p style="margin-top:6px">Three rounds: ornaments, ugly sweaters, gingerbread. Draw things, write labels, mix them with everyone else's, then vote. The best one tops the tree.</p>`)}
+      ${card(`<h2>How it works</h2><p style="margin-top:6px">${W.about}</p>`)}
       <div class="grow"></div>
-      ${vip ? `${card(`<h2>You're the VIP</h2><p class="small" style="margin:4px 0 10px">Timers</p><div class="layouts" style="grid-template-columns:1fr 1fr"><button data-r="0">Normal</button><button data-r="1">Relaxed</button></div>`)}<button class="green" id="start"></button>` : '<p class="center" id="wait"></p>'}`)) {
+      ${vip ? `${card(`<h2>You're the VIP</h2><p class="small" style="margin:4px 0 10px">Timers</p><div class="layouts" style="grid-template-columns:1fr 1fr"><button data-r="0">Normal</button><button data-r="1">Relaxed</button></div><button class="switch" id="xmas" role="switch"><span>Christmas mode</span><b></b><i></i></button>`)}<button class="green" id="start"></button>` : '<p class="center" id="wait"></p>'}`)) {
       $$('[data-r]').forEach((b) => { b.onclick = () => act('relaxed', { on: b.dataset.r === '1' }); });
+      if ($('#xmas')) $('#xmas').onclick = () => act('theme', { theme: Theme.name === 'christmas' ? 'classic' : 'christmas' });
       if ($('#start')) $('#start').onclick = () => act('start');
     }
     $('#hi').textContent = S.me.name + (S.me.aud ? ' (watching)' : '');
     $$('[data-r]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.r === (S.relaxed ? '1' : '0'))));
+    if ($('#xmas')) { const on = Theme.name === 'christmas'; $('#xmas').setAttribute('aria-checked', String(on)); $('#xmas b').textContent = on ? 'On' : 'Off'; }
     const need = S.min - S.count;
-    if ($('#start')) { $('#start').disabled = need > 0; $('#start').textContent = need > 0 ? `Need ${need} more` : `Start with ${S.count} crafters!`; }
-    if ($('#wait')) $('#wait').textContent = `${S.count} crafter${S.count === 1 ? '' : 's'} here. The VIP starts the game.`;
+    if ($('#start')) { $('#start').disabled = need > 0; $('#start').textContent = need > 0 ? `Need ${need} more` : `Start with ${S.count} ${W.makers.many}!`; }
+    if ($('#wait')) $('#wait').textContent = `${S.count} ${S.count === 1 ? W.makers.one : W.makers.many} here. The VIP starts the game.`;
   }
   function audienceScreen() {
     to('aud' + S.phase, `${top("You're in the audience")}<div class="grow"></div>${card(`<h2>Grab a snack</h2><p style="margin-top:8px">This game started before you got here. Watch the TV: you'll get to vote when the showdown starts, and you'll play in the next game.</p>`, 'center')}<div class="grow"></div>`);
   }
   function introScreen() {
-    const K = KINDS[S.kind];
+    const K = craft();
     to('intro' + S.round, `${top(`Round ${S.round + 1} of 3`)}<div class="grow"></div>${card(`<p class="small">Next up</p><h1 style="color:var(--red)">${esc(K.name)}</h1><p style="margin-top:10px">Look at the TV for how this round works. You'll draw ${S.draw?.of || 2} ${esc(K.one)}s.</p>`, 'center')}<div class="grow"></div>`);
   }
   function waitScreen(key, title, body) {
-    to('wait-' + key + S.round + title, `${top(KINDS[S.kind]?.name || '')}<div class="grow"></div>${card(`<h1>${esc(title)}</h1>${body ? `<p style="margin-top:8px">${esc(body)}</p>` : ''}`, 'center')}<div class="grow"></div>`);
+    to('wait-' + key + S.round + title, `${top(craft()?.name || '')}<div class="grow"></div>${card(`<h1>${esc(title)}</h1>${body ? `<p style="margin-top:8px">${esc(body)}</p>` : ''}`, 'center')}<div class="grow"></div>`);
   }
 
   // ---------- drawing ----------
@@ -126,16 +137,17 @@
   function drawScreen() {
     const kind = S.kind, slot = S.draw.slot, key = `draw${S.round}-${slot}`;
     if (screen === key) return;
-    const K = KINDS[kind], SZ = K.size, OFF = kind === 'ornament' ? 110 : 0, shape = S.draw.shapes[slot];
-    const verb = { ornament: 'Hang it on the tree!', sweater: 'Knit it!', cookie: 'Into the oven!' }[kind];
+    const K = craft(), W = Theme.words, look = Theme.look, SZ = K.size;
+    // An ornament's paper has room for its cap and hook above, a cake topper's for its stick below
+    const { top: OFF, bottom: LOW } = kind === 'ornament' ? look.pad : { top: 0, bottom: 0 }, TALL = SZ + OFF + LOW, shape = S.draw.shapes[slot];
     const tools = kind === 'cookie'
       ? `<button data-t="pipe" aria-label="Icing">Icing</button><button data-t="sprinkle" aria-label="Sprinkles">✨ Sprinkles</button>`
       : `<button data-t="pen">Brush</button><button data-t="fill">Bucket</button><button data-t="erase">Eraser</button>`;
     to(key, `${top(`${K.one[0].toUpperCase() + K.one.slice(1)} ${slot + 1} of ${S.draw.of}`)}
-      <div class="pad"><canvas class="paper" width="${SZ}" height="${SZ + OFF}" style="--ar:${SZ} / ${SZ + OFF};--arn:${SZ / (SZ + OFF)}"></canvas>${kind === 'sweater' ? '<span class="knitlbl">On the sweater:</span><canvas class="knit" width="264" height="264"></canvas>' : ''}</div>
+      <div class="pad"><canvas class="paper" width="${SZ}" height="${TALL}" style="--ar:${SZ} / ${TALL};--arn:${SZ / TALL}"></canvas>${kind === 'sweater' ? '<span class="knitlbl">' + Theme.words.worn + '</span><canvas class="knit" width="264" height="264"></canvas>' : ''}</div>
       <div class="swatches" style="--n:${K.palette.length > 8 ? 6 : K.palette.length}">${K.palette.map((q, i) => `<button data-c="${i}" aria-label="Colour ${i + 1}" style="background:${q}"></button>`).join('')}</div>
       <div class="tools">${K.sizes.map((w, i) => `<button data-w="${i}" aria-label="Size ${i + 1}"><i class="dot" style="width:${8 + i * 8}px;height:${8 + i * 8}px"></i></button>`).join('')}</div><div class="tools">${tools}<button data-undo>Undo</button><button data-clear>Clear</button></div>
-      <button class="green send">${verb}</button>`, 'draw');
+      <button class="green send">${W.send[kind]}</button>`, 'draw');
 
     const cv = $('.paper'), dx = cv.getContext('2d');
     let ops = resume && resume.round === S.round && resume.slot === slot && Array.isArray(resume.ops) ? resume.ops.slice() : [];
@@ -154,26 +166,17 @@
       if (cur) Art.draw(temp, kind, cur.op);
       dx.clearRect(0, 0, cv.width, cv.height);
       if (kind === 'ornament') {
-        const g = dx.createLinearGradient(0, 0, 0, cv.height); g.addColorStop(0, '#1B3A2C'); g.addColorStop(1, '#0E2219');
-        dx.fillStyle = g; dx.fillRect(0, 0, cv.width, cv.height);
-        dx.strokeStyle = 'rgba(255,255,255,.06)'; dx.lineWidth = 2; dx.strokeRect(1, OFF + 1, SZ - 2, SZ - 2);
-        const all = cur ? ops.concat(cur.op) : ops, tp = Art.topOf(all);
-        if (all.length) Art.shine(t, Art.boxOf(all));
-        dx.drawImage(temp, 0, OFF);
-        if (tp) {
-          dx.strokeStyle = '#C8102E'; dx.lineWidth = 6; dx.beginPath(); dx.moveTo(tp.x, 0); dx.lineTo(tp.x, tp.y + OFF - 70); dx.stroke();
-          Art.cap(dx, { x: tp.x, y: tp.y + OFF });
-        } else { dx.fillStyle = 'rgba(255,255,255,.35)'; dx.font = '34px TTHand, sans-serif'; dx.textAlign = 'center'; dx.fillText('Draw a bauble any shape you like.', SZ / 2, OFF + SZ / 2 - 20); dx.fillText('The cap and hook go on the top.', SZ / 2, OFF + SZ / 2 + 24); }
+        look.paper(dx, cv, temp, cur ? ops.concat(cur.op) : ops, W.paperHint);
       } else if (kind === 'sweater') {
-        dx.fillStyle = SWEATERS[0]; dx.fillRect(0, 0, SZ, SZ);
+        dx.fillStyle = Theme.kinds.BASES[0]; dx.fillRect(0, 0, SZ, SZ);
         dx.drawImage(temp, 0, 0);
         dx.strokeStyle = 'rgba(0,0,0,.13)'; dx.lineWidth = 1;
         for (let i = 1; i < 20; i++) { dx.beginPath(); dx.moveTo(i * 20, 0); dx.lineTo(i * 20, SZ); dx.moveTo(0, i * 20); dx.lineTo(SZ, i * 20); dx.stroke(); }
         if (Date.now() > knitDue) { knitDue = Date.now() + 280; kx.clearRect(0, 0, 264, 264); kx.drawImage(Art.swatch(Art.stitchGrid(temp), 5.5, 2), 0, 0, 264, 264); }
         else if (!cur) setTimeout(() => { if (!cur && screen === key) { knitDue = 0; show(); } }, 300);
       } else {
-        dx.fillStyle = '#5A3A26'; dx.fillRect(0, 0, SZ, SZ);
-        dx.fillStyle = 'rgba(255,255,255,.05)'; for (let i = 0; i < SZ; i += 50) dx.fillRect(i, 0, 25, SZ);
+        dx.fillStyle = look.tray[0]; dx.fillRect(0, 0, SZ, SZ);
+        dx.fillStyle = look.tray[1]; for (let i = 0; i < SZ; i += 50) dx.fillRect(i, 0, 25, SZ);
         dx.drawImage(Art.dough(shape), 0, 0);
         const q = clip.getContext('2d'); q.globalCompositeOperation = 'source-over'; q.clearRect(0, 0, SZ, SZ); q.drawImage(temp, 0, 0);
         q.globalCompositeOperation = 'destination-in'; q.fill(Art.shapePath(shape)); q.globalCompositeOperation = 'source-over';
@@ -195,8 +198,8 @@
     $('[data-clear]').onclick = () => { if (cur || !ops.length) return; cleared = ops; ops = []; replay(); show(); dirty = true; toast('Cleared. Undo brings it back.', 1500); };
     pick();
 
-    const lim = (v) => Math.max(-20, Math.min(SZ + 20, v)); // the server's clamp, so the cap sits where the TV puts it
-    const point = (e) => { const r = cv.getBoundingClientRect(); return [lim(Math.round((e.clientX - r.left) / r.width * SZ)), lim(Math.round((e.clientY - r.top) / r.height * (SZ + OFF)) - OFF)]; };
+    const lim = (v) => Math.max(-20, Math.min(SZ + 20, v)); // the server's clamp, so the cap or stick sits where the TV puts it
+    const point = (e) => { const r = cv.getBoundingClientRect(); return [lim(Math.round((e.clientX - r.left) / r.width * SZ)), lim(Math.round((e.clientY - r.top) / r.height * TALL) - OFF)]; };
     const INK = 20000; // lib/art.js MAX_NUMBERS: the server keeps nothing past this
     const used = () => ops.reduce((n, o) => n + (o.p ? o.p.length : 0), 0) + (cur ? cur.op.p.length : 0);
     const clampXY = ([x, y]) => [Math.max(0, Math.min(SZ - 1, x)), Math.max(0, Math.min(SZ - 1, y))];
@@ -235,7 +238,7 @@
       if (!ops.length) return toast(kind === 'cookie' ? 'Pipe some icing on it first!' : 'Draw something first!');
       sent = true; const b = $('.send'); b.disabled = true;
       const r = await send('drawing', { slot, ops });
-      if (r.ok || r.slot != null) { resume = null; toast(['Lovely!', 'Gorgeous!', 'A masterpiece. Probably.', 'Into the box it goes!'][Math.floor(Math.random() * 4)], 1200); screen = ''; render(); } else { sent = false; b.disabled = false; toast(r.error); }
+      if (r.ok || r.slot != null) { resume = null; toast(W.praise[Math.floor(Math.random() * W.praise.length)], 1200); screen = ''; render(); } else { sent = false; b.disabled = false; toast(r.error); }
     };
     (function saveDraft() {
       if (screen !== key) return;
@@ -248,9 +251,9 @@
   // ---------- writing ----------
   let prompts = null, typed = '';
   function writeScreen() {
-    const W = S.write, K = KINDS[S.kind], key = 'write' + S.round;
+    const W = S.write, K = craft(), key = 'write' + S.round;
     if (to(key, `${top(K.write)}${card(`<p>${esc(K.writeHow)}</p>`)}
-      <form class="row"><input type="text" id="lab" maxlength="${W.limit}" autocomplete="off" enterkeyhint="send" placeholder="Write a ${esc(K.label)}…" aria-label="${esc(K.label)}"><button>Add</button></form>
+      <form class="row"><input type="text" id="lab" maxlength="${W.limit}" autocomplete="off" enterkeyhint="send" placeholder="Write ${esc(a(K.label))}…" aria-label="${esc(K.label)}"><button>Add</button></form>
       <p class="small" id="left"></p>
       <button class="plain" id="idea">Need an idea?</button><div class="idea" id="prompt" hidden></div>
       <div class="labels" id="mine"></div>`)) {
@@ -287,16 +290,16 @@
   function assembleScreen() {
     const A = S.assemble, kind = S.kind, key = 'assemble' + S.round + ':' + A.drawings.map((d) => (art.has(d.id) ? 1 : 0)).join('');
     if (screen === key) return;
-    const sweater = kind === 'sweater';
+    const sweater = kind === 'sweater', K = craft(), { BASES, LAYOUTS } = Theme.kinds;
     const prev = assembleScreen.pick?.round === S.round ? assembleScreen.pick : null;
     const pickd = assembleScreen.pick = prev || { round: S.round, drawing: null, label: null, colour: 0, layout: 'grid' };
     to(key, `${top('Build your entry')}
       <canvas class="preview" width="800" height="600"></canvas>
-      <p class="label">PICK ${kind === 'ornament' ? 'AN' : 'A'} ${esc(KINDS[kind].one.toUpperCase())}</p>
+      <p class="label">PICK ${esc(a(K.one).toUpperCase())}</p>
       <div class="choices">${A.drawings.map((d) => `<button data-d="${esc(d.id)}" aria-label="Drawing"><canvas width="200" height="200"></canvas></button>`).join('')}</div>
-      <p class="label">PICK A ${esc(KINDS[kind].label.toUpperCase())}</p>
+      <p class="label">PICK ${esc(a(K.label).toUpperCase())}</p>
       <div class="words">${A.labels.map((l) => `<button data-l="${esc(l.id)}">${esc(l.text)}</button>`).join('')}</div>
-      ${sweater ? `<p class="label">SWEATER COLOUR</p><div class="swatches" style="--n:8">${SWEATERS.map((q, i) => `<button data-c="${i}" aria-label="Colour ${i + 1}" style="background:${q}"></button>`).join('')}</div>
+      ${sweater ? `<p class="label">${Theme.words.pickColour}</p><div class="swatches" style="--n:8">${BASES.map((q, i) => `<button data-c="${i}" aria-label="Colour ${i + 1}" style="background:${q}"></button>`).join('')}</div>
         <p class="label">PATTERN</p><div class="layouts">${LAYOUTS.map((l) => `<button data-y="${l.id}">${esc(l.name)}</button>`).join('')}</div>` : ''}
       <button class="green" id="go">Enter it!</button>`);
     $$('[data-d]').forEach((b) => { thumb(b.querySelector('canvas'), art.get(b.dataset.d), kind); b.onclick = () => { pickd.drawing = b.dataset.d; sync(); }; });
@@ -326,13 +329,12 @@
   }
 
   // ---------- voting ----------
-  const EMOJI = { snow: '❄️', cookie: '🍪', heart: '❤️', laugh: '😂' };
   function voteScreen() {
     const V = S.showdown, key = `vote${S.round}-${V.index}-${V.stage}-${art.has(V.a.drawing) && art.has(V.b.drawing)}`;
     if (to(key, `${top(V.stage === 'vote' ? (V.mine ? "You're in this one!" : 'Which is better?') : 'The votes are in')}
       <div class="vs"><button class="pickme" data-s="a"><canvas width="600" height="420"></canvas><span></span></button><p class="or">OR</p><button class="pickme" data-s="b"><canvas width="600" height="420"></canvas><span></span></button></div>
       <p class="center small" id="note"></p>
-      <div class="reacts">${REACTIONS.map((r) => `<button data-r="${r}" aria-label="${r}">${EMOJI[r]}</button>`).join('')}</div>`)) {
+      <div class="reacts">${Theme.kinds.REACTIONS.map((r) => `<button data-r="${r}" aria-label="${r}">${Theme.words.emoji[r]}</button>`).join('')}</div>`)) {
       for (const side of ['a', 'b']) {
         const b = $(`[data-s=${side}]`), e = V[side];
         Scene.entry(b.querySelector('canvas').getContext('2d'), e, art.get(e.drawing), 10, 10, 580, 400, { s: 3, labels: false });
@@ -350,7 +352,7 @@
       b.setAttribute('aria-pressed', String(V.myVote === side || (V.stage === 'result' && V.winner === side)));
       b.disabled = V.mine || V.stage !== 'vote';
     }
-    $('#note').textContent = V.stage === 'result' ? (V.tie ? "A tie! Santa's casting vote decides." : '') : V.mine ? 'Cheer them on with reactions.' : V.myVote ? 'Vote in! You can still change it.' : 'Tap your favourite.';
+    $('#note').textContent = V.stage === 'result' ? (V.tie ? Theme.words.tie.phone : '') : V.mine ? 'Cheer them on with reactions.' : V.myVote ? 'Vote in! You can still change it.' : 'Tap your favourite.';
   }
 
   // ---------- scores ----------

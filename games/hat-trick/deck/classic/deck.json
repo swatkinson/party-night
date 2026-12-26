@@ -1,0 +1,366 @@
+[
+  {
+    "file": "one-piece.jpg",
+    "anime": "One Piece",
+    "character": "Monkey D. Luffy",
+    "w": 703,
+    "h": 900,
+    "hat": {
+      "x": 0.543,
+      "y": 0.1,
+      "r": 0.2
+    },
+    "source": "https://onepiece.fandom.com/wiki/File:Monkey_D._Luffy_Anime_Pre_Timeskip_Infobox.png"
+  },
+  {
+    "file": "pokemon.jpg",
+    "anime": "Pokémon",
+    "character": "Ash Ketchum",
+    "w": 1280,
+    "h": 722,
+    "hat": {
+      "x": 0.315,
+      "y": 0.385,
+      "r": 0.1
+    },
+    "source": "https://pokemon.fandom.com/wiki/File:Ash_and_Cilan.png"
+  },
+  {
+    "file": "konosuba.jpg",
+    "anime": "Konosuba",
+    "character": "Megumin",
+    "w": 1216,
+    "h": 900,
+    "hat": {
+      "x": 0.517,
+      "y": 0.23,
+      "r": 0.164
+    },
+    "source": "https://konosuba.fandom.com/wiki/File:Megumin_5.jpg"
+  },
+  {
+    "file": "bleach.jpg",
+    "anime": "Bleach",
+    "character": "Kisuke Urahara",
+    "w": 1200,
+    "h": 900,
+    "hat": {
+      "x": 0.491,
+      "y": 0.183,
+      "r": 0.11
+    },
+    "source": "https://bleach.fandom.com/wiki/File:Ep19UraharaZanpakut%C5%8D.png"
+  },
+  {
+    "file": "jojo.jpg",
+    "anime": "JoJo's Bizarre Adventure",
+    "character": "Jotaro Kujo",
+    "w": 1280,
+    "h": 720,
+    "hat": {
+      "x": 0.54,
+      "y": 0.11,
+      "r": 0.072
+    },
+    "source": "https://jojo.fandom.com/wiki/File:CNBT_Jotaro.png"
+  },
+  {
+    "file": "naruto.jpg",
+    "anime": "Naruto",
+    "character": "Hiruzen Sarutobi",
+    "w": 1225,
+    "h": 900,
+    "hat": {
+      "x": 0.5,
+      "y": 0.178,
+      "r": 0.14
+    },
+    "source": "https://naruto.fandom.com/wiki/File:Hiruzen_Sarutobi.png"
+  },
+  {
+    "file": "hunter-x-hunter.jpg",
+    "anime": "Hunter x Hunter",
+    "character": "Kite",
+    "w": 1280,
+    "h": 720,
+    "hat": {
+      "x": 0.525,
+      "y": 0.1,
+      "r": 0.075
+    },
+    "source": "https://hunterxhunter.fandom.com/wiki/File:Kite_hits_Gon.png"
+  },
+  {
+    "file": "little-witch-academia.jpg",
+    "anime": "Little Witch Academia",
+    "character": "Akko Kagari",
+    "w": 1152,
+    "h": 810,
+    "hat": {
+      "x": 0.432,
+      "y": 0.1,
+      "r": 0.094
+    },
+    "source": "https://little-witch-academia.fandom.com/wiki/File:Akko%27s_hitchhike_attempt_2_LWA_19.jpg"
+  },
+  {
+    "file": "bungo-stray-dogs.jpg",
+    "anime": "Bungo Stray Dogs",
+    "character": "Chuya Nakahara",
+    "w": 744,
+    "h": 900,
+    "hat": {
+      "x": 0.504,
+      "y": 0.118,
+      "r": 0.1
+    },
+    "source": "https://bungostraydogs.fandom.com/wiki/File:0048_SR_Chuya_Nakahara.png"
+  },
+  {
+    "file": "lupin.jpg",
+    "anime": "Lupin the Third",
+    "character": "Daisuke Jigen",
+    "w": 1000,
+    "h": 563,
+    "hat": {
+      "x": 0.627,
+      "y": 0.163,
+      "r": 0.1
+    },
+    "source": "https://lupin.fandom.com/wiki/File:Part_5_Episode_6_-_Jigen_explaining.jpg"
+  },
+  {
+    "file": "delicious-in-dungeon.jpg",
+    "anime": "Delicious in Dungeon",
+    "character": "Senshi",
+    "w": 1280,
+    "h": 720,
+    "hat": {
+      "x": 0.489,
+      "y": 0.19,
+      "r": 0.1
+    },
+    "source": "https://delicious-in-dungeon.fandom.com/wiki/File:Senshi%27s_first_appearance.png"
+  },
+  {
+    "file": "made-in-abyss.jpg",
+    "anime": "Made in Abyss",
+    "character": "Nanachi",
+    "w": 1280,
+    "h": 720,
+    "hat": {
+      "x": 0.865,
+      "y": 0.34,
+      "r": 0.1
+    },
+    "source": "https://madeinabyss.fandom.com/wiki/File:Riko%27s_group_arriving_in_L6_Anime.png"
+  },
+  {
+    "file": "golden-kamuy.jpg",
+    "anime": "Golden Kamuy",
+    "character": "Saichi Sugimoto",
+    "w": 1280,
+    "h": 720,
+    "hat": {
+      "x": 0.62,
+      "y": 0.16,
+      "r": 0.1
+    },
+    "source": "https://goldenkamuy.fandom.com/wiki/File:Sugimoto_Episode_06_10.png"
+  },
+  {
+    "file": "totoro.jpg",
+    "anime": "My Neighbor Totoro",
+    "character": "Mei Kusakabe",
+    "w": 1088,
+    "h": 690,
+    "hat": {
+      "x": 0.647,
+      "y": 0.11,
+      "r": 0.1
+    },
+    "source": "https://ghibli.fandom.com/wiki/File:Tonari_no_Totoro_-_Sosuke_and_mini_Totoro.png"
+  },
+  {
+    "file": "my-hero-academia.jpg",
+    "anime": "My Hero Academia",
+    "character": "Kota Izumi",
+    "w": 1280,
+    "h": 720,
+    "hat": {
+      "x": 0.225,
+      "y": 0.205,
+      "r": 0.08
+    },
+    "source": "https://myheroacademia.fandom.com/wiki/File:Izuku_greets_Kota.png"
+  },
+  {
+    "file": "soul-eater.jpg",
+    "anime": "Soul Eater",
+    "character": "Blair",
+    "w": 1280,
+    "h": 720,
+    "hat": {
+      "x": 0.59,
+      "y": 0.197,
+      "r": 0.1
+    },
+    "source": "https://souleater.fandom.com/wiki/File:Blair_(Anime_-_Episode_1)_-_(13).png"
+  },
+  {
+    "file": "demon-slayer.jpg",
+    "anime": "Demon Slayer",
+    "character": "Muzan Kibutsuji",
+    "w": 849,
+    "h": 900,
+    "hat": {
+      "x": 0.562,
+      "y": 0.08,
+      "r": 0.1
+    },
+    "source": "https://kimetsu-no-yaiba.fandom.com/wiki/File:Muzan_Kibutsuji_Full_Body_(Anime).png"
+  },
+  {
+    "file": "assassination-classroom.jpg",
+    "anime": "Assassination Classroom",
+    "character": "Koro-sensei",
+    "w": 990,
+    "h": 557,
+    "hat": {
+      "x": 0.505,
+      "y": 0.19,
+      "r": 0.055
+    },
+    "source": "https://ansatsukyoshitsu.fandom.com/wiki/File:Koro-sensei_Ova.jpg"
+  },
+  {
+    "file": "attack-on-titan.jpg",
+    "anime": "Attack on Titan",
+    "character": "Kenny Ackerman",
+    "w": 793,
+    "h": 793,
+    "hat": {
+      "x": 0.58,
+      "y": 0.16,
+      "r": 0.16
+    },
+    "source": "https://attackontitan.fandom.com/wiki/File:Kenny_Ackermann_(Anime)_character_image.png"
+  },
+  {
+    "file": "one-punch-man.jpg",
+    "anime": "One Punch Man",
+    "character": "Mumen Rider",
+    "w": 675,
+    "h": 900,
+    "hat": {
+      "x": 0.479,
+      "y": 0.129,
+      "r": 0.16
+    },
+    "source": "https://onepunchman.fandom.com/wiki/File:Mumen_Rider_Anime_Profile.png"
+  },
+  {
+    "file": "ranking-of-kings.jpg",
+    "anime": "Ranking of Kings",
+    "character": "Bojji",
+    "w": 900,
+    "h": 900,
+    "hat": {
+      "x": 0.269,
+      "y": 0.107,
+      "r": 0.09
+    },
+    "source": "https://ousamaranking.fandom.com/wiki/File:Bojji_2022_anime_intro.jpg"
+  },
+  {
+    "file": "hanako-kun.jpg",
+    "anime": "Toilet-Bound Hanako-kun",
+    "character": "Hanako",
+    "w": 960,
+    "h": 508,
+    "hat": {
+      "x": 0.561,
+      "y": 0.191,
+      "r": 0.1
+    },
+    "source": "https://hanako-kun.fandom.com/wiki/File:JSHK_Episode_1_(08).png"
+  },
+  {
+    "file": "sailor-moon.jpg",
+    "anime": "Sailor Moon",
+    "character": "Tuxedo Mask",
+    "w": 701,
+    "h": 470,
+    "hat": {
+      "x": 0.383,
+      "y": 0.112,
+      "r": 0.087
+    },
+    "source": "https://sailormoon.fandom.com/wiki/File:363.jpg"
+  },
+  {
+    "file": "monogatari.jpg",
+    "anime": "Monogatari",
+    "character": "Yotsugi Ononoki",
+    "w": 1280,
+    "h": 720,
+    "hat": {
+      "x": 0.843,
+      "y": 0.204,
+      "r": 0.1
+    },
+    "source": "https://bakemonogatari.fandom.com/wiki/File:Tumblr_my62837ODy1r22euyo1_1280.png"
+  },
+  {
+    "file": "digimon.jpg",
+    "anime": "Digimon Adventure",
+    "character": "T.K. Takaishi",
+    "w": 1000,
+    "h": 563,
+    "hat": {
+      "x": 0.2,
+      "y": 0.12,
+      "r": 0.085
+    },
+    "source": "https://digimon.fandom.com/wiki/File:Takeru_Takaishi_%26_Patamon.jpg"
+  },
+  {
+    "file": "dragon-ball.jpg",
+    "anime": "Dragon Ball",
+    "character": "Gohan",
+    "w": 1200,
+    "h": 900,
+    "hat": {
+      "x": 0.6,
+      "y": 0.15,
+      "r": 0.13
+    },
+    "source": "https://dragonball.fandom.com/wiki/File:Gohan_in_the_woods.png"
+  },
+  {
+    "file": "detective-conan.jpg",
+    "anime": "Detective Conan",
+    "character": "Kaito Kid",
+    "w": 1280,
+    "h": 719,
+    "hat": {
+      "x": 0.507,
+      "y": 0.192,
+      "r": 0.11
+    },
+    "source": "https://detectiveconan.fandom.com/wiki/File:Infobox_-_Kaitou_Kid.png"
+  },
+  {
+    "file": "cells-at-work.jpg",
+    "anime": "Cells at Work!",
+    "character": "Red Blood Cell NT4201",
+    "w": 878,
+    "h": 885,
+    "hat": {
+      "x": 0.489,
+      "y": 0.13,
+      "r": 0.15
+    },
+    "source": "https://cellsatwork.fandom.com/wiki/File:Kouhai_RBC_anime_Ep12.png"
+  }
+]

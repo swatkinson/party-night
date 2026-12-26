@@ -1,4 +1,4 @@
-// Plays pretend teams through Frostbite Fort at full speed and prints how they do.
+// Plays pretend teams through Sandcastle Siege at full speed and prints how they do.
 // `node games/frostbite/design/simulate.js [runs]`. Change lib/config.js, rerun, compare.
 const { createEngine } = require('../lib/engine');
 const cfg = require('../lib/config');

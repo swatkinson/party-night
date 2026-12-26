@@ -51,7 +51,7 @@ In the browser, every room serves `party.js` (from the hub), which sets `window.
 
 ### Rules every game follows
 1. **Relative URLs only** in pages, CSS and scripts: `href="style.css"`, `src="socket.io/socket.io.js"`, `fetch("api/x")`, `url(fonts/x.woff2)`. Connect with `PARTY.socket()`. A room is served under `/<slug>/<CODE>/`, so a leading `/` points at the hub, not the room. `npm run check` rejects root-absolute URLs.
-2. **The server is the authority.** Keep the game state on the server. Send each client a view with only what it may see (the phones never get the answer or other players' secrets), and treat everything from a phone as untrusted: validate it, clamp it, and ignore it when it's not that player's turn. (Name That Carol is an exception: its logic runs in the TV page, inherited from James's original.)
+2. **The server is the authority.** Keep the game state on the server. Send each client a view with only what it may see (the phones never get the answer or other players' secrets), and treat everything from a phone as untrusted: validate it, clamp it, and ignore it when it's not that player's turn.
 3. **TV page** (`<slug>/tv`): the shared screen on a TV across a room. Make it big, readable from the couch and animated. Lay it out on a fixed 1600×900 stage scaled to the window, as in the template. Show the join QR code, the room code (big), the URL and the players in the lobby. Don't assume a mouse: the host may have only a remote or a keyboard (Space/Enter to advance, F for fullscreen).
 4. **Phone page** (`<slug>/`): what players hold. Design for portrait phones first, with big touch targets, no hover-only controls and no zooming. People join by typing a name. Store the player's id in localStorage under a key prefixed with the slug, so a refresh or a dropped connection rejoins as the same player.
 5. **The VIP** (the first player in) starts the game and changes settings from their phone. The TV can do the same.
@@ -113,6 +113,13 @@ seats.on('state', (seat, state) => { /* what the server sent this player */ });
 - **Everything on the TV is public**, so never give controller players a secret.
 - **Fast games** feel laggy if each input goes to the server and back. In those, run the simulation in the TV page, read local controllers directly, and keep the room, players and scores on the server.
 - Set `"controllers": true` in `game.json` for the menu's badge. People can test theirs at `/pads`. In tests, drive `PartyPads.create({ auto: false, read, now })` with fakes, as `test/pads.test.js` does.
+
+### Christmas mode
+Games that began as Christmas games open in a regular theme, with a **Christmas mode** switch in the lobby that brings the original back. It's off in every new room.
+- The server owns `theme` (`'classic'` or `'christmas'`) and sends it in every view. The VIP's `theme` event `{ theme }` or the TV's sets it, only in the lobby (Fire Sale has no rounds, so it switches any time), and it carries over to "play again".
+- The VIP's phone has the switch; on the TV, press **C** or click it.
+- Both themes play by the same rules and numbers. The regular cover is `cover.svg`; the Christmas one is kept as `cover-christmas.svg`.
+- When you change one of these games, keep both themes working and tested. New games don't need this.
 
 ### Cover art
 `cover.svg` is the game's box art in the menu: a 600×900 portrait capsule, as in a game library. Make it look like a real game cover: a bold title treatment, strong colour, one memorable image, and readable at 200px wide. It's rendered with `<img>`, so:

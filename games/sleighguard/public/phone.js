@@ -1,8 +1,19 @@
-// Sleighguard: the phone is a joystick. Drag anywhere on the pad to fly; the blaster fires by itself.
+// Sliceguard: the phone is a joystick. Drag anywhere on the pad to fly; the blaster fires by itself.
 // The screen is rebuilt only when the mode changes (join, lobby, flight, ending), so a finger on the
 // pad is never interrupted by an update; the 4-a-second updates just change a few labels.
 (() => {
-  const A = window.SG_ART;
+  const { WORDS } = window.SG_WORDS;
+  // the page arrives already marked with the room's theme; every view repeats it
+  let theme = null, w = null, A = null;
+  function applyTheme(name) {
+    if (!WORDS[name] || name === theme) return;
+    theme = name;
+    w = WORDS[name];
+    A = { ...window.SG_ART, ...window.SG_ART.themes[name] };
+    document.documentElement.dataset.theme = name;
+    document.title = w.title;
+  }
+  applyTheme(document.documentElement.dataset.theme);
   const app = document.getElementById('app');
   const esc = (t) => String(t ?? '').replace(/[&<>"']/g, (c) => '&#' + c.charCodeAt(0) + ';');
   const KEY = 'sleighguard-player';
@@ -28,7 +39,7 @@
       if (r && r.error) { myId = null; try { localStorage.removeItem(KEY); } catch { /* fine */ } render(); }
     });
   });
-  socket.on('state', (s) => { state = s; render(); });
+  socket.on('state', (s) => { state = s; applyTheme(s.theme); render(); });
 
   // keep the screen awake while flying
   let lock = null;
@@ -98,7 +109,7 @@
     const draw = (now) => {
       if (!cvs.isConnected) return;
       g.clearRect(0, 0, cvs.width, cvs.height);
-      g.save(); g.translate(cvs.width * 0.42, cvs.height * 0.62); g.scale(cvs.width / 170, cvs.width / 170);
+      g.save(); g.translate(cvs.width * 0.42, cvs.height * A.avatarY); g.scale(cvs.width / 170, cvs.width / 170);
       A.drawRider(g, Number(cvs.dataset.o), (now - t0) / 1000);
       g.restore();
       requestAnimationFrame(draw);
@@ -108,25 +119,26 @@
   }
   const fitOf = () => A.OUTFITS[(state.me.outfit || 0) % 8];
   const inkOf = (hex) => { const n = parseInt(hex.slice(1), 16); return ((n >> 16) * 299 + ((n >> 8) & 255) * 587 + (n & 255) * 114) / 1000 > 150 ? '#111' : '#fff'; };
-  const nameBar = () => { const f = fitOf(); return `<div class="namebar" style="--c:${f.coat};--t:${inkOf(f.coat)}"><span>${esc(state.me.name)}</span><small id="nbr">${esc(f.name)} elf</small></div>`; };
+  const nameBar = () => { const f = fitOf(); return `<div class="namebar" style="--c:${f.coat};--t:${inkOf(f.coat)}"><span>${esc(state.me.name)}</span><small id="nbr">${esc(f.name)} ${w.rider}</small></div>`; };
   const setText = (id, t) => { const e = document.getElementById(id); if (e && e.textContent !== String(t)) e.textContent = t; };
 
   function render() {
     if (!state || !state.me) return renderJoin();
     const s = state;
     const m = s.phase === 'over' ? (s.result ? 'results' : 'ending') : s.phase;
-    const k = m + '|' + s.me.outfit + '|' + s.isVip + (m === 'results' ? JSON.stringify(s.result) : '');
+    const k = theme + '|' + m + '|' + s.me.outfit + '|' + s.isVip + (m === 'results' ? JSON.stringify(s.result) : '');
     if (k !== mode) { mode = k; build(m); }
     update(m);
   }
 
   function renderJoin() {
-    if (mode === 'join') return;
-    mode = 'join';
-    app.innerHTML = `<h1>SLEIGH<span>GUARD</span></h1>
-      <p class="muted" style="font-size:19px;margin:0">Santa needs an escort tonight. Type your name, then look at the TV.</p>
-      <form id="f" style="display:flex;flex-direction:column;gap:12px"><input id="name" maxlength="14" autocomplete="off" autocapitalize="words" placeholder="Your elf name">
-      <p class="err" id="err">${esc(error)}</p><button class="big">Join the squadron</button></form>`;
+    if (mode === theme + 'join') return;
+    mode = theme + 'join';
+    const typed = document.getElementById('name')?.value || ''; // kept if the theme changes meanwhile
+    app.innerHTML = `<h1>${w.logo[0]}<span>${w.logo[1]}</span></h1>
+      <p class="muted" style="font-size:19px;margin:0">${esc(w.phone.join)}</p>
+      <form id="f" style="display:flex;flex-direction:column;gap:12px"><input id="name" maxlength="14" autocomplete="off" autocapitalize="words" placeholder="${esc(w.phone.name)}" value="${esc(typed)}">
+      <p class="err" id="err">${esc(error)}</p><button class="big">${esc(w.phone.joinButton)}</button></form>`;
     document.getElementById('f').onsubmit = async (e) => {
       e.preventDefault();
       wake();
@@ -141,22 +153,24 @@
     const s = state;
     if (m === 'lobby') {
       app.innerHTML = `${nameBar()}
-        <canvas class="avatar" id="av" width="480" height="380"></canvas>
+        <canvas class="avatar${s.isVip ? ' small' : ''}" id="av" width="480" height="380"></canvas>
         <button class="ghost" id="outfit">Change outfit</button>
         ${PAD('Practice here: drag to fly.<br>Find yourself on the TV!')}
-        ${s.isVip ? `<div class="row seg" id="diff">${['cozy', 'merry', 'naughty'].map((d) => `<button data-d="${d}">${d[0].toUpperCase() + d.slice(1)}</button>`).join('')}</div>
+        ${s.isVip ? `<div class="row seg" id="diff">${Object.entries(w.difficulties).map(([d, label]) => `<button data-d="${d}">${esc(label)}</button>`).join('')}</div>
+          <button class="themeswitch" id="theme" role="switch" aria-checked="${theme === 'christmas'}">Christmas mode<i class="sw"></i></button>
           <button class="big" id="start">Everyone's in: take off!</button>` : '<p class="tiny">The ★ VIP takes off when everyone\'s in.</p>'}
         <p class="err" id="err"></p>`;
       avatar(document.getElementById('av'), s.me.outfit);
       document.getElementById('outfit').onclick = () => send('outfit');
       const st = document.getElementById('start'); if (st) st.onclick = () => send('start');
+      const th = document.getElementById('theme'); if (th) th.onclick = () => send('theme', { theme: theme === 'christmas' ? 'classic' : 'christmas' });
       for (const b of app.querySelectorAll('#diff button')) b.onclick = () => send('difficulty', { level: b.dataset.d });
       bindPad(document.getElementById('pad'));
     } else if (m === 'play') {
       app.innerHTML = `${nameBar()}
-        <div class="hpline"><span>SANTA</span><div class="bar"><i id="hp"></i></div><span id="hpn"></span></div>
+        <div class="hpline"><span>${w.hero}</span><div class="bar"><i id="hp"></i></div><span id="hpn"></span></div>
         <div class="powers" id="pw"></div>
-        ${PAD('Drag to fly.<br>Your blaster fires by itself.')}
+        ${PAD(`Drag to fly.<br>Your ${w.weapon} fires by itself.`)}
         <div id="bombs"></div>
         ${s.isVip ? '<button class="ghost" id="quit" style="padding:10px;font-size:14px">End flight (VIP)</button>' : ''}
         <p class="err" id="err"></p>`;
@@ -171,10 +185,10 @@
       const i = r.players.findIndex((p) => p.name === s.me.name);
       const me = r.players[i] || { score: 0, kills: 0, blocked: 0, presents: 0, knocked: 0 };
       app.innerHTML = `${nameBar()}
-        <h2>${r.outcome === 'won' ? 'Christmas is saved!' : 'Christmas is cancelled.'}</h2>
+        <h2>${esc(r.outcome === 'won' ? w.results.won : w.results.lost)}</h2>
         ${i < 0 ? '<p class="muted">You joined after take-off. You\'re in for the next flight!</p>' : ''}
         <div class="res ${i < 0 ? 'hidden' : ''}"><div class="muted">You came #${i + 1} of ${r.players.length}</div><div class="pts">${me.score}</div>
-        <ul><li>${me.kills} ${me.kills === 1 ? "baddie" : "baddies"} blasted</li><li>${me.blocked} ${me.blocked === 1 ? "bullet" : "bullets"} taken for Santa</li><li>${me.presents} ${me.presents === 1 ? "present" : "presents"} grabbed</li><li>${me.knocked} knock-outs</li></ul></div>
+        <ul><li>${me.kills} ${me.kills === 1 ? "baddie" : "baddies"} blasted</li><li>${me.blocked} ${me.blocked === 1 ? "bullet" : "bullets"} ${w.results.blocked}</li><li>${me.presents} ${w.results.pickup[me.presents === 1 ? 0 : 1]} grabbed</li><li>${me.knocked} knock-outs</li></ul></div>
         ${s.isVip ? '<div class="row"><button class="big" id="again">Fly again</button><button class="big ghost" id="lob">Lobby</button></div>' : '<p class="tiny">The VIP decides what\'s next.</p>'}
         ${PARTY.backButton()}
         <p class="err" id="err"></p>`;
@@ -193,8 +207,8 @@
       setText('hpn', s.santa + '%');
       setText('nbr', `${s.me.score} pts`);
       const pw = [];
-      if (s.me.spread) pw.push(`✨ Triple Tinsel ${s.me.spread}s`);
-      if (s.me.shield) pw.push(`🔮 Snow Globe ${s.me.shield}s`);
+      if (s.me.spread) pw.push(`${w.powers[0]} ${s.me.spread}s`);
+      if (s.me.shield) pw.push(`${w.powers[1]} ${s.me.shield}s`);
       const pwEl = document.getElementById('pw');
       const pwHtml = pw.map((x) => `<span>${x}</span>`).join('') || (s.stage ? `<span>${esc(s.stage)}</span>` : '');
       if (pwEl && pwEl.innerHTML !== pwHtml) pwEl.innerHTML = pwHtml;
@@ -208,7 +222,7 @@
       if (s.me.down && !wasDown && navigator.vibrate) navigator.vibrate([120, 60, 120]);
       wasDown = s.me.down;
       const bombs = document.getElementById('bombs');
-      const bh = s.me.bombs ? `<button class="bombbtn" id="bomb">🔔 JINGLE BOMB${s.me.bombs > 1 ? ' ×' + s.me.bombs : ''}</button>` : '<div class="nobomb">Grab a red present to get a Jingle Bomb</div>';
+      const bh = s.me.bombs ? `<button class="bombbtn" id="bomb">${w.bomb.button}${s.me.bombs > 1 ? ' ×' + s.me.bombs : ''}</button>` : `<div class="nobomb">${esc(w.bomb.hint)}</div>`;
       if (bombs && bombs.dataset.k !== String(s.me.bombs)) {
         bombs.dataset.k = String(s.me.bombs); bombs.innerHTML = bh;
         const b = document.getElementById('bomb');
@@ -216,8 +230,8 @@
       }
     } else if (m === 'ending') {
       const won = s.outcome === 'won';
-      setText('endic', won ? '🎉' : '🕯️');
-      setText('endt', won ? 'You did it!' : 'Santa is down…');
+      setText('endic', won ? '🎉' : w.phone.lostIcon);
+      setText('endt', won ? 'You did it!' : w.phone.lost);
     }
   }
   render();

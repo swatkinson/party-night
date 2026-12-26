@@ -1,21 +1,25 @@
-// Tree Topper: connects one room's TV and phones to the rules in lib/engine.js. The server decides
-// everything; each client only gets what it may see (a phone gets its own hand, never anyone
-// else's). Drawings are sent once per socket on an 'art' message and referred to by id after that.
+// Bake Off (Tree Topper in Christmas mode): connects one room's TV and phones to the rules in
+// lib/engine.js. The server decides everything; each client only gets what it may see (a phone gets
+// its own hand, never anyone else's). Drawings are sent once per socket on an 'art' message and
+// referred to by id after that.
 const express = require('express');
+const fs = require('fs');
 const path = require('path');
 const { qrRoute } = require('../../lib/qr');
 const { createEngine } = require('./lib/engine');
-const { PROMPTS } = require('./lib/content');
+const { CONTENT } = require('./lib/content');
 const cfg = require('./lib/config');
 const { ROUNDS } = require('./public/kinds');
 
 function setup(ctx) {
   const { router, io } = ctx;
   const pub = path.join(__dirname, 'public');
-  router.get('/', (_req, res) => res.sendFile(path.join(pub, 'phone.html')));
-  router.get('/tv', (_req, res) => res.sendFile(path.join(pub, 'tv.html')));
+  // The page starts in the room's theme, so a reload doesn't flash the other one
+  const page = (file) => (_req, res) => res.type('html').set('Cache-Control', 'no-store').send(fs.readFileSync(path.join(pub, file), 'utf8').replace('data-theme="classic"', `data-theme="${g.theme}"`));
+  router.get('/', page('phone.html'));
+  router.get('/tv', page('tv.html'));
   router.get('/qr.png', qrRoute(ctx.publicUrl + '/', { dark: '#1A2333', light: '#FFF8EA' }));
-  router.get('/prompts.json', (_req, res) => res.json(PROMPTS));
+  router.get('/prompts.json', (_req, res) => res.set('Cache-Control', 'no-store').json(CONTENT[g.theme].prompts));
   router.use(express.static(pub, { index: false }));
 
   const engine = createEngine();
@@ -31,7 +35,7 @@ function setup(ctx) {
     return { id: e.id, kind: r.kind, drawing: e.drawing, shape: d?.shape || null, label: l?.text || '', colour: e.colour, layout: e.layout, artist: engine.name(d?.by), writer: engine.name(l?.by), assembler: engine.name(e.by) };
   }
   const people = () => g.players.map((p) => ({ n: p.n, name: p.name, on: p.connected, vip: p.id === g.vip, aud: p.audience, score: p.score, before: p.before, done: engine.stepDone(p) }));
-  const common = () => ({ phase: g.phase, seq: g.seq, now: engine.time(), ends: g.ends, startedAt: g.startedAt, round: g.round, rounds: ROUNDS.length, kind: ROUNDS[g.round], relaxed: g.relaxed, min: cfg.MIN_PLAYERS });
+  const common = () => ({ phase: g.phase, seq: g.seq, now: engine.time(), ends: g.ends, startedAt: g.startedAt, round: g.round, rounds: ROUNDS.length, kind: ROUNDS[g.round], relaxed: g.relaxed, theme: g.theme, min: cfg.MIN_PLAYERS });
 
   function matchupView(r, art) {
     const m = r.matchup;
@@ -114,7 +118,7 @@ function setup(ctx) {
         if (s.data.tv) { tv ||= tvView(tvArt); sendArt(s, tvArt); s.emit('state', tv); } else if (p) {
           const art = new Set(), v = phoneView(p, art);
           sendArt(s, art); s.emit('state', v);
-        } else if (s.data.playerId) { s.data.playerId = null; s.emit('gone'); }
+        } else if (s.data.playerId) { s.data.playerId = null; s.emit('gone'); } else s.emit('theme', { theme: g.theme }); // still on the join screen
       }
     });
   }
@@ -124,6 +128,7 @@ function setup(ctx) {
 
   // ---------- events ----------
   io.on('connection', (socket) => {
+    socket.emit('theme', { theme: g.theme });
     const on = (event, fn, { quiet } = {}) => socket.on(event, (data, ack) => {
       if (typeof data === 'function') { ack = data; data = {}; }
       let result;
@@ -148,6 +153,7 @@ function setup(ctx) {
       return r;
     });
     on('relaxed', boss(({ on: want }) => engine.setRelaxed(want)));
+    on('theme', boss(({ theme }) => engine.setTheme(theme)));
     on('start', boss(() => engine.start()));
     on('advance', boss(({ seq }) => engine.advance(Number.isInteger(seq) ? seq : null)));
     on('lobby', boss(() => engine.toLobby()));

@@ -1,12 +1,12 @@
 {
-  "title": "Sleighguard",
+  "title": "Sliceguard",
   "by": "James",
-  "tagline": "Ride a reindeer, blast the Coal Baron's crew, and get Santa home in one piece.",
-  "description": "Santa's reindeer are out on escort duty, so the sleigh flies on a candy-cane rocket and you're the elf commandos riding alongside. A co-op bullet hell for non-gamers: drag your phone to fly, your blaster fires by itself. Take hits for Santa, grab presents, and beat the Coal Baron before he turns Christmas into coal.",
+  "tagline": "Ride a giant pigeon and get Nonna's flying pizza van to the party in one piece.",
+  "description": "Nonna's rocket-powered van has one last pizza to deliver, and the Pineapple Baron wants it ruined. You're the couriers riding giant pigeons alongside. A co-op bullet hell for non-gamers: drag your phone to fly, your popper fires by itself. Take hits for Nonna, grab the takeout, and take the Baron off the menu.",
   "players": [1, 8],
   "minutes": 10,
-  "accent": "#D62839",
-  "tags": ["action", "christmas", "co-op"],
+  "accent": "#F2A52B",
+  "tags": ["action", "co-op"],
   "added": "2026-12-24",
   "tv": "tv",
   "phone": ""

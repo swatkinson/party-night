@@ -12,6 +12,6 @@ The hub creates a room whenever a TV opens `/<slug>/tv`, and calls the game's `s
 - **Closing:** a room closes after 30 idle minutes.
 
 ## Consequences
-- A game doesn't need any room logic of its own: its existing single-instance code becomes per-room for free. That's how James's Name That Carol pages got rooms without any change.
+- A game doesn't need any room logic of its own: its existing single-instance code becomes per-room for free.
 - Room state lives in memory, so a deploy or restart ends every open room. Deploy outside party hours.
 - Opening `/<slug>/tv` creates a room, so crawlers can make empty rooms. The idle sweep and a cap of 200 rooms bound this.

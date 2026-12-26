@@ -30,7 +30,7 @@ const COLORS = ['#EE6A3A', '#D9467A', '#3D6CD6', '#8A55C9', '#3C9A5A', '#D99A12'
   '#C2452D', '#2BA3B5', '#7C8A2A', '#B5578F', '#5A6B8C', '#E0784F'];
 
 const DEFAULT_SETTINGS = {
-  packs: { default: true, christmas: true, player: true },
+  packs: { default: true, christmas: false, player: true },
   normalRounds: 1,
   doubleRounds: 1,
   finale: true,
@@ -97,6 +97,9 @@ class Game {
     this.order = [];
     this.vipId = null;
     this.settings = sanitizeSettings(readJson(this.files.settings, DEFAULT_SETTINGS));
+    // Settings outlive the room, but Christmas doesn't: every new room starts with that pack off
+    this.settings.packs.christmas = false;
+    if (!this.settings.packs.player) this.settings.packs.default = true;
     this.playerCards = readJson(this.files.cards, []);
     this.timers = new Set();
     this.twistBag = []; // carries over from game to game

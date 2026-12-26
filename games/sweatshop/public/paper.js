@@ -1,8 +1,9 @@
 // Cut-paper drawing on a canvas: every shape is a polygon with slightly wobbly scissor edges and a
-// hard shadow. Also the cast: Block people whose heads open on a brass fastener.
+// hard shadow. Also the people: blocks whose heads open on a brass fastener. What they wear, and
+// everything else that differs between the themes, is in themes/.
 window.Paper = (() => {
-  const INK = '#2B1A10', CREAM = '#FFF6E4', RED = '#C8312F', GREEN = '#2F8A4A', GOLD = '#F2C230', WOOD = '#A06C39', DARKWOOD = '#6E4626';
-  const ELVES = ['#C8312F', '#2F7FC1', '#7B4BB3', '#E46FA0', '#E2852B', '#23A39A', '#8BB83C', '#F2C230'];
+  const INK = '#2B1A10', GOLD = '#F2C230';
+  const PLAYERS = ['#C8312F', '#2F7FC1', '#7B4BB3', '#E46FA0', '#E2852B', '#23A39A', '#8BB83C', '#F2C230'];
   const shade = (h, a) => { const n = parseInt(h.slice(1), 16), f = (v) => Math.max(0, Math.min(255, Math.round(a < 0 ? v * (1 + a) : v + (255 - v) * a))); return '#' + ((1 << 24) + (f(n >> 16) << 16) + (f(n >> 8 & 255) << 8) + f(n & 255)).toString(16).slice(1); };
   const noise = (x, y, k) => { const v = Math.sin(x * 12.9898 + y * 78.233 + k * 37.719) * 43758.5453; return (v - Math.floor(v)) * 2 - 1; };
 
@@ -90,22 +91,18 @@ window.Paper = (() => {
   const COATS = ['#E2A03A', '#7B4BB3', '#2F7FC1', '#E46FA0', '#D8433B', '#3C9A6A', '#23A39A', '#F2C230', '#59636E'];
   const HATS = ['#C8342F', '#F2B632', '#2E7D4F', '#4AA3D8', '#8A4CC0', '#E46FA0', '#F2852B'];
   const HAIR = ['#2B1A10', '#A8542A', '#E07B2A', '#E9C46A', '#5B3A20', '#1D1D24', '#C94F7C'];
-  const TOPS = ['toque', 'hair', 'cap', 'bunches', 'toque', 'bob', 'mohawk', 'curls'];
-  function kidLook(seed) {
+  // A theme's kids share everything but one kind of hat (`special`) and what `extra` puts on them
+  const TOPS = ['special', 'hair', 'cap', 'bunches', 'special', 'bob', 'mohawk', 'curls'];
+  function kidLook(seed, special) {
     const r = (k, n) => Math.floor((noise(seed % 9973, k, 5) + 1) / 2 * n * .9999);
     const top = TOPS[r(1, TOPS.length)], coat = COATS[r(2, COATS.length)];
     let hat = HATS[r(3, HATS.length)]; if (hat === coat) hat = HATS[(r(3, HATS.length) + 1) % HATS.length];
-    return { skin: SKINS[r(4, SKINS.length)], coat, top, hat, hair: HAIR[r(5, HAIR.length)], glasses: r(6, 5) === 0, freckles: r(7, 4) === 0, tooth: r(8, 3) === 0, scarf: r(9, 3) === 0 };
+    return { skin: SKINS[r(4, SKINS.length)], coat, top: top === 'special' ? special : top, hat, hair: HAIR[r(5, HAIR.length)], glasses: r(6, 5) === 0, freckles: r(7, 4) === 0, tooth: r(8, 3) === 0, extra: r(9, 3) === 0 };
   }
-  const elfLook = (n) => ({ elf: true, skin: '#F6CFAE', coat: GREEN, top: 'elf', hat: ELVES[n % ELVES.length] });
-  const SANTA = { santa: true, skin: '#F3C3A3', coat: RED, top: 'santa', hat: RED };
 
   const W = 66, TOP = -232, HY = -150, BOT = -100;
   function hatOf(c, k) {
     const t = TOP, h = k.hat, q = k.hair;
-    if (k.top === 'elf') { poly(c, [-W, t + 24, 23, t - 92, W, t + 24], h); rect(c, -W - 6, t + 12, 2 * W + 12, 20, '#fff'); circ(c, 23, t - 92, 13, '#fff'); }
-    if (k.top === 'santa') { poly(c, [-W, t + 22, 13, t - 66, W + 38, t - 10, W, t + 22], h); rect(c, -W - 8, t + 10, 2 * W + 16, 24, '#fff'); circ(c, W + 38, t - 6, 16, '#fff'); }
-    if (k.top === 'toque') { rect(c, -W - 2, t - 24, 2 * W + 4, 44, h); rect(c, -W - 6, t + 10, 2 * W + 12, 22, '#fff'); rect(c, -13, t - 48, 26, 26, '#fff'); }
     if (k.top === 'hair') poly(c, [-W - 3, t + 26, -W - 3, t - 14, -33, t - 2, -20, t - 22, 7, t - 2, 26, t - 20, W + 3, t - 8, W + 3, t + 18], q);
     if (k.top === 'cap') { rect(c, -W - 2, t - 20, 2 * W + 4, 42, h); rect(c, 13, t + 14, 86, 13, shade(h, -.25)); }
     if (k.top === 'bunches') { circ(c, -W - 6, t + 44, 24, q); circ(c, W + 6, t + 44, 24, q); rect(c, -W - 2, t - 8, 2 * W + 4, 30, q); }
@@ -123,18 +120,19 @@ window.Paper = (() => {
     if (mood === 'sad') { line(c, [l - 15, y - 17, l + 12, y - 28], '#111', 6); line(c, [r - 12, y - 28, r + 15, y - 17], '#111', 6); poly(c, [l - 6, y + 16, l, y + 34, l - 12, y + 34], '#7FC4F5', flat); }
     if (k.freckles) { c.fillStyle = shade(k.skin, -.3); for (const [x, q] of [[-36, 18], [-44, 24], [48, 18], [54, 24]]) c.fillRect(x, y + q - 4, 5, 5); }
   }
-  // open: how far the head is flapped up, in degrees. (x, y) is between the feet.
+  // open: how far the head is flapped up, in degrees. (x, y) is between the feet. A look's `parts` are
+  // drawn by its theme: coat (over the body), chin (on the jaw), back (behind the head), hat and face.
   function person(c, { x, y, s = 1, look: k, mood = 'normal', open = 0, mirror, shake = 0, t = 0, hold }) {
-    const skin = mood === 'furious' ? '#E8604C' : k.skin, dk = shade(k.coat, -.28);
+    const skin = mood === 'furious' ? '#E8604C' : k.skin, dk = k.sleeves || shade(k.coat, -.28), parts = k.parts || {};
     if (shake) { x += Math.sin(t / 17) * shake; y += Math.cos(t / 13) * shake * .5; }
     at(c, x, y, [mirror ? -s : s, s], 0, () => {
       rect(c, -46, -14, 38, 16, INK); rect(c, 8, -14, 38, 16, INK);
+      if (k.legs) { rect(c, -42, -20 - k.legs, 32, k.legs + 8, k.trousers); rect(c, 10, -20 - k.legs, 32, k.legs + 8, k.trousers); c.translate(0, -k.legs); }
       rect(c, -50, -108, 100, 96, k.coat);
       rect(c, -68, -98, 20, 56, dk); rect(c, 48, -98, 20, 56, dk);
-      if (k.elf || k.santa) { rect(c, -50, -46, 100, 13, INK, { shadow: false }); rect(c, -11, -50, 22, 21, GOLD, { shadow: false }); }
+      parts.coat?.(c, k);
       rect(c, -W, HY, 2 * W, BOT - HY, skin);
-      if (k.scarf) { rect(c, -58, -106, 116, 17, k.hat); rect(c, 20, -96, 18, 44, k.hat); }
-      if (k.santa) poly(c, [-W - 4, HY + 6, W + 4, HY + 6, W - 10, HY + 66, 0, HY + 90, -W + 10, HY + 66], '#fff');
+      parts.chin?.(c, { ...k, skin });
       const a = open * Math.PI / 180;
       if (open > .5) {
         const len = 2 * W - 7, ux = -W + len * Math.cos(a), uy = HY - len * Math.sin(a), th = Math.min(14, len * .45 * Math.tan(a));
@@ -142,10 +140,10 @@ window.Paper = (() => {
         c.fillStyle = '#C44861'; c.beginPath(); c.moveTo(4, HY + 1); c.lineTo(W - 16, HY + 1); c.lineTo(W - 18, HY - th); c.lineTo(8, HY - th * .8); c.fill();
       }
       c.save(); c.translate(-W, HY); c.rotate(-a); c.translate(W, -HY);
-      if (k.elf) { poly(c, [-W + 6, HY - 6, -W - 34, HY - 46, -W + 6, HY - 36], shade(skin, -.08)); poly(c, [W - 6, HY - 6, W + 34, HY - 46, W - 6, HY - 36], shade(skin, -.08)); }
+      parts.back?.(c, { ...k, skin });
       rect(c, -W, TOP, 2 * W, HY - TOP, skin);
       if (k.tooth && open > 6) rect(c, 24, HY - 2, 13, 12, '#fff', { shadow: false, jit: .5 });
-      hatOf(c, k); eyes(c, k, mood);
+      hatOf(c, k); parts.hat?.(c, k); eyes(c, k, mood); parts.face?.(c, { ...k, skin, mood });
       c.restore();
       circ(c, -W + 11, HY - 3, 9, '#C99A2E', { jit: .4 }); circ(c, -W + 9, HY - 6, 3.4, '#F7E3A0', { shadow: false, jit: 0 });
       if (hold) hold();
@@ -153,21 +151,23 @@ window.Paper = (() => {
   }
 
   // ---------- props ----------
-  function gift(c, x, y, s, colour, ribbon, rot = 0) {
-    at(c, x, y, s, rot, () => { rect(c, -34, -50, 68, 50, colour); rect(c, -7, -50, 14, 50, ribbon, { shadow: false }); poly(c, [0, -50, -26, -70, -22, -48], ribbon); poly(c, [0, -50, 26, -70, 22, -48], ribbon); });
+  function flames(c, cx, y, t) {
+    for (const [w, h, col, q] of [[74, 128, '#EE8A2A', 5], [42, 70, '#FFD34A', 7]]) {
+      c.save(); c.translate(cx, y); c.scale(1, .88 + .1 * Math.sin(t * q) + .05 * Math.sin(t * q * 2.7));
+      poly(c, [-w, 0, -w * .8, -h * .62, -w * .4, -h * .36, 0, -h, w * .4, -h * .4, w * .78, -h * .7, w, 0], col, { shadow: false }); c.restore();
+    }
   }
-  function coal(c, x, y, s) { at(c, x, y, s, 0, () => { poly(c, [-44, 10, -34, -26, -4, -40, 32, -28, 46, 6, 26, 32, -24, 34], '#2A2624'); poly(c, [-28, -16, -4, -30, 4, -12, -14, 0], '#4B4541', { shadow: false }); poly(c, [12, 8, 32, -6, 32, 14], '#4B4541', { shadow: false }); }); }
   // Paperwork seen from across the room. Generic on purpose: the TV never shows the real toy mid-shift.
-  function sheet(c, kind, x, y, s, rot) {
+  function sheet(c, kind, x, y, s, rot, order) {
     at(c, x, y, s, rot, () => {
       rect(c, -62, -46, 124, 92, '#FFFDF6');
-      if (kind === 'draw') { line(c, [-60, -43, 0, 8, 60, -43], '#C9B48E', 4); circ(c, 0, 10, 13, RED); }
+      if (kind === 'draw') order(c); // the theme's kind of letter
       if (kind === 'paint') line(c, [-36, 20, -28, -16, -16, -14, -10, 14, 2, 14, 10, -12, 22, -10, 34, 16], '#222', 6);
       if (kind === 'wrap') { circ(c, -22, -6, 18, '#E0463C', { shadow: false }); circ(c, 16, -14, 15, GOLD, { shadow: false }); circ(c, 8, 16, 19, '#3F94CF', { shadow: false }); }
     });
   }
-  // The painter's smudged letter, on one or more centred lines. Snow hides the missing letters.
-  function smudged(c, parts, x, y, size, max, fill = INK) {
+  // The painter's smudged letter, on one or more centred lines. The theme's `blot` hides the missing letters.
+  function smudged(c, parts, x, y, size, max, blot, fill = INK) {
     c.font = font(size, 'Hand');
     const words = [[]];
     for (const p of parts) {
@@ -185,13 +185,7 @@ window.Paper = (() => {
       const by = y + i * size * 1.15;
       for (const { w } of ln) {
         for (const b of w) {
-          if (b.t) { c.font = font(size, 'Hand'); c.textAlign = 'left'; c.fillStyle = fill; c.fillText(b.t, px, by); } else {
-            const n = Math.max(2, Math.round(b.w / (size * .38)));
-            c.fillStyle = '#A9C8DA';
-            for (let k = 0; k < n; k++) { c.beginPath(); c.arc(px + b.w * (k + .5) / n, by - size * (.28 + .08 * noise(k, px, 3)), size * .36, 0, 7); c.fill(); }
-            c.fillStyle = '#D3E6F0';
-            for (let k = 0; k < n; k++) { c.beginPath(); c.arc(px + b.w * (k + .5) / n - size * .06, by - size * .38, size * .2, 0, 7); c.fill(); }
-          }
+          if (b.t) { c.font = font(size, 'Hand'); c.textAlign = 'left'; c.fillStyle = fill; c.fillText(b.t, px, by); } else blot(c, px, by, b.w, size);
           px += b.w;
         }
         px += gap;
@@ -213,5 +207,5 @@ window.Paper = (() => {
   }
   const fonts = Promise.all([['SweatCut', 'fonts/LuckiestGuy-Regular.ttf'], ['SweatHand', 'fonts/PatrickHand-Regular.ttf']].map(async ([n, u]) => { const f = new FontFace(n, `url(${u})`); await f.load(); document.fonts.add(f); })).catch(() => {});
 
-  return { INK, CREAM, RED, GREEN, GOLD, WOOD, DARKWOOD, ELVES, SANTA, shade, noise, poly, rect, circ, star, line, at, text, wrap, block, bubble, person, kidLook, elfLook, gift, coal, sheet, smudged, grain, fonts };
+  return { HEAD_W: W, HEAD_TOP: TOP, JAW: HY, PLAYERS, shade, noise, poly, rect, circ, star, line, at, text, wrap, block, bubble, person, kidLook, flames, sheet, smudged, grain, fonts };
 })();

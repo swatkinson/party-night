@@ -43,3 +43,17 @@ test('dialedin: two rooms play separately at the same time', async (t) => {
   await a.tv.next('state', (s) => s.phase !== 'lobby');
   assert.strictEqual((await b.tv.next('state')).phase, 'lobby', 'starting room 1 does not start room 2');
 });
+
+test('dialedin: the Christmas pack starts off in every new room, even after a room turned it on', async (t) => {
+  const hub = await startHub({ only: ['dialedin'] });
+  t.after(hub.close);
+  const a = await lobby(hub, await hub.createRoom('dialedin'), ['Ana']);
+  t.after(() => a.all.forEach((s) => s.close()));
+  assert.strictEqual((await a.tv.next('state', (s) => s.settings)).settings.packs.christmas, false);
+  await a.phones[0].call('settings', { packs: { christmas: true, player: false } });
+  await a.tv.next('state', (s) => s.settings.packs.christmas);
+  const b = await lobby(hub, await hub.createRoom('dialedin'), ['Ben']);
+  t.after(() => b.all.forEach((s) => s.close()));
+  const packs = (await b.tv.next('state', (s) => s.settings)).settings.packs;
+  assert.deepStrictEqual(packs, { default: true, christmas: false, player: false });
+});

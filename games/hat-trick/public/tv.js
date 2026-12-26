@@ -3,7 +3,6 @@
   const stage = document.getElementById('stage');
   const esc = (t) => String(t ?? '').replace(/[&<>"']/g, (c) => '&#' + c.charCodeAt(0) + ';');
   const socket = PARTY.socket();
-  const ICONS = ['★', '❄', '🔔', '🎁'];
   const FRAME_W = 1060;
   const FRAME_H = 640;
 
@@ -11,16 +10,22 @@
   addEventListener('resize', fit);
   fit();
 
-  // Falling snow behind everything
-  const snow = document.getElementById('snow');
-  for (let i = 0; i < 60; i++) {
-    const f = document.createElement('i');
-    const size = 3 + Math.random() * 7;
-    f.style.cssText = `left:${Math.random() * 100}%;width:${size}px;height:${size}px;animation-duration:${8 + Math.random() * 12}s;animation-delay:${-Math.random() * 20}s;opacity:${0.3 + Math.random() * 0.6}`;
-    snow.appendChild(f);
+  // Colours follow <html data-theme>, words and art follow THEMES, sounds follow SFX.use
+  const backdrop = document.getElementById('backdrop');
+  let themeName = '';
+  let T = null;
+  function setTheme(name) {
+    if (name === themeName || !THEMES[name]) return;
+    themeName = name;
+    T = THEMES[name];
+    document.documentElement.dataset.theme = name;
+    backdrop.innerHTML = T.backdrop();
+    SFX.use(name);
   }
+  setTheme('classic');
+  const toggleTheme = () => socket.emit('theme', { theme: themeName === 'christmas' ? 'classic' : 'christmas' }, () => {});
 
-  // Sound unlocks on the first click or key; Space/Enter advances, F is fullscreen
+  // Sound unlocks on the first click or key; Space/Enter advances, C toggles Christmas mode, F is fullscreen
   const hint = document.getElementById('soundHint');
   const unlock = () => { SFX.unlock(); setTimeout(() => { if (SFX.on) hint.classList.add('gone'); }, 100); };
   addEventListener('pointerdown', unlock);
@@ -28,6 +33,8 @@
     unlock();
     if (e.key === 'f' || e.key === 'F') {
       if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen?.().catch(() => {});
+    } else if ((e.key === 'c' || e.key === 'C') && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) {
+      if (state && state.phase === 'lobby') toggleTheme();
     } else if (e.key === ' ' || e.key === 'Enter') {
       e.preventDefault();
       if (!state) return;
@@ -44,6 +51,7 @@
 
   socket.on('connect', () => socket.emit('tv:hello', {}, () => {}));
   socket.on('state', (s) => {
+    setTheme(s.theme);
     const pk = s.phase + ':' + s.round;
     if (pk !== phaseKey) {
       phaseStart = performance.now() - (s.elapsed || 0);
@@ -70,7 +78,7 @@
 
   function render() {
     const s = state;
-    const key = s.phase === 'guess' || s.phase === 'reveal' ? 'round' + s.round : s.phase + s.round;
+    const key = s.theme + (s.phase === 'guess' || s.phase === 'reveal' ? 'round' + s.round : s.phase + s.round);
     if (key !== screenKey) { screenKey = key; build(s); }
     update(s);
   }
@@ -79,15 +87,16 @@
   function build(s) {
     if (s.phase === 'lobby') {
       stage.innerHTML = `
-        <div class="logo"><span class="hat-icon">${hatSvg()}</span><div><h1>Hat Trick</h1><div class="sub">Spot the anime under the Santa hat</div></div></div>
+        <div class="logo"><span class="hat-icon">${T.hat}</span><div><h1>Hat Trick</h1><div class="sub">${T.tagline}</div></div></div>
+        <button class="switch" id="themeSwitch" type="button" role="switch" aria-checked="${s.theme === 'christmas'}" tabindex="-1"><kbd>C</kbd>Christmas mode<i></i></button>
         <div class="lobby">
           <div class="joinbox"><div class="qr"><img src="qr.png" alt="Scan to join"></div>
             <div class="code">Room <b>${esc(s.room)}</b></div>
             <div class="url">${esc(s.joinUrl.replace(/^https?:\/\//, ''))}</div></div>
           <div class="lobby-right">
             <div class="how">
-              <div><b>1</b> A tiny crop of a Santa hat appears</div>
-              <div><b>2</b> It slowly zooms out to show the whole scene</div>
+              <div><b>1</b> ${T.howCrop}</div>
+              <div><b>2</b> ${T.howZoom}</div>
               <div><b>3</b> Pick the anime on your phone. Faster = more points</div>
               <div><b>🔥</b> Three right in a row: streak bonus. Last round counts double</div>
             </div>
@@ -95,6 +104,7 @@
             <div class="players" id="players"></div>
           </div>
         </div>`;
+      document.getElementById('themeSwitch').onclick = toggleTheme;
     } else if (s.phase === 'intro') {
       stage.innerHTML = `<div class="intro">
         <div class="intro-label">${s.final ? 'Final round' : 'Round'}</div>
@@ -111,7 +121,7 @@
             <div class="timebar"><div id="timefill"></div></div>
           </div>
           <div class="right">
-            <div class="choices" id="choices">${s.choices.map((c, i) => `<div class="choice c${i}" data-i="${i}"><span class="ic">${ICONS[i]}</span><span class="t">${esc(c)}</span></div>`).join('')}</div>
+            <div class="choices" id="choices">${s.choices.map((c, i) => `<div class="choice c${i}" data-i="${i}"><span class="ic">${T.icons[i]}</span><span class="t">${esc(c)}</span></div>`).join('')}</div>
             <div class="mini" id="mini"></div>
           </div>
         </div>`;
@@ -140,7 +150,7 @@
     if (s.phase === 'lobby') {
       const st = document.getElementById('lobbyStatus');
       st.innerHTML = s.players.length
-        ? `<b>${s.players.length}</b> elf${s.players.length === 1 ? '' : 's'} in · ${s.rounds} rounds · waiting for 👑 to start`
+        ? `<b>${s.players.length}</b> ${T.crowd(s.players.length)} in · ${s.rounds} rounds · waiting for 👑 to start`
         : 'Scan the code to join';
       document.getElementById('players').innerHTML = s.players.map((p) => `<div class="player ${p.connected ? '' : 'off'}">${p.id === s.vipId ? '👑 ' : ''}${esc(p.name)}</div>`).join('');
     }
@@ -159,7 +169,7 @@
         if (!banner.classList.contains('show')) {
           const winners = s.players.filter((p) => p.right).sort((a, b) => a.answeredMs - b.answeredMs);
           banner.innerHTML = `<div class="an">${esc(s.answer.anime)}</div>${s.answer.character ? `<div class="ch">${esc(s.answer.character)}</div>` : ''}
-            <div class="who">${winners.length ? `⚡ Fastest: <b>${esc(winners[0].name)}</b> in ${(winners[0].answeredMs / 1000).toFixed(1)}s` : 'Nobody got it! 🎅'}</div>`;
+            <div class="who">${winners.length ? `⚡ Fastest: <b>${esc(winners[0].name)}</b> in ${(winners[0].answeredMs / 1000).toFixed(1)}s` : T.nobody}</div>`;
           banner.classList.add('show');
           document.getElementById('prompt').textContent = winners.length ? `${winners.length} of ${s.players.length} got it` : 'Stumped everyone';
           document.getElementById('frame').classList.add('revealed');
@@ -221,8 +231,4 @@
     }
   }
   requestAnimationFrame(frame);
-
-  function hatSvg() {
-    return `<svg viewBox="0 0 120 120" width="120" height="120"><path d="M18 92 C30 50 58 18 92 22 C104 24 108 40 100 52 C92 40 80 38 72 48 C64 60 70 80 78 92 Z" fill="#E0242F"/><rect x="10" y="86" width="84" height="20" rx="10" fill="#fff"/><circle cx="102" cy="56" r="12" fill="#fff"/></svg>`;
-  }
 })();

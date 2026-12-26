@@ -1,26 +1,28 @@
-// Frostbite Fort: connects one room's TV and phones to the rules in lib/engine.js. The server runs
-// the simulation; the TV draws it and the phones send builds, upgrades and snowball throws.
+// Sandcastle Siege (Frostbite Fort in Christmas mode): connects one room's TV and phones to the rules in lib/engine.js. The server runs
+// the simulation; the TV draws it and the phones send builds, upgrades and throws.
 const express = require('express');
 const path = require('path');
 const { qrRoute } = require('../../lib/qr');
 const { createEngine } = require('./lib/engine');
 const cfg = require('./lib/config');
+const WORDS = require('./public/words');
 
 // FROSTBITE_SPEED makes the game clock run faster, for tests and trying things out
 const SPEED = Math.max(1, Math.min(20, Math.round(Number(process.env.FROSTBITE_SPEED) || 1)));
 
 // What clients need to draw the map and the menus. Sent once per connection.
+// The words and art for both themes are already in the pages (public/words.js, public/art-*.js).
 const STATIC = {
   path: cfg.PATH, slots: cfg.SLOTS, igloo: cfg.IGLOO, towers: cfg.TOWERS, sellBack: cfg.SELL_BACK,
-  enemies: Object.fromEntries(Object.entries(cfg.ENEMIES).map(([k, e]) => [k, { name: e.name, blurb: e.blurb, r: e.r }])),
+  enemies: Object.fromEntries(Object.entries(cfg.ENEMIES).map(([k, e]) => [k, { r: e.r }])),
   types: Object.keys(cfg.ENEMIES),
   throw: cfg.RULES.throw, repair: cfg.RULES.repair, cocoa: cfg.RULES.cocoa, avalanche: cfg.RULES.avalanche,
-  difficulty: cfg.DIFFICULTY, waves: cfg.WAVES.length, maxPlayers: cfg.MAX_PLAYERS,
+  difficulty: Object.keys(cfg.DIFFICULTY), waves: cfg.WAVES.length, maxPlayers: cfg.MAX_PLAYERS,
 };
 
-// The penguin types each wave brings for the first time, for the TV's "watch out" card
-const NEW_IN = cfg.WAVES.map((w, i) => w.groups.map((x) => x[0])
-  .filter((t, j, a) => a.indexOf(t) === j && !cfg.WAVES.slice(0, i).some((v) => v.groups.some((x) => x[0] === t))));
+// The zombie types each wave brings for the first time, for the TV's "watch out" card
+const NEW_IN = cfg.WAVES.map((w, i) => w.map((x) => x[0])
+  .filter((t, j, a) => a.indexOf(t) === j && !cfg.WAVES.slice(0, i).some((v) => v.some((x) => x[0] === t))));
 
 function setup(ctx) {
   const { router, io } = ctx;
@@ -39,11 +41,11 @@ function setup(ctx) {
   const towersView = () => g.towers.map((t) => t && { type: t.type, level: t.level, color: E.player(t.owner)?.color || '#ccc', owner: E.player(t.owner)?.name || '?', ownerId: t.owner, invested: t.invested });
   const waveInfo = () => {
     const i = Math.min(g.wave, cfg.WAVES.length - 1);
-    return { wave: g.wave, waves: cfg.WAVES.length, waveName: cfg.WAVES[i].name, fresh: NEW_IN[i] };
+    return { wave: g.wave, waves: cfg.WAVES.length, waveName: WORDS[g.theme].waves[i], fresh: NEW_IN[i] };
   };
   const avalView = () => ({ meter: g.aval.meter, need: cfg.RULES.avalanche.kills, ready: E.avalReady(), holders: E.holders(), holdNeed: E.holdNeed(), holdT: +g.aval.holdT.toFixed(2) });
   const common = () => ({
-    phase: g.phase, paused: paused(), difficulty: g.difficulty, igloo: g.igloo, towers: towersView(), aval: avalView(),
+    phase: g.phase, theme: g.theme, paused: paused(), difficulty: g.difficulty, igloo: g.igloo, towers: towersView(), aval: avalView(),
     breakLeft: g.phase === 'break' ? Math.max(0, g.breakEnds - g.time) : 0, cocoaLeft: E.cocoaLeft(), result: g.result, ...waveInfo(),
   });
   const tvView = () => ({
@@ -70,7 +72,7 @@ function setup(ctx) {
   }
 
   // ---------- the clock ----------
-  // 20 steps a second. The TV gets every penguin 10 times a second and draws in between;
+  // 20 steps a second. The TV gets every zombie 10 times a second and draws in between;
   // phones get a lighter copy 5 times a second for their mini-map.
   let ticks = 0;
   const phoneFx = []; // other players' throws, saved up for the phones' slower updates
@@ -99,6 +101,7 @@ function setup(ctx) {
   // ---------- events ----------
   io.on('connection', (socket) => {
     socket.emit('config', STATIC);
+    socket.emit('theme', { theme: g.theme }); // someone still typing their name has no state yet
     const on = (event, fn) => socket.on(event, (data, ack) => {
       let result;
       try { result = fn(data && typeof data === 'object' ? data : {}) || { ok: true }; } catch (e) { ctx.log(event, e); result = { error: 'Something went wrong' }; }
@@ -119,6 +122,12 @@ function setup(ctx) {
     });
     on('start', () => (isVip() ? E.start() : { error: 'Only the VIP can start' }));
     on('difficulty', ({ level }) => (isVip() ? E.setDifficulty(level) : { error: 'Only the VIP can change that' }));
+    on('theme', ({ theme }) => {
+      if (!isVip()) return { error: 'Only the VIP can change that' };
+      const r = E.setTheme(theme);
+      if (r.ok) io.emit('theme', { theme: g.theme });
+      return r;
+    });
     on('skip', () => (isVip() ? E.skipBreak() : { error: 'Only the VIP can do that' }));
     on('lobby', () => (isVip() ? E.backToLobby() : { error: 'Only the VIP can do that' }));
     on('ready', ({ ready }) => E.setReady(id(), ready !== false));

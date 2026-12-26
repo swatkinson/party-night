@@ -6,8 +6,8 @@
 // finale → podium → (play again) lobby.
 const cfg = require('./config');
 const { clean, visible } = require('./art');
-const { KINDS, ROUNDS, SWEATERS, LAYOUTS, SHAPE_IDS, REACTIONS } = require('../public/kinds');
-const { HOUSE_LABELS, houseDrawing } = require('./content');
+const { ROUNDS, THEMES, DEFAULT_THEME } = require('../public/kinds');
+const { CONTENT } = require('./content');
 
 const STEPS = ['draw', 'write', 'assemble']; // where everyone works at once and the VIP can hurry
 
@@ -20,6 +20,7 @@ function createEngine({ rand = Math.random } = {}) {
 
   const g = {
     phase: 'lobby', seq: 0, round: 0, relaxed: false,
+    theme: DEFAULT_THEME, // words, palettes and art only: both themes play by the same rules
     startedAt: 0, ends: 0,
     players: [], vip: null,
     rounds: [], // per round: { kind, drawings, labels, entries, order, champ, next, matchup, history, crowned }
@@ -29,7 +30,10 @@ function createEngine({ rand = Math.random } = {}) {
   const player = (pid) => g.players.find((p) => p.id === pid) || null;
   const makers = () => g.players.filter((p) => !p.audience); // they draw, write, build and score
   const R = () => g.rounds[g.round];
-  const name = (pid) => (pid && player(pid)?.name) || 'the Elves';
+  const look = () => THEMES[g.theme]; // palettes, cutters, layouts and reactions
+  const words = () => CONTENT[g.theme]; // prompts and the house's own work
+  const shapeIds = () => Object.keys(look().SHAPES);
+  const name = (pid) => (pid && player(pid)?.name) || words().house;
 
   function ensureVip() {
     if (player(g.vip)?.connected) return;
@@ -79,6 +83,13 @@ function createEngine({ rand = Math.random } = {}) {
     g.relaxed = !!on;
     return { ok: true };
   }
+  // Only between games, so the drawings, shapes and words of one game always share a theme
+  function setTheme(theme) {
+    if (g.phase !== 'lobby') return { error: 'Only in the lobby' };
+    if (typeof theme !== 'string' || !Object.hasOwn(THEMES, theme)) return { error: 'No such theme' };
+    g.theme = theme;
+    return { ok: true };
+  }
   function start() {
     if (g.phase !== 'lobby') return { error: 'Already playing' };
     if (makers().length < cfg.MIN_PLAYERS) return { error: `Need at least ${cfg.MIN_PLAYERS} players` };
@@ -112,7 +123,7 @@ function createEngine({ rand = Math.random } = {}) {
       for (let s = 0; s < cfg.DRAWINGS; s++) {
         let shape = null;
         if (kind === 'cookie') {
-          if (!deck.length) deck = shuffle(SHAPE_IDS);
+          if (!deck.length) deck = shuffle(shapeIds());
           const i = deck.findIndex((x) => !p.slots.some((q) => q.shape === x));
           shape = deck.splice(i < 0 ? 0 : i, 1)[0];
         }
@@ -166,7 +177,8 @@ function createEngine({ rand = Math.random } = {}) {
   }
 
   // Each maker gets a hand of other people's work. The least-dealt items go first, so everything
-  // gets a chance; their own work only fills a gap, and the Elves fill whatever is left.
+  // gets a chance; their own work only fills a gap, and the house (the Kitchen Staff, or
+  // the Elves) fills whatever is left.
   function deal() {
     const r = R(), used = new Map();
     const take = (pool, owner, count, house) => {
@@ -179,13 +191,13 @@ function createEngine({ rand = Math.random } = {}) {
       return hand.map((x) => x.id);
     };
     let houseD = 0;
-    const houseDrawingFor = () => addDrawing(null, houseDrawing(r.kind, houseD++), r.kind === 'cookie' ? pick(SHAPE_IDS) : null);
+    const houseDrawingFor = () => addDrawing(null, words().drawing(r.kind, houseD++), r.kind === 'cookie' ? pick(shapeIds()) : null);
     const houseLabel = (hand) => {
       const have = new Set(hand.map((x) => x.text));
-      const free = HOUSE_LABELS[r.kind].filter((t) => !have.has(t));
+      const free = words().labels[r.kind].filter((t) => !have.has(t));
       const existing = r.labels.find((l) => !l.by && free.includes(l.text) && !hand.includes(l));
       if (existing) return existing;
-      const l = { id: id('l'), by: null, text: pick(free.length ? free : HOUSE_LABELS[r.kind]) };
+      const l = { id: id('l'), by: null, text: pick(free.length ? free : words().labels[r.kind]) };
       r.labels.push(l);
       return l;
     };
@@ -206,8 +218,8 @@ function createEngine({ rand = Math.random } = {}) {
     if (!p.hand.labels.includes(label)) return { error: 'Pick a label from your hand' };
     let colour = null, layout = null;
     if (R().kind === 'sweater') {
-      colour = Number.isInteger(choice.colour) && choice.colour >= 0 && choice.colour < SWEATERS.length ? choice.colour : 0;
-      layout = LAYOUTS.some((l) => l.id === choice.layout) ? choice.layout : LAYOUTS[0].id;
+      colour = Number.isInteger(choice.colour) && choice.colour >= 0 && choice.colour < look().BASES.length ? choice.colour : 0;
+      layout = look().LAYOUTS.some((l) => l.id === choice.layout) ? choice.layout : look().LAYOUTS[0].id;
     }
     makeEntry(p, drawing, label, colour, layout, false);
     checkEarly();
@@ -223,7 +235,7 @@ function createEngine({ rand = Math.random } = {}) {
     for (const p of makers()) {
       if (p.entry || !p.hand) continue;
       const sweater = R().kind === 'sweater';
-      makeEntry(p, pick(p.hand.drawings), pick(p.hand.labels), sweater ? Math.floor(rand() * SWEATERS.length) : null, sweater ? pick(LAYOUTS).id : null, true);
+      makeEntry(p, pick(p.hand.drawings), pick(p.hand.labels), sweater ? Math.floor(rand() * look().BASES.length) : null, sweater ? pick(look().LAYOUTS).id : null, true);
     }
   }
 
@@ -308,7 +320,7 @@ function createEngine({ rand = Math.random } = {}) {
   // ---------- reactions ----------
   function react(pid, kind) {
     const p = player(pid);
-    if (!p || g.phase !== 'showdown' || !REACTIONS.includes(kind)) return null;
+    if (!p || g.phase !== 'showdown' || !look().REACTIONS.includes(kind)) return null;
     p.bucket = Math.min(cfg.REACT.burst, p.bucket + (clock - p.refilled) / cfg.REACT.refillMs);
     p.refilled = clock;
     if (p.bucket < 1) return null;
@@ -373,7 +385,7 @@ function createEngine({ rand = Math.random } = {}) {
   const setTime = (now) => { clock = now; };
 
   return {
-    g, player, makers, voters, standings, join, leave, setRelaxed, start, toLobby, submitDrawing, draft, submitLabel, assemble, vote, react, advance, tick, time, setTime, ensureVip, stepDone, nextSlot,
+    g, player, makers, voters, standings, join, leave, setRelaxed, setTheme, start, toLobby, submitDrawing, draft, submitLabel, assemble, vote, react, advance, tick, time, setTime, ensureVip, stepDone, nextSlot,
     round: R, entry, drawingOf, labelOf, name, checkEarly,
   };
 }

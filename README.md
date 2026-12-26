@@ -5,7 +5,6 @@ Party games for a TV and phones, live at **https://party.swatkinson.com**. Pick 
 | Game | By | Open a room on the TV |
 |---|---|---|
 | Dialed In | Spencer | https://party.swatkinson.com/dialedin/tv |
-| Name That Carol | James | https://party.swatkinson.com/carol/tv |
 
 This repo is public to read. Only Spencer and James can contribute.
 

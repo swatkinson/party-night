@@ -8,9 +8,10 @@
   const store = { get: (k) => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch {} } };
   const socket = PARTY.socket();
   let me = store.get(KEY), S = null, screen = '', job = null, skew = 0, lastNotice = 0, shipping = false;
+  let TH = null, W = null; // the theme on screen (themes/) and its words
   const now = () => Date.now() + skew;
 
-  const send = (event, data = {}) => new Promise((res) => socket.timeout(6000).emit(event, data, (err, r) => res(err ? { error: 'No answer from the workshop. Try again.' } : r || {})));
+  const send = (event, data = {}) => new Promise((res) => socket.timeout(6000).emit(event, data, (err, r) => res(err ? { error: W.noAnswer } : r || {})));
   let toastTimer;
   function toast(msg, ms = 2600) { const t = document.getElementById('toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('on'), ms); }
   const act = async (event, data) => { const r = await send(event, data); if (r.error) toast(r.error); return r; };
@@ -24,13 +25,34 @@
   socket.on('disconnect', () => { document.getElementById('off').hidden = false; });
   socket.on('gone', () => { me = null; S = null; job = null; render(); });
   socket.on('job', (j) => { skew = j.now - Date.now(); if (!job || job.order !== j.order) { job = j; screen = ''; } render(); });
+  // Until somebody has joined, this is all the server sends them
+  socket.on('theme', ({ theme }) => { if (wear(theme) || !screen) render(); });
   socket.on('state', (s) => {
+    wear(s.theme);
     S = s; skew = s.now - Date.now();
     // The server took the toy away: the kid left, or time ran out
     if (job && !shipping && (s.phase !== 'shift' || !s.job || s.job.order !== job.order)) job = null;
     if (s.notice && s.notice.id !== lastNotice) { lastNotice = s.notice.id; toast(s.notice.text, 4200); navigator.vibrate?.([80, 60, 160]); }
     render();
   });
+
+  // Everything changes at once, except what somebody is halfway through typing
+  let typed = null;
+  function wear(name) {
+    if (TH === Themes[name] || !Themes[name]) return false;
+    TH = Themes[name]; W = TH.words.phone;
+    document.title = TH.title; document.documentElement.dataset.theme = name;
+    document.querySelector('meta[name=theme-color]').content = TH.bar;
+    const box = $('#name, #toy');
+    if (box) typed = { id: box.id, value: box.value, focus: document.activeElement === box, at: box.selectionStart };
+    screen = '';
+    return true;
+  }
+  function retype() {
+    const box = typed && $('#' + typed.id);
+    if (box) { box.value = typed.value; if (typed.focus) { box.focus(); box.setSelectionRange(typed.at, typed.at); } }
+    typed = null;
+  }
 
   function to(name, html, cls = '') {
     if (screen === name) return false;
@@ -40,13 +62,18 @@
   }
   const card = (inner, cls = '') => `<div class="shadow"><div class="card ${cls}">${inner}</div></div>`;
   function portrait() {
-    const cv = $('#elf'); if (!cv || !S?.me) return;
+    const cv = $('#worker'); if (!cv || !S?.me) return;
     cv.width = 276; cv.height = 312;
     const x = cv.getContext('2d'); x.scale(276 / 92, 276 / 92);
-    Paper.person(x, { x: 44, y: 101, s: .3, look: Paper.elfLook(S.me.n), mood: 'happy' });
+    Paper.person(x, { x: 44, y: 101, s: .3, look: TH.cast.worker(S.me.n), mood: 'happy' });
   }
 
   function render() {
+    if (!TH) return; // the server says how it looks as soon as we're connected
+    build();
+    if (typed) retype();
+  }
+  function build() {
     if (!S || !S.me) return joinScreen();
     if (S.phase === 'shift') return job ? workScreen() : binScreen();
     if (S.phase === 'lobby') return lobbyScreen();
@@ -57,8 +84,8 @@
 
   function joinScreen() {
     if (me) { to('wait-join', card('<h2 class="center">Clocking in…</h2>')); return; }
-    if (!to('join', `<h1 class="center" style="margin-top:6vh">Santa's Sweatshop</h1>
-      <form>${card(`<h2>New elf paperwork</h2><p class="small" style="margin:6px 0 12px">Your name goes on everything you make. Choose wisely.</p>
+    if (!to('join', `<h1 class="center" style="margin-top:6vh">${TH.title}</h1>
+      <form>${card(`<h2>${W.paperwork}</h2><p class="small" style="margin:6px 0 12px">Your name goes on everything you make. Choose wisely.</p>
       <input type="text" id="name" maxlength="14" autocomplete="off" autocapitalize="words" enterkeyhint="go" placeholder="Your name" aria-label="Your name" value="${esc(store.get(NAME))}">
       <p class="err" id="err"></p><button>Clock in</button>`)}</form>`)) return;
     $('form').onsubmit = async (e) => {
@@ -71,12 +98,12 @@
 
   const EXAMPLES = ['A walrus with a jetpack', 'A grumpy waffle', 'A moose in high heels', 'A sandwich that fights back', 'A kazoo with hair', 'A goose with a briefcase'];
   function lobbyScreen() {
-    if (to('lobby', `<div class="me"><div><p class="small">You're an elf now,</p><h1 id="hi"></h1></div><canvas id="elf" aria-hidden="true"></canvas></div>
+    if (to('lobby', `<div class="me"><div><p class="small">${W.you}</p><h1 id="hi"></h1></div><canvas id="worker" aria-hidden="true"></canvas></div>
       <form>${card(`<h2>Add a toy to the pile</h2><p class="small" style="margin:6px 0 10px">Keep it simple: one thing plus one twist. Someone has to draw it in a hurry.</p>
         <div class="row"><input type="text" id="toy" maxlength="60" autocomplete="off" enterkeyhint="send" aria-label="Toy idea" placeholder="${EXAMPLES[Math.floor(Math.random() * EXAMPLES.length)]}"><button>Add</button></div>
         <p class="small" id="count" style="margin-top:8px"></p>`)}</form>
       <div class="grow"></div>
-      <div id="vip">${card('<button type="button" class="switch" role="switch" id="tts"><span><b>Talking voices</b><br><span class="small" id="ttsnote"></span></span><i></i></button>')}
+      <div id="vip">${card('<button type="button" class="switch" role="switch" id="tts"><span><b>Talking voices</b><br><span class="small" id="ttsnote"></span></span><i></i></button><button type="button" class="switch" role="switch" id="xmas"><span><b>Christmas mode</b><br><span class="small" id="xmasnote"></span></span><i></i></button>')}
         <div style="height:12px"></div><button class="red" id="start"></button></div>
       <p class="center" id="wait"></p>`)) {
       $('form').onsubmit = async (e) => {
@@ -88,6 +115,7 @@
       };
       $('#start').onclick = () => act('start');
       $('#tts').onclick = () => act('tts', { on: !S.tts });
+      $('#xmas').onclick = () => act('theme', { theme: S.theme === 'christmas' ? 'classic' : 'christmas' });
       portrait();
     }
     const { vip, toys, name } = S.me, need = S.min - S.count;
@@ -96,21 +124,22 @@
     $('#vip').hidden = !vip;
     $('#tts').setAttribute('aria-checked', S.tts);
     $('#ttsnote').textContent = !S.tts ? 'Off. Everyone just babbles.' : S.voices === 0 ? 'This TV has no voices, so they babble.' : 'On. The TV reads everything out loud.';
+    $('#xmas').setAttribute('aria-checked', S.theme === 'christmas');
+    $('#xmasnote').textContent = S.theme === 'christmas' ? 'On. Santa runs the place.' : 'Off. Regular miserable factory.';
     $('#start').disabled = need > 0;
-    $('#start').textContent = need > 0 ? `Need ${need} more ${need === 1 ? 'elf' : 'elves'}` : 'Open the workshop!';
+    $('#start').textContent = need > 0 ? W.need(need) : W.open;
     $('#wait').hidden = vip;
-    $('#wait').textContent = `${S.count} ${S.count === 1 ? 'elf' : 'elves'} here. The boss elf starts the game.`;
+    $('#wait').textContent = W.here(S.count);
   }
 
   function waitScreen() {
     const intro = S.phase === 'intro', key = 'wait-' + S.phase + S.shift + S.me.vip;
-    if (!to(key, `<div class="grow"></div>${card(`<h1>${esc(intro ? S.shiftName : 'Shift over!')}</h1><p style="margin-top:8px">${intro ? 'Look at the TV. Your bins open in a moment.' : 'Loading the sleigh…'}</p>`, 'red center')}<div class="grow"></div>${intro && S.me.vip ? '<button id="go">Start the shift</button>' : ''}`)) return;
+    if (!to(key, `<div class="grow"></div>${card(`<h1>${esc(intro ? S.shiftName : 'Shift over!')}</h1><p style="margin-top:8px">${intro ? 'Look at the TV. Your bins open in a moment.' : W.over}</p>`, 'red center')}<div class="grow"></div>${intro && S.me.vip ? '<button id="go">Start the shift</button>' : ''}`)) return;
     if ($('#go')) $('#go').onclick = () => act('advance');
   }
 
-  const HOW = { draw: ['DRAW', 'Read the letter, sketch the toy'], paint: ['PAINT', 'Soggy letter, colours only'], wrap: ['WRAP', 'Guess what it is'] };
   function binScreen() {
-    if (to('bins', `<div class="row" style="justify-content:space-between"><h2 id="hi"></h2><p id="letters"></p></div>${['draw', 'paint', 'wrap'].map((s) => `<div class="shadow grow" style="display:flex"><button class="bin ${s}" data-s="${s}"><b>${HOW[s][0]}</b><span></span><em></em><i class="wait"><i></i></i></button></div>`).join('')}`)) {
+    if (to('bins', `<div class="row" style="justify-content:space-between"><h2 id="hi"></h2><p id="letters"></p></div>${['draw', 'paint', 'wrap'].map((s) => `<div class="shadow grow" style="display:flex"><button class="bin ${s}" data-s="${s}"><b>${TH.stations[s].name}</b><span></span><em></em><i class="wait"><i></i></i></button></div>`).join('')}`)) {
       app.querySelectorAll('.bin').forEach((b) => { b.onclick = async () => {
         b.disabled = true;
         const r = await act('claim', { station: b.dataset.s });
@@ -119,13 +148,13 @@
       }; });
     }
     $('#hi').textContent = 'Grab a job!';
-    $('#letters').textContent = S.letters ? '' : 'No more letters!';
+    $('#letters').textContent = S.letters ? '' : W.closed;
     S.bins.forEach(({ station, count, open, arrived, expires }) => {
       const b = $(`.bin.${station}`);
       b.disabled = !open; b.classList.toggle('hot', count >= 5);
       b.dataset.from = open ? arrived : ''; b.dataset.to = open ? expires : '';
       b.querySelector('em').textContent = count;
-      b.querySelector('span').textContent = count && !open ? 'You worked on ' + (count === 1 ? 'this one!' : 'these!') : !count ? 'Nothing here yet' : HOW[station][1];
+      b.querySelector('span').textContent = count && !open ? 'You worked on ' + (count === 1 ? 'this one!' : 'these!') : !count ? 'Nothing here yet' : W.how[station];
     });
   }
 
@@ -146,7 +175,7 @@
   function workScreen() {
     if (screen === 'work' + job.order) return;
     const mine = job, { station } = mine, draw = station === 'draw', wrap = station === 'wrap';
-    const top = draw ? `<div class="big">${esc(mine.letter)}</div>` : '<canvas id="soggy" role="img" aria-label="The smudged letter"></canvas>';
+    const top = draw ? `<div class="big">${esc(mine.letter)}</div>` : `<canvas id="soggy" role="img" aria-label="${W.smudged}"></canvas>`;
     const tools = wrap ? '<input type="text" id="tag" maxlength="60" autocomplete="off" enterkeyhint="send" placeholder="It\'s a…" aria-label="Name this toy">'
       : draw ? `<div class="tools"><button data-t="thin" aria-label="Thin pen"><i class="dot" style="width:9px;height:9px"></i></button><button data-t="thick" aria-label="Thick pen"><i class="dot" style="width:22px;height:22px"></i></button><button data-t="erase">Eraser</button><button data-undo>Undo</button></div>`
         : `<div class="swatches">${Art.PALETTE.map((q, i) => `<button data-c="${i}" aria-label="Colour ${i + 1}" style="background:${q}"></button>`).join('')}</div>
@@ -164,7 +193,7 @@
     };
     show();
     if (station === 'paint') {
-      const s = $('#soggy'), fit = () => { const w = s.clientWidth || 300, r = Math.min(3, devicePixelRatio || 1); s.width = w * r; s.height = 72 * r; const q = s.getContext('2d'); q.scale(r, r); const len = mine.smudge.reduce((n, p) => n + (p.h || p.t.length), 0); const two = len > 26; Paper.smudged(q, mine.smudge, w / 2, two ? 31 : 45, two ? 26 : 30, two ? w * .8 : w - 10); };
+      const s = $('#soggy'), fit = () => { const w = s.clientWidth || 300, r = Math.min(3, devicePixelRatio || 1); s.width = w * r; s.height = 72 * r; const q = s.getContext('2d'); q.scale(r, r); const len = mine.smudge.reduce((n, p) => n + (p.h || p.t.length), 0); const two = len > 26; Paper.smudged(q, mine.smudge, w / 2, two ? 31 : 45, two ? 26 : 30, two ? w * .8 : w - 10, TH.blot); };
       fit(); Paper.fonts.then(() => { if (job === mine) fit(); });
       addEventListener('resize', function again() { if (job === mine) fit(); else removeEventListener('resize', again); });
     }
@@ -240,7 +269,7 @@
       const b = $('.ship'); if (b) { b.disabled = true; b.textContent = 'Shipping…'; }
       const r = await send('ship', { order: mine.order, work: work() });
       shipping = false;
-      if (r.ok) toast(['Shipped!', 'Good enough!', 'Next!', 'Beautiful. Probably.', 'Santa would be proud-ish.'][Math.floor(Math.random() * 5)], 1100);
+      if (r.ok) toast(W.shipped[Math.floor(Math.random() * W.shipped.length)], 1100);
       else if (/No answer/.test(r.error)) { sent = false; if (b) { b.disabled = false; b.textContent = 'Ship it!'; } toast(r.error); return; }
       if (job === mine) job = null;
       render();
@@ -248,7 +277,7 @@
     $('.ship').onclick = ship;
 
     // The only clock is the kid's patience, and it's shared with whoever has the toy next
-    const bar = $('.timer'), fill = $('.timer div'), hurry = $('.hurry'), face = $('.kid canvas').getContext('2d'), look = Paper.kidLook(mine.look);
+    const bar = $('.timer'), fill = $('.timer div'), hurry = $('.hurry'), face = $('.kid canvas').getContext('2d'), look = TH.cast.kid(mine.look);
     let felt = '';
     let lastDraft = Date.now();
     (function tick() {
@@ -266,16 +295,16 @@
   // ---------- after a shift ----------
   function galleryScreen() {
     const { vip } = S.me;
-    if (to('gallery' + vip, vip ? `${card("<h2>You're running the show</h2><p class=\"small\" style=\"margin-top:6px\">Nothing moves until you press the button.</p>")}<div class="grow"></div><button class="vip" id="next"></button><div class="grow"></div>` : `<div class="grow"></div>${card('<h1>Look at the TV</h1><p style="margin-top:8px">The kids are opening their presents.</p>', 'center')}<div class="grow"></div>`)) {
+    if (to('gallery' + vip, vip ? `${card("<h2>You're running the show</h2><p class=\"small\" style=\"margin-top:6px\">Nothing moves until you press the button.</p>")}<div class="grow"></div><button class="vip" id="next"></button><div class="grow"></div>` : `<div class="grow"></div>${card(`<h1>Look at the TV</h1><p style="margin-top:8px">${W.gallery}</p>`, 'center')}<div class="grow"></div>`)) {
       const b = $('#next');
       if (b) b.onclick = async () => { b.disabled = true; await act('advance', { step: S.step, stage: S.stage }); b.disabled = false; };
     }
     const b = $('#next'); if (!b) return;
-    const next = S.stage === 'playing' ? 'Skip' : S.last ? (S.lastShift ? 'Final results' : 'Next shift') : S.nextType === 'toy' ? 'Next toy' : S.nextType === 'coal' ? 'Bring out the coal' : 'See the score';
+    const next = S.stage === 'playing' ? 'Skip' : S.last ? (S.lastShift ? 'Final results' : 'Next shift') : S.nextType === 'toy' ? 'Next toy' : S.nextType === 'coal' ? W.duds : 'See the score';
     b.textContent = next; b.classList.toggle('red', S.stage === 'playing');
   }
   function finalScreen() {
-    if (!to('final' + S.me.vip, `<div class="grow"></div>${card(`<p>Final score</p><h1 style="font-size:76px">${S.final.total < 0 ? '−' : ''}${Math.abs(S.final.total)}</h1><h2>${esc(S.final.title)}</h2>`, 'center')}<div class="grow"></div>${S.me.vip ? '<button id="again">Back to the lobby</button>' : '<p class="center">The boss elf can start another game.</p>'}${PARTY.backButton()}`)) return;
+    if (!to('final' + S.me.vip, `<div class="grow"></div>${card(`<p>Final score</p><h1 style="font-size:76px">${S.final.total < 0 ? '−' : ''}${Math.abs(S.final.total)}</h1><h2>${esc(S.final.title)}</h2>`, 'center')}<div class="grow"></div>${S.me.vip ? '<button id="again">Back to the lobby</button>' : `<p class="center">${W.again}</p>`}${PARTY.backButton()}`)) return;
     if ($('#again')) $('#again').onclick = () => act('lobby');
   }
   render();

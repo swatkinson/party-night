@@ -1,18 +1,18 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme="classic">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Sleighguard: TV</title>
+<title>Sliceguard: TV</title>
 <link rel="stylesheet" href="style.css">
 </head>
 <body class="tv">
 <div class="stage" id="stage">
   <canvas id="sky" width="1600" height="900"></canvas>
   <div id="hud" class="hud hidden">
-    <div class="santabar"><div class="lbl">SANTA</div><div class="bar"><i id="santaFill"></i></div><div id="santaNum" class="num">100</div></div>
+    <div class="santabar"><div class="lbl" id="heroLbl">NONNA</div><div class="bar"><i id="santaFill"></i></div><div id="santaNum" class="num">100</div></div>
     <div class="legs" id="legs"></div>
-    <div class="bossbar hidden" id="bossbar"><div class="lbl">THE COAL BARON</div><div class="bar"><i id="bossFill"></i></div></div>
+    <div class="bossbar hidden" id="bossbar"><div class="lbl" id="bossLbl">THE PINEAPPLE BARON</div><div class="bar"><i id="bossFill"></i></div></div>
     <div class="roster" id="roster"></div>
   </div>
   <div id="overlay"></div>
@@ -21,7 +21,13 @@
 </div>
 <script src="../socket.io/socket.io.js"></script>
 <script src="party.js"></script>
+<script src="words.js"></script>
 <script src="art.js"></script>
+<script src="art-classic.js"></script>
+<script src="art-christmas.js"></script>
+<script src="scene-classic.js"></script>
+<script src="scene-christmas.js"></script>
+<script src="songs.js"></script>
 <script src="audio.js"></script>
 <script src="tv.js"></script>
 </body>

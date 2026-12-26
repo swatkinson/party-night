@@ -61,7 +61,7 @@ function createServer({ port = Number(process.env.PORT) || 8400, publicUrl = pro
         return res.sendStatus(404);
       }
       if (code !== room.code) return res.redirect(301, room.base + req.url);
-      // "/carol/BCDF" → "/carol/BCDF/" so relative URLs in the game's pages resolve inside the room
+      // "/dialedin/BCDF" → "/dialedin/BCDF/" so relative URLs in the game's pages resolve inside the room
       if (req.originalUrl.split('?')[0] === room.base) return res.redirect(301, room.base + '/' + (req.originalUrl.slice(room.base.length) || ''));
       rooms.handle(room, req, res, next);
     });

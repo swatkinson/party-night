@@ -1,11 +1,11 @@
-// Burn After Unwrapping, the server. setup(ctx) runs once per room. The rules live in lib/engine.js;
-// this file wires them to sockets. There's no lobby or rounds: the fireplace is always on, and
-// anyone can join, buy and burn at any time.
+// Fire Sale (Burn After Unwrapping in Christmas mode), the server. setup(ctx) runs once per room. The
+// rules live in lib/engine.js; this file wires them to sockets. There's no lobby or rounds: the fire is
+// always on, and anyone can join, buy and burn at any time. The theme can change at any time too.
 const express = require('express');
 const path = require('path');
 const { qrRoute } = require('../../lib/qr');
 const { createEngine } = require('./lib/engine');
-const { judgeLetter } = require('./lib/santa');
+const { judgeLetter } = require('./lib/letters');
 const { jevFor } = require('../../lib/jev');
 
 const jev = jevFor('yule-log', { cap: 1500 });
@@ -34,7 +34,8 @@ function setup(ctx) {
       ensureVip();
       for (const s of io.sockets.values()) {
         if (s.data.tv) s.emit('state', { ...engine.tvView(), room: ctx.room, joinUrl: ctx.publicUrl, vipId: engine.player(vipId)?.pub || null });
-        else if (s.data.playerId) s.emit('state', { ...engine.phoneView(s.data.playerId), isVip: s.data.playerId === vipId });
+        // A phone that hasn't joined gets { me: null, theme }, to show the right join screen
+        else s.emit('state', { ...engine.phoneView(s.data.playerId), isVip: !!vipId && s.data.playerId === vipId });
       }
       schedule();
     });
@@ -72,9 +73,10 @@ function setup(ctx) {
     const isVip = () => socket.data.tv || (me() && me() === vipId);
 
     on('tv:hello', () => { socket.data.tv = true; });
+    on('hello', () => {}); // a phone's join screen asks for its first view
 
     on('join', (d) => {
-      // One player per connection: a double tap on Join doesn't make a second stocking
+      // One player per connection: a double tap on Join doesn't hang up a second mug
       if (engine.player(me())) return { id: me() };
       const r = engine.join(d);
       if (r.id) socket.data.playerId = r.id;
@@ -83,9 +85,9 @@ function setup(ctx) {
     on('buy', (d) => {
       const id = me();
       const r = engine.buy(id, { ...d, judged: true });
-      // Santa reads letters while they wait in the mailbox, so the verdict is ready when they burn
+      // Letters are read while they wait in the mailbox, so the verdict is ready when they burn
       const parcel = r.uid && engine.player(id).mailbox.find((m) => m.uid === r.uid);
-      if (parcel?.text) judgeLetter(parcel.text, jev).then((v) => { engine.setVerdict(id, r.uid, v); broadcast(); });
+      if (parcel?.text) judgeLetter(parcel.text, jev, engine.state.theme).then((v) => { engine.setVerdict(id, r.uid, v); broadcast(); });
       return r;
     });
     on('burn', (d) => engine.burn(me(), d));
@@ -93,6 +95,10 @@ function setup(ctx) {
     on('settings', (d) => {
       if (!isVip()) return { error: 'Only the VIP can change that' };
       return engine.settings(d);
+    });
+    on('theme', (d) => {
+      if (!isVip()) return { error: 'Only the VIP can change that' };
+      return engine.setTheme(d.theme);
     });
 
     socket.on('disconnect', () => {

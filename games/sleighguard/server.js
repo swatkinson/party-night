@@ -1,10 +1,12 @@
-// Sleighguard: server. setup(ctx) runs once per room. The flight itself lives in sim.js; this file
+// Sliceguard: server. setup(ctx) runs once per room. The flight itself lives in sim.js; this file
 // owns the room: who is playing, the lobby, starting and ending a flight, and the 30 Hz tick that
 // streams snapshots to the TV. Phones only send joystick input and the odd button press.
 const express = require('express');
+const fs = require('fs');
 const path = require('path');
 const { qrRoute } = require('../../lib/qr');
-const { createSim, OUTFITS, STAGES } = require('./sim');
+const { createSim, OUTFITS } = require('./sim');
+const { WORDS, THEMES } = require('./public/words');
 
 const LOBBY_GRACE_MS = 90 * 1000; // a phone that locks in the lobby keeps its place this long
 const MAX_PLAYERS = OUTFITS; // one outfit each, so everyone is easy to tell apart
@@ -19,8 +21,16 @@ function setup(ctx) {
   const io = ctx.io;
   const pub = path.join(__dirname, 'public');
 
-  router.get('/', (_req, res) => res.sendFile(path.join(pub, 'phone.html')));
-  router.get('/tv', (_req, res) => res.sendFile(path.join(pub, 'tv.html')));
+  // Pages are written for the classic theme; mark them with the room's own, so a reload in Christmas
+  // mode never flashes the other look
+  const page = (file) => (_req, res) => {
+    const html = fs.readFileSync(path.join(pub, file), 'utf8');
+    res.set('Cache-Control', 'no-cache').type('html').send(html
+      .replace('data-theme="classic"', `data-theme="${game.theme}"`)
+      .replace(`<title>${WORDS.classic.title}`, `<title>${words().title}`));
+  };
+  router.get('/', page('phone.html'));
+  router.get('/tv', page('tv.html'));
   router.get('/qr.png', qrRoute(ctx.publicUrl + '/'));
   router.use(express.static(pub, { index: false }));
 
@@ -29,12 +39,14 @@ function setup(ctx) {
     phase: 'lobby', // lobby → play → over → (lobby or play again)
     players: [], // { id, name, outfit, connected }
     vipId: null,
+    theme: 'classic', // words, art and music only (public/words.js and its neighbours); never the rules
     difficulty: 'merry',
     sim: createSim({ practice: true }),
     result: null, // { outcome, stage, santaHp, time, players: [...] }
     showResults: false,
     flight: 0, // counts flights, so a stale results timer can't touch a newer one
   };
+  const words = () => WORDS[game.theme];
   const player = (id) => game.players.find((p) => p.id === id);
   const ensureVip = () => {
     const vip = player(game.vipId);
@@ -49,7 +61,7 @@ function setup(ctx) {
   };
 
   const tvView = () => ({
-    phase: game.phase, room: ctx.room, joinUrl: ctx.publicUrl, difficulty: game.difficulty,
+    phase: game.phase, theme: game.theme, room: ctx.room, joinUrl: ctx.publicUrl, difficulty: game.difficulty,
     players: game.players.map((p) => ({ id: p.id, name: p.name, outfit: p.outfit, connected: p.connected })),
     vipId: game.vipId, result: game.result, showResults: game.showResults,
   });
@@ -59,6 +71,7 @@ function setup(ctx) {
     const s = game.sim;
     return {
       phase: game.phase,
+      theme: game.theme,
       me: me && {
         id: me.id, name: me.name, outfit: me.outfit,
         down: sp ? sp.state === 'down' : false,
@@ -72,11 +85,14 @@ function setup(ctx) {
       count: game.players.length,
       difficulty: game.difficulty,
       santa: game.phase === 'play' ? Math.ceil((s.santa.hp / s.santa.maxHp) * 100) : 100,
-      stage: game.phase === 'play' && s.phase === 'stage' ? STAGES[s.stage].name : '',
+      stage: game.phase === 'play' && s.phase === 'stage' ? words().stages[s.stage] : '',
       result: game.showResults ? game.result : null,
       outcome: game.result ? game.result.outcome : null,
     };
   };
+
+  // for a phone that hasn't joined yet: just enough to dress the join screen
+  const joinView = () => ({ phase: game.phase, theme: game.theme });
 
   let queued = false;
   function broadcast() {
@@ -88,6 +104,7 @@ function setup(ctx) {
       for (const s of io.sockets.values()) {
         if (s.data.tv) s.emit('state', tvView());
         else if (s.data.playerId) s.emit('state', phoneView(s.data.playerId));
+        else s.emit('state', joinView());
       }
     });
   }
@@ -112,7 +129,7 @@ function setup(ctx) {
     game.result = null;
     game.showResults = false;
     game.flight += 1;
-    ctx.log(`flight ${game.flight} takes off with ${game.players.length} elves on ${game.difficulty}`);
+    ctx.log(`flight ${game.flight} takes off with ${game.players.length} riders on ${game.difficulty}`);
   }
   function endFlight() {
     const s = game.sim;
@@ -120,7 +137,7 @@ function setup(ctx) {
     game.result = {
       outcome: s.result,
       stage: s.stage,
-      stageName: STAGES[s.stage].name,
+      stageName: words().stages[s.stage],
       santaHp: Math.ceil(s.santa.hp),
       time: Math.round(s.T),
       difficulty: game.difficulty,
@@ -135,7 +152,7 @@ function setup(ctx) {
       if (game.flight === flight && game.phase === 'over') { game.showResults = true; broadcast(); }
     }, RESULTS_AFTER[s.result] || 12000);
     timers.add(t);
-    ctx.log(`flight ${flight}: ${s.result} at ${game.result.stageName}, Santa ${game.result.santaHp} HP`);
+    ctx.log(`flight ${flight}: ${s.result} at ${game.result.stageName}, ${game.result.santaHp} HP left`);
   }
   function toLobby() {
     game.phase = 'lobby';
@@ -154,7 +171,7 @@ function setup(ctx) {
     const tvs = [...io.sockets.values()].filter((s) => s.data.tv);
     const anyone = game.players.some((p) => p.connected);
     if (!tvs.length && !anyone) return;
-    // Mid-flight, no elves means no flying: the sky waits rather than letting Santa die alone
+    // Mid-flight, no riders means no flying: the sky waits rather than letting Santa (or Nonna) go down alone
     game.sim.paused = game.phase === 'play' && !anyone;
     game.sim.step(TICK_MS / 1000);
     const f = game.sim.frame();
@@ -168,6 +185,7 @@ function setup(ctx) {
 
   // ---------- events ----------
   io.on('connection', (socket) => {
+    socket.emit('state', joinView());
     const on = (event, fn) => socket.on(event, (data, ack) => {
       let result;
       try { result = fn(data && typeof data === 'object' ? data : {}) || { ok: true }; } catch (e) { ctx.log(event, e); result = { error: 'Something went wrong' }; }
@@ -197,18 +215,18 @@ function setup(ctx) {
       if (!name) return { error: 'Type your name' };
       const same = game.players.find((p) => p.name.toLowerCase() === name.toLowerCase());
       if (same && same.connected) return { error: 'Someone already has that name' };
-      // A lost phone, typing the same name on a new one, takes its elf back
+      // A lost phone, typing the same name on a new one, takes its rider back
       if (same) return rejoin(same);
       if (game.players.length >= MAX_PLAYERS) {
-        // Make room by letting go of an elf whose phone is gone
+        // Make room by letting go of a rider whose phone is gone
         const gone = game.players.find((p) => !p.connected);
-        if (!gone) return { error: 'The squadron is full (8 elves)' };
+        if (!gone) return { error: words().errors.full };
         drop(gone);
       }
       const p = { id: Math.random().toString(36).slice(2, 12), name, outfit: freeOutfit(), connected: true };
       game.players.push(p);
       socket.data.playerId = p.id;
-      // Anyone can drop in mid-flight: they appear beside the sleigh. After a flight they wait for the next.
+      // Anyone can drop in mid-flight: they appear beside the one they're protecting. After a flight they wait for the next.
       if (game.phase !== 'over') game.sim.addPlayer(p.id, p.outfit);
       return { id: p.id };
     });
@@ -241,10 +259,17 @@ function setup(ctx) {
       game.difficulty = level;
     });
 
+    on('theme', ({ theme }) => {
+      if (!isVip()) return { error: 'Only the VIP can change that' };
+      if (!THEMES.includes(theme)) return { error: 'Unknown theme' };
+      if (game.phase !== 'lobby') return { error: 'Only in the lobby' };
+      game.theme = theme;
+    });
+
     on('start', () => {
       if (!isVip()) return { error: 'Only the VIP can start' };
       if (game.phase === 'play') return { error: 'Already flying' };
-      if (!game.players.some((p) => p.connected)) return { error: 'Need at least one elf' };
+      if (!game.players.some((p) => p.connected)) return { error: words().errors.nobody };
       startFlight();
     });
 

@@ -3,7 +3,7 @@
 Date: 2026-12-24 · Status: accepted
 
 ## Context
-A name-that-tune for 2010s hits needs the real songs, but games must be self-contained and the repo is public, so no copyrighted audio can be committed. Name That Carol sidesteps this by having someone queue YouTube videos by hand, which also drags in each video's intro and skits. Apple's iTunes Search API gives every song a free 30-second preview, cut by Apple around the hook, with no key.
+A name-that-tune for 2010s hits needs the real songs, but games must be self-contained and the repo is public, so no copyrighted audio can be committed. Having someone queue YouTube videos by hand would avoid that, but it drags in each video's intro and skits. Apple's iTunes Search API gives every song a free 30-second preview, cut by Apple around the hook, with no key.
 
 ## Decision
 - `songs.json` lists songs by Apple track id (resolved once with `tools/resolve-songs.js`).

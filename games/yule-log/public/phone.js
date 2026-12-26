@@ -1,15 +1,29 @@
-// Burn After Unwrapping, the phone. Buy things from the catalog, wait for the reindeer to deliver
-// them, then flick them up off the screen and into the fire on the TV.
+// Fire Sale (Burn After Unwrapping in Christmas mode), the phone. Buy things from the catalog, wait for
+// the raccoons to deliver them, then flick them up off the screen and into the fire on the TV. What
+// differs by theme is in words.js, items-*.js and classic.css.
 (() => {
   const app = document.getElementById('app');
   const esc = (t) => String(t ?? '').replace(/[&<>"']/g, (c) => '&#' + c.charCodeAt(0) + ';');
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
   const KEY = 'yule-log-player';
   const socket = PARTY.socket();
-  const { ITEMS, INKS, icon } = window.YULE;
+  const { INKS, WORDS, fmt } = window.YULE;
+  const icon = (canvas, id, extra) => window.YULE.icon(canvas, theme, id, extra);
   let myId = null;
   try { myId = localStorage.getItem(KEY); } catch { /* private mode */ }
   let state = null;
+  let theme = 'classic';
+  let words = WORDS[theme];
+  // Returns true if it changed
+  function setTheme(next) {
+    if (!WORDS[next] || (next === theme && document.documentElement.dataset.theme)) return false;
+    theme = next; words = WORDS[next];
+    document.documentElement.dataset.theme = next;
+    document.title = words.title;
+    document.querySelector('meta[name="theme-color"]').content = words.themeColor;
+    document.querySelector('.toast')?.classList.remove('show');
+    return true;
+  }
   let stateAt = 0;
   let error = '';
   const ui = { tab: 'hearth', item: null, sel: null, busy: false, err: '' };
@@ -25,17 +39,21 @@
   };
   const buzz = (ms) => { try { navigator.vibrate?.(ms); } catch { /* not supported */ } };
 
-  socket.on('connect', () => { if (myId) send('join', { id: myId }).then((r) => { if (r.error || !r.id) { myId = null; render(); } }); });
+  // Without an id, ask for a view anyway: it says which theme the join screen is in
+  socket.on('connect', () => { if (!myId) socket.emit('hello'); else send('join', { id: myId }).then((r) => { if (r.error || !r.id) { myId = null; render(); } }); });
   socket.on('state', (s) => {
     const before = state?.me?.coal;
+    const wasIn = !!state?.me;
     state = s; stateAt = Date.now();
-    if (!s.me) { if (myId && socket.connected) return; render(); return; }
+    const switched = setTheme(s.theme);
+    if (!s.me) { if (myId && socket.connected) return; if (wasIn || switched || !app.firstChild) render(); return; }
     renderTop(before);
-    if (!ui.busy) renderPage();
+    // A theme switch redraws even a half-written letter: its text and strokes are kept in `compose`
+    if (switched || !ui.busy) renderPage();
   });
   socket.on('news', (e) => {
     if (!state?.me) return;
-    if (e.type === 'combo') { toast(e.first ? 'New combo!' : 'Combo!', `${e.name}: +${e.bonus} coal to ${e.by.join(', ')}`); buzz([40, 60, 40]); }
+    if (e.type === 'combo') { toast(e.first ? 'New combo!' : 'Combo!', `${e.name}: +${e.bonus} ${words.coal} to ${e.by.join(', ')}`); buzz([40, 60, 40]); }
     if (e.type === 'unlock') toast('New in the catalog', e.items.join(', '));
   });
 
@@ -54,12 +72,14 @@
   // ---------- join ----------
   function render() {
     if (!state || !state.me) {
+      const typed = document.getElementById('name')?.value || '';
       ui.busy = false;
       app.innerHTML = `<div class="join-screen">
-        <h1><small>Krampus &amp; Daughters present</small>Burn After Unwrapping</h1>
-        <p class="muted" style="font-size:19px">There's a fire on the TV. You have unwanted gifts. You can see where this is going.</p>
+        <h1><small>${esc(words.phone.presents)}</small>${esc(words.title)}</h1>
+        <p class="muted" style="font-size:19px">${esc(words.phone.intro)}</p>
         <form id="f" style="display:flex;flex-direction:column;gap:12px"><input id="name" maxlength="16" autocomplete="off" placeholder="Your name">
-        <p class="err">${esc(error)}</p><button class="btn">Hang up my stocking</button></form></div>`;
+        <p class="err">${esc(error)}</p><button class="btn">${esc(words.phone.joinButton)}</button></form></div>`;
+      document.getElementById('name').value = typed;
       document.getElementById('f').onsubmit = async (e) => {
         e.preventDefault();
         const r = await send('join', { name: document.getElementById('name').value });
@@ -80,7 +100,7 @@
     top.innerHTML = `<div class="who">${esc(me.name)}</div><div class="coal" id="coal"><i></i>${me.coal}</div>`;
     if (before !== undefined && me.coal !== before) document.getElementById('coal').classList.add('bump');
     const n = ready().length;
-    document.getElementById('tabs').innerHTML = [['hearth', 'Fireplace', n], ['catalog', 'Catalog', 0], ['combos', 'Combos', 0]]
+    document.getElementById('tabs').innerHTML = [['hearth', words.phone.fireTab, n], ['catalog', 'Catalog', 0], ['combos', 'Combos', 0]]
       .map(([k, label, c]) => `<button class="tab ${ui.tab === k ? 'on' : ''}" data-tab="${k}">${label}${c ? `<span class="n">${c}</span>` : ''}</button>`).join('');
     for (const b of document.querySelectorAll('[data-tab]')) b.onclick = () => { ui.tab = b.dataset.tab; ui.item = null; ui.err = ''; ui.busy = false; renderTop(); renderPage(); };
   }
@@ -97,14 +117,14 @@
   function renderCatalog(page) {
     const { catalog, me, next, mailbox, mailboxMax } = state;
     const full = mailbox.length >= mailboxMax;
-    page.innerHTML = `<h2>The Krampus &amp; Daughters Catalog</h2>
-      <div class="note">Fine flammables since 1492. Payment in coal only. Every purchase pays back more coal than it costs, once it's on fire.</div>
+    page.innerHTML = `<h2>${esc(words.phone.catalog)}</h2>
+      <div class="note">${esc(words.phone.catalogNote)}</div>
       ${full ? '<div class="unlock">Your mailbox is full. Go burn something.</div>' : ''}
       <div class="grid">${catalog.map((c, i) => (c.locked
         // One card per locked page, not one per item
         ? (catalog[i - 1]?.locked && catalog[i - 1].tier === c.tier ? '' : `<div class="card locked">Page ${c.tier}<br>${catalog.filter((x) => x.locked && x.tier === c.tier).length} more things<br>Coming soon</div>`)
         : `<button class="card ${me.coal < c.cost ? 'poor' : ''}" data-i="${i}"><canvas data-icon="${c.id}"></canvas><div class="nm">${esc(c.name)}</div>
-            <div class="meta"><span class="price"><i class="lump"></i>${c.cost}</span><span>${c.ship ? `${c.ship}s by reindeer` : c.custom === 'drawing' ? 'Draw it now' : 'Write it now'}</span></div></button>`)).join('')}</div>
+            <div class="meta"><span class="price"><i class="lump"></i>${c.cost}</span><span>${c.ship ? fmt(words.phone.ship, { n: c.ship }) : c.custom === 'drawing' ? 'Draw it now' : 'Write it now'}</span></div></button>`)).join('')}</div>
       ${next ? `<div class="unlock"><b>Page ${next.tier} unlocks</b> when the room finds ${next.combos} combos (${next.haveCombos} so far) or burns ${next.burned} things (${next.haveBurned} so far).</div>` : ''}`;
     for (const c of page.querySelectorAll('canvas[data-icon]')) icon(c, c.dataset.icon);
     for (const b of page.querySelectorAll('[data-i]')) b.onclick = () => { ui.err = ''; ui.item = catalog[Number(b.dataset.i)].id; renderPage(); window.scrollTo(0, 0); };
@@ -120,9 +140,9 @@
     ui.busy = false;
     page.innerHTML = `<div class="detail"><button class="btn alt" id="back">Back to the catalog</button><canvas id="big"></canvas>
       <h2>${esc(c.name)}</h2><div class="blurb">${esc(c.blurb)}</div>
-      <div class="stats"><span>Costs ${c.cost} coal</span><span>Burns for ${c.reward} coal</span><span>${c.ship}s shipping</span></div>
+      <div class="stats"><span>Costs ${c.cost} ${words.coal}</span><span>Burns for ${c.reward} ${words.coal}</span><span>${c.ship}s shipping</span></div>
       <p class="err" id="err">${esc(ui.err)}</p>
-      <button class="btn" id="buy" ${afford && !full ? '' : 'disabled'}>${full ? 'Mailbox full' : afford ? `Buy for ${c.cost} coal` : 'Not enough coal'}</button></div>`;
+      <button class="btn" id="buy" ${afford && !full ? '' : 'disabled'}>${full ? 'Mailbox full' : afford ? `Buy for ${c.cost} ${words.coal}` : `Not enough ${words.coal}`}</button></div>`;
     icon(document.getElementById('big'), c.id);
     document.getElementById('back').onclick = () => { ui.err = ''; ui.item = null; renderPage(); };
     document.getElementById('buy').onclick = async () => {
@@ -131,17 +151,17 @@
       if (r.error) { ui.err = r.error; document.getElementById('err').textContent = r.error; return; }
       ui.err = '';
       buzz(20);
-      toast('Ordered!', `${c.name} is on its way. ${c.ship}s by reindeer.`);
+      toast('Ordered!', `${c.name} is on its way. ${fmt(words.phone.ship, { n: c.ship })}.`);
     };
   }
 
   function renderLetter(page, c, can) {
     ui.busy = true;
     page.innerHTML = `<div class="detail compose"><button class="btn alt" id="back">Back to the catalog</button>
-      <h2>Letter to Santa</h2><div class="blurb">${esc(c.blurb)}</div>
-      <textarea id="txt" maxlength="140" placeholder="Dear Santa, this year I would like..."></textarea>
+      <h2>${esc(c.name)}</h2><div class="blurb">${esc(c.blurb)}</div>
+      <textarea id="txt" maxlength="140" placeholder="${esc(words.phone.letterPlaceholder)}"></textarea>
       <div class="note" id="left"></div><p class="err" id="err">${esc(ui.err)}</p>
-      <button class="btn" id="go" ${can ? '' : 'disabled'}>Seal it (${c.cost} coal)</button></div>`;
+      <button class="btn" id="go" ${can ? '' : 'disabled'}>Seal it (${c.cost} ${words.coal})</button></div>`;
     const ta = document.getElementById('txt');
     ta.value = compose.text;
     const left = () => { document.getElementById('left').textContent = `${140 - ta.value.length} letters left`; };
@@ -160,12 +180,12 @@
   function renderDoodle(page, c, can) {
     ui.busy = true;
     page.innerHTML = `<div class="detail compose"><button class="btn alt" id="back">Back to the catalog</button>
-      <h2>Doodle</h2><div class="blurb">${esc(c.blurb)}</div>
+      <h2>${esc(c.name)}</h2><div class="blurb">${esc(c.blurb)}</div>
       <canvas class="pad" id="pad"></canvas>
       <div class="inks">${INKS.map((k, i) => `<button class="ink ${compose.ink === i ? 'on' : ''}" data-ink="${i}" style="background:${k}"></button>`).join('')}
         <span class="sp"></span><button class="tool" id="size">${['', 'Thin', 'Medium', 'Thick'][compose.w]}</button><button class="tool" id="undo">Undo</button></div>
       <p class="err" id="err">${esc(ui.err)}</p>
-      <button class="btn" id="go" ${can ? '' : 'disabled'}>Done (${c.cost} coal)</button></div>`;
+      <button class="btn" id="go" ${can ? '' : 'disabled'}>Done (${c.cost} ${words.coal})</button></div>`;
     const pad = document.getElementById('pad');
     const ctx = pad.getContext('2d');
     const size = () => { const r = pad.getBoundingClientRect(); pad.width = r.width * 2; pad.height = r.width * 2; draw(); };
@@ -204,7 +224,7 @@
     };
   }
 
-  // ---------- the fireplace: flick to throw ----------
+  // ---------- the fire: flick to throw ----------
   function renderHearth(page) {
     ui.busy = false;
     const box = state.mailbox;
@@ -219,12 +239,12 @@
       const it = state.catalog.find((c) => c.id === m.item);
       const eta = etaOf(m);
       slots.push(`<button class="slot ${m.uid === ui.sel ? 'sel' : ''}" data-uid="${m.uid}"><canvas data-icon="${m.item}" data-uidc="${m.uid}"></canvas><div class="lb">${esc(it?.name || m.item)}</div>
-        ${eta > 0 ? `<div class="eta" data-eta="${m.uid}">${m.item === 'letter' ? 'Santa is reading' : 'Reindeer'}<b>${Math.ceil(eta / 1000)}s</b></div>` : ''}</button>`);
+        ${eta > 0 ? `<div class="eta" data-eta="${m.uid}">${m.item === 'letter' ? words.phone.reading : words.phone.carrier}<b>${Math.ceil(eta / 1000)}s</b></div>` : ''}</button>`);
     }
     page.innerHTML = `<div class="hearth">
       <div class="throwzone" id="zone"><div class="flames"></div>
         ${sel ? '<div class="hint">Flick it up into the fire</div><canvas class="held" id="held"></canvas>'
-        : `<div class="empty">${box.length ? 'Your parcels are on their way.<br>The reindeer are doing their best.' : 'Nothing to burn.<br>Buy something from the catalog.'}</div>`}
+        : `<div class="empty">${box.length ? words.phone.waiting : 'Nothing to burn.<br>Buy something from the catalog.'}</div>`}
       </div>
       <div class="tray">${slots.join('')}</div>
       <div class="stoke">
@@ -290,7 +310,7 @@
     setTimeout(() => {
       ui.busy = false;
       if (r.error) toast('Hmm', r.error);
-      else toast('On the fire!', `+${r.reward} coal`);
+      else toast('On the fire!', `+${r.reward} ${words.coal}`);
       ui.sel = null;
       renderTop(); renderPage();
     }, 420);
@@ -302,17 +322,20 @@
     const { combos } = state;
     const found = combos.filter((c) => c.found).length;
     page.innerHTML = `<h2>Combos: ${found} of ${combos.length}</h2>
-      <div class="note">Burn the right things at the same time, from any phone, and everyone who helped gets a pile of coal. The names are the only hints you get.</div>
+      <div class="note">Burn the right things at the same time, from any phone, and everyone who helped gets a pile of ${words.coal}. The names are the only hints you get.</div>
       ${combos.map((c) => `<div class="combo ${c.found ? 'found' : ''}"><div class="ck">${c.found ? '✓' : '?'}</div><div>
         <div class="cn">${esc(c.name)}</div><div class="ci">${c.found ? esc(c.items.join(' + ')) : `${c.size} things`}</div></div></div>`).join('')}
       <div class="vip">${state.isVip ? `<h3>VIP: the TV</h3>
         <button class="btn alt" id="sj">${state.showJoin ? 'Hide' : 'Show'} the join code on the TV</button>
-        <button class="btn alt" id="mu">${state.music ? 'Turn off' : 'Turn on'} the music box</button>` : '<div class="note">The VIP (first one in) can hide the join code and turn off the music.</div>'}</div>
+        <button class="btn alt" id="mu">${state.music ? 'Turn off' : 'Turn on'} ${words.phone.music}</button>
+        <button class="switch ${theme === 'christmas' ? 'on' : ''}" id="xm" role="switch" aria-checked="${theme === 'christmas'}"><span>Christmas mode</span><b>${theme === 'christmas' ? 'On' : 'Off'}</b><i></i></button>` : '<div class="note">The VIP (first one in) can hide the join code and turn off the music.</div>'}</div>
       <div class="note">You've burned ${state.me.burned} thing${state.me.burned === 1 ? '' : 's'} and helped find ${state.me.combos} combo${state.me.combos === 1 ? '' : 's'}.</div>
       ${PARTY.backButton()}`;
     const sj = document.getElementById('sj'), mu = document.getElementById('mu');
     if (sj) sj.onclick = () => send('settings', { showJoin: !state.showJoin });
     if (mu) mu.onclick = () => send('settings', { music: !state.music });
+    const xm = document.getElementById('xm');
+    if (xm) xm.onclick = () => send('theme', { theme: theme === 'christmas' ? 'classic' : 'christmas' });
   }
 
   // Shipping countdowns tick down locally between updates from the server
@@ -329,5 +352,6 @@
     if (landed && !ui.busy) { renderTop(); renderPage(); }
   }, 250);
 
-  render();
+  // The first view usually arrives at once and says which theme to draw; don't wait for it forever
+  setTimeout(() => { if (!app.firstChild) { setTheme(theme); render(); } }, 1500);
 })();

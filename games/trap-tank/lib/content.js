@@ -1,9 +1,10 @@
 // Trap Tank content: the rooms of the house, the junk in the garage, the round twists and the secret
 // pitch cards. All written for this game.
+//
+// Most of it is shared; each theme adds its own few. Both themes must add the same number of each, so
+// the odds and the no-repeat rules are the same in both (a test checks).
 
-// Every room needs at least as many entries as MAX_PLAYERS, with room to avoid repeats across rounds.
-const ROOMS = [
-  { name: 'Front Porch', icon: '🎄' },
+const SHARED_ROOMS = [
   { name: 'Front Door', icon: '🚪' },
   { name: 'Grand Staircase', icon: '🪜' },
   { name: 'Kitchen', icon: '🍳' },
@@ -12,48 +13,39 @@ const ROOMS = [
   { name: 'Chimney', icon: '🧱' },
   { name: 'Upstairs Bathroom', icon: '🛁' },
   { name: 'Garage', icon: '🔧' },
-  { name: 'Living Room Tree', icon: '🎁' },
-  { name: 'Back Yard', icon: '⛄' },
   { name: 'Laundry Room', icon: '🧺' },
   { name: 'Doggy Door', icon: '🐾' },
-  { name: 'Treehouse', icon: '🌲' },
   { name: 'Upstairs Hallway', icon: '🖼️' },
   { name: 'Pantry', icon: '🥫' },
 ];
 
-const ITEMS = [
-  'a bowling ball', 'a bag of marbles', 'a tangle of Christmas lights', 'a hair dryer', 'a garden hose',
-  'a waffle iron', 'a tub of hair gel', 'a dozen eggs', 'a leaf blower', 'a trampoline', 'a pogo stick',
-  'a tuba', 'far too much glitter', "Grandma's fruitcake", 'a robot vacuum', 'a shop mannequin',
-  'a rope swing', 'the family cat', 'a disco ball', 'a snow blower', 'a fire extinguisher',
-  'an inflatable reindeer', 'a karaoke machine', 'a frozen turkey', 'a jar of honey', 'a sack of feathers',
-  'a box fan', 'an ironing board', 'a roll of bubble wrap', 'a tennis ball launcher', 'a hockey stick',
-  'a toboggan', 'a ceiling fan', 'a pool noodle', 'a bag of flour', 'a bottle of maple syrup',
-  'a hamster wheel', 'a cuckoo clock', 'a bucket of toy bricks', 'a whoopee cushion', 'a nutcracker',
-  'a garden gnome', 'a gingerbread house', 'a slingshot', 'a rubber chicken', 'a skateboard',
-  'a giant magnet', 'a fog machine', 'a confetti cannon', 'a bathtub of jelly', 'a piñata',
-  'a punching bag', 'a stack of encyclopedias', 'an upright piano', 'a mounted moose head', 'a hockey net',
-  'a trombone', "the neighbour's goose", 'a wind chime', 'a rocking chair', 'a toaster', 'a mop',
-  'a can of whipped cream', 'a roll of duct tape', 'a pile of snow', 'a lawn sprinkler', 'a bunk bed',
-  'a fishing rod', 'a garage door opener', 'a bag of ice', 'an exercise ball', 'a pair of stilts',
-  'a box of mousetraps', 'a laundry chute', 'a wheelbarrow', 'a pillow fort', 'a jack-in-the-box',
+const SHARED_ITEMS = [
+  'a bowling ball', 'a bag of marbles', 'a hair dryer', 'a garden hose', 'a waffle iron', 'a tub of hair gel',
+  'a dozen eggs', 'a leaf blower', 'a trampoline', 'a pogo stick', 'a tuba', 'far too much glitter',
+  'a robot vacuum', 'a shop mannequin', 'a rope swing', 'the family cat', 'a disco ball', 'a fire extinguisher',
+  'a karaoke machine', 'a jar of honey', 'a sack of feathers', 'a box fan', 'an ironing board',
+  'a roll of bubble wrap', 'a tennis ball launcher', 'a hockey stick', 'a ceiling fan', 'a pool noodle',
+  'a bag of flour', 'a bottle of maple syrup', 'a hamster wheel', 'a cuckoo clock', 'a bucket of toy bricks',
+  'a whoopee cushion', 'a garden gnome', 'a slingshot', 'a rubber chicken', 'a skateboard', 'a giant magnet',
+  'a fog machine', 'a confetti cannon', 'a bathtub of jelly', 'a piñata', 'a punching bag',
+  'a stack of encyclopedias', 'an upright piano', 'a mounted moose head', 'a hockey net', 'a trombone',
+  "the neighbour's goose", 'a wind chime', 'a rocking chair', 'a toaster', 'a mop', 'a can of whipped cream',
+  'a roll of duct tape', 'a lawn sprinkler', 'a bunk bed', 'a fishing rod', 'a garage door opener',
+  'a bag of ice', 'an exercise ball', 'a pair of stilts', 'a box of mousetraps', 'a laundry chute',
+  'a wheelbarrow', 'a pillow fort', 'a jack-in-the-box',
 ];
 
 // One per round, shown on the TV: the whole Den has to design around it.
-const TWISTS = [
+const SHARED_TWISTS = [
   'The burglars are wearing roller skates.',
   'One burglar is terrified of birds.',
   'They brought a very good dog. Do NOT hurt the dog.',
   'The power is out. Everything happens in the dark.',
-  'The burglars are wearing hockey pads from head to toe.',
-  "It's sleeting. Everything outside is wet and slippery.",
   'One burglar was an Olympic gymnast.',
   'Mum and Dad land in three hours, so it has to clean up fast.',
   'The burglars are allergic to glitter.',
   'Budget cuts: every trap must be reusable.',
-  'The burglars are carrying a giant ham, for reasons.',
   'The burglars are moving in slow motion. Very, very slowly.',
-  'The neighbours are watching. Make it look festive.',
   'The burglars have read the instructions to every trap last year.',
   'One burglar is extremely ticklish.',
   'The burglars only move by doing cartwheels.',
@@ -81,7 +73,52 @@ const PITCH_CARDS = [
   'Describe the burglar\'s face at the exact moment it triggers.',
 ];
 
-// The two burglars, our own creations: shown on the TV and in the reveal.
-const BURGLARS = ['Rocco', 'Dwayne'];
+// Rooms: together with the shared ones, at least MAX_PLAYERS, with room to avoid repeats across rounds
+const OWN = {
+  classic: {
+    rooms: [
+      { name: 'Front Porch', icon: '🌻' },
+      { name: 'Living Room', icon: '🛋️' },
+      { name: 'Back Yard', icon: '🦩' },
+      { name: 'Treehouse', icon: '🌳' },
+    ],
+    items: [
+      'a flock of lawn flamingos', "Grandma's potato salad", 'a ride-on lawnmower', 'an inflatable crocodile',
+      'a prize-winning watermelon', 'a soapy water slide', 'a croquet set', 'a melting ice cream cake', 'a paddling pool',
+    ],
+    twists: [
+      'The burglars are wearing snorkels and flippers.',
+      'The sprinklers are on. Everything outside is wet and slippery.',
+      'The burglars are carrying a giant watermelon, for reasons.',
+      'The neighbours are watching from their deck chairs. Give them a show.',
+    ],
+  },
+  christmas: {
+    rooms: [
+      { name: 'Front Porch', icon: '🎄' },
+      { name: 'Living Room Tree', icon: '🎁' },
+      { name: 'Back Yard', icon: '⛄' },
+      { name: 'Treehouse', icon: '🌲' },
+    ],
+    items: [
+      'a tangle of Christmas lights', "Grandma's fruitcake", 'a snow blower', 'an inflatable reindeer',
+      'a frozen turkey', 'a toboggan', 'a nutcracker', 'a gingerbread house', 'a pile of snow',
+    ],
+    twists: [
+      'The burglars are wearing hockey pads from head to toe.',
+      "It's sleeting. Everything outside is wet and slippery.",
+      'The burglars are carrying a giant ham, for reasons.',
+      'The neighbours are watching. Make it look festive.',
+    ],
+  },
+};
 
-module.exports = { ROOMS, ITEMS, TWISTS, PITCH_CARDS, BURGLARS };
+const THEMES = ['classic', 'christmas']; // the first is what a new room opens in
+const CONTENT = Object.fromEntries(THEMES.map((t) => [t, {
+  rooms: [...SHARED_ROOMS, ...OWN[t].rooms],
+  items: [...SHARED_ITEMS, ...OWN[t].items],
+  twists: [...SHARED_TWISTS, ...OWN[t].twists],
+  pitchCards: PITCH_CARDS,
+}]));
+
+module.exports = { THEMES, CONTENT };

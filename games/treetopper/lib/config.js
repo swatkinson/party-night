@@ -17,7 +17,7 @@ module.exports = {
     assemble: 45,
     vote: 20,
     result: 6.5,
-    tie: 3, // extra time on a result for Santa's casting vote
+    tie: 3, // extra time on a result for the casting vote (Grandma's or Santa's)
     roundEnd: 14,
     finale: 34,
   },

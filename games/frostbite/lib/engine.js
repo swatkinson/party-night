@@ -1,12 +1,13 @@
-// Frostbite Fort: all the rules, with no sockets. The server calls step(dt) on a timer and the
+// Sandcastle Siege: all the rules, with no sockets. The server calls step(dt) on a timer and the
 // actions when phones send moves; tests and design/simulate.js call them directly with fast time.
 const cfg = require('./config');
+const WORDS = require('../public/words');
 
 const { PATH, SLOTS, TOWERS, ENEMIES, WAVES, RULES, DIFFICULTY, IGLOO } = cfg;
 const TYPES = Object.keys(ENEMIES); // index sent to clients instead of the name
 const COLORS = ['#FF5A5F', '#3FA9F5', '#FFC93C', '#5ED17A', '#B388FF', '#FF8FB1', '#FF9F43', '#4ED6C9', '#F2F2F2', '#C49A6C'];
 
-// Precomputed path: cumulative distance at each point, so a penguin is just "how far along" it is
+// Precomputed path: cumulative distance at each point, so a zombie is just "how far along" it is
 const SEGS = [];
 let LENGTH = 0;
 for (let i = 0; i < PATH.length - 1; i++) {
@@ -27,6 +28,7 @@ function createEngine({ rand = Math.random } = {}) {
     phase: 'lobby', // lobby → break → wave → break → … → over
     time: 0,
     difficulty: 'normal',
+    theme: cfg.THEMES[0], // looks and words only; no rule reads it
     players: [],
     vip: null,
     wave: 0, // index of the current wave, or of the next one during a break
@@ -51,6 +53,9 @@ function createEngine({ rand = Math.random } = {}) {
   const isPlaying = () => g.phase === 'break' || g.phase === 'wave';
   const freshStats = () => ({ kills: 0, throwKills: 0, throws: 0, spent: 0, dmg: 0 });
 
+  const words = () => WORDS[g.theme];
+  const needs = (cost) => ({ error: words().say.needs(cost) });
+
   // ---------- players ----------
   function join(id, name) {
     const back = id && player(id);
@@ -58,7 +63,7 @@ function createEngine({ rand = Math.random } = {}) {
     name = String(name || '').replace(/\s+/g, ' ').trim().slice(0, cfg.NAME_MAX);
     if (!name) return { error: 'Type your name' };
     if (g.phase === 'over') return { error: 'The game is just ending. Join in a moment.' };
-    if (g.players.length >= cfg.MAX_PLAYERS) return { error: 'The fort is full' };
+    if (g.players.length >= cfg.MAX_PLAYERS) return { error: words().say.full };
     const same = g.players.find((p) => p.name.toLowerCase() === name.toLowerCase());
     if (same && !same.connected) { same.connected = true; ensureVip(); return { id: same.id }; } // back after losing their saved id
     if (same) return { error: 'Someone already has that name' };
@@ -112,7 +117,7 @@ function createEngine({ rand = Math.random } = {}) {
     const n = Math.max(1, here().length);
     g.hpMul = (1 + RULES.hpPerWave * g.wave) * RULES.teamHp[Math.min(n, RULES.teamHp.length) - 1] * DIFFICULTY[g.difficulty].hp;
     g.spawns = [];
-    for (const [type, count, gap, at] of w.groups) for (let i = 0; i < count; i++) g.spawns.push({ at: g.time + at + i * gap, type });
+    for (const [type, count, gap, at] of w) for (let i = 0; i < count; i++) g.spawns.push({ at: g.time + at + i * gap, type });
     g.spawns.sort((a, b) => a.at - b.at);
     g.phase = 'wave';
     g.cocoaUntil = g.cocoaSaved ? g.time + g.cocoaSaved : 0;
@@ -156,26 +161,34 @@ function createEngine({ rand = Math.random } = {}) {
     return { ok: true };
   }
 
+  function setTheme(t) {
+    if (g.phase !== 'lobby') return { error: 'Only in the lobby' };
+    if (!cfg.THEMES.includes(t)) return { error: 'Unknown theme' };
+    g.theme = t;
+    return { ok: true };
+  }
+
   // Everyone gets a title, so the end screen has something for every player
   function awards() {
     const ps = g.players.filter((p) => p.connected || p.stats.kills || p.stats.spent);
     const list = [
-      ['Penguin Pulverizer', 'most penguins splatted', (p) => p.stats.kills],
-      ['Snowball Sniper', 'most kills by hand', (p) => p.stats.throwKills],
-      ['Master Builder', 'most fish spent on the fort', (p) => p.stats.spent],
-      ['Heavy Hitter', 'most damage dealt', (p) => p.stats.dmg],
-      ['Busy Arm', 'most snowballs thrown', (p) => p.stats.throws],
-      ['Fish Hoarder', 'most fish left over', (p) => p.fish],
+      ['kills', (p) => p.stats.kills],
+      ['throwKills', (p) => p.stats.throwKills],
+      ['spent', (p) => p.stats.spent],
+      ['dmg', (p) => p.stats.dmg],
+      ['throws', (p) => p.stats.throws],
+      ['fish', (p) => p.fish],
     ];
     const out = [];
     const taken = new Set();
-    for (const [title, why, score] of list) {
+    for (const [key, score] of list) {
       const best = ps.filter((p) => !taken.has(p.id)).sort((a, b) => score(b) - score(a))[0];
       if (!best || score(best) <= 0) continue;
       taken.add(best.id);
+      const [title, why] = words().awards[key];
       out.push({ id: best.id, name: best.name, color: best.color, title, why, value: Math.round(score(best)) });
     }
-    for (const p of ps) if (!taken.has(p.id)) out.push({ id: p.id, name: p.name, color: p.color, title: 'Moral Support', why: 'was there, and that counts', value: 0 });
+    for (const p of ps) if (!taken.has(p.id)) out.push({ id: p.id, name: p.name, color: p.color, title: words().awards.support[0], why: words().awards.support[1], value: 0 });
     return out;
   }
 
@@ -193,7 +206,7 @@ function createEngine({ rand = Math.random } = {}) {
     if (!slotOk(slot) || !Object.hasOwn(TOWERS, type)) return { error: 'Pick a pad and a tower' };
     if (g.towers[slot]) return { error: 'Something is already built there' };
     const cost = TOWERS[type].levels[0].cost;
-    if (!pay(p, cost)) return { error: `Needs ${cost} fish` };
+    if (!pay(p, cost)) return needs(cost);
     g.towers[slot] = { type, level: 0, owner: p.id, invested: cost, cd: 0.3, target: null };
     fx.push({ k: 'build', s: slot, c: p.color });
     return { ok: true };
@@ -205,7 +218,7 @@ function createEngine({ rand = Math.random } = {}) {
     if (!t) return { error: 'Nothing there to upgrade' };
     const next = TOWERS[t.type].levels[t.level + 1];
     if (!next) return { error: 'Already at the top level' };
-    if (!pay(p, next.cost)) return { error: `Needs ${next.cost} fish` };
+    if (!pay(p, next.cost)) return needs(next.cost);
     t.level++;
     t.invested += next.cost;
     fx.push({ k: 'upgrade', s: slot, c: p.color });
@@ -227,8 +240,8 @@ function createEngine({ rand = Math.random } = {}) {
   function repair(id) {
     const p = player(id);
     if (!p || !isPlaying()) return { error: 'Not now' };
-    if (g.igloo.hp >= g.igloo.max) return { error: 'The igloo is already in one piece' };
-    if (!pay(p, RULES.repair.cost)) return { error: `Needs ${RULES.repair.cost} fish` };
+    if (g.igloo.hp >= g.igloo.max) return { error: words().say.whole };
+    if (!pay(p, RULES.repair.cost)) return needs(RULES.repair.cost);
     g.igloo.hp = Math.min(g.igloo.max, g.igloo.hp + RULES.repair.hp);
     fx.push({ k: 'repair', c: p.color });
     return { ok: true };
@@ -238,7 +251,7 @@ function createEngine({ rand = Math.random } = {}) {
     if (!p || !isPlaying()) return { error: 'Not now' };
     const next = RULES.throw.levels[p.arm + 1];
     if (!next) return { error: 'Your arm is as strong as it gets' };
-    if (!pay(p, next.cost)) return { error: `Needs ${next.cost} fish` };
+    if (!pay(p, next.cost)) return needs(next.cost);
     p.arm++;
     return { ok: true };
   }
@@ -246,10 +259,10 @@ function createEngine({ rand = Math.random } = {}) {
   function cocoa(id) {
     const p = player(id);
     const C = RULES.cocoa;
-    if (!p || g.phase !== 'wave') return { error: 'Save the cocoa for when the penguins come' };
+    if (!p || g.phase !== 'wave') return { error: words().say.cocoaWait };
     const from = Math.max(g.time, g.cocoaUntil);
-    if (from + C.secs > g.time + C.max) return { error: 'The towers are already buzzing on cocoa' };
-    if (!pay(p, C.cost)) return { error: `Needs ${C.cost} fish` };
+    if (from + C.secs > g.time + C.max) return { error: words().say.cocoaFull };
+    if (!pay(p, C.cost)) return needs(C.cost);
     g.cocoaUntil = from + C.secs;
     fx.push({ k: 'cocoa', c: p.color, name: p.name });
     return { ok: true };
@@ -259,7 +272,7 @@ function createEngine({ rand = Math.random } = {}) {
   // ---------- throwing ----------
   function throwAt(id, x, y) {
     const p = player(id);
-    if (!p || g.phase !== 'wave') return { error: 'Wait for the penguins' };
+    if (!p || g.phase !== 'wave') return { error: words().say.throwWait };
     if (!Number.isFinite(x) || !Number.isFinite(y)) return { error: 'Bad aim' };
     if (g.time < p.nextThrow - 1e-6) return { error: 'Reloading', wait: p.nextThrow - g.time };
     x = Math.max(0, Math.min(1600, x));
@@ -428,7 +441,7 @@ function createEngine({ rand = Math.random } = {}) {
   function drainFx() { const out = fx; fx = []; return out; }
 
   return {
-    g, player, here, ensureVip, join, leave, start, skipBreak, setReady, backToLobby, setDifficulty,
+    g, player, here, ensureVip, join, leave, start, skipBreak, setReady, backToLobby, setDifficulty, setTheme,
     build, upgrade, sell, repair, upgradeArm, cocoa, cocoaLeft, throwAt, hold, step, drainFx,
     avalReady, holdNeed, holders, pointAt, LENGTH, TYPES,
   };

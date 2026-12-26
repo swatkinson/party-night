@@ -1,10 +1,14 @@
-// Sleighguard tests. The simulation is driven directly (fast, seeded) for the rules and full
+// Sliceguard tests. The simulation is driven directly (fast, seeded) for the rules and full
 // flights; the room is driven over Socket.IO with fake TVs and phones for joining, the VIP,
-// bad input, reconnects and room isolation.
+// bad input, reconnects, the theme and room isolation. The themes' files are checked against each other.
 const test = require('node:test');
 const assert = require('node:assert');
+const fs = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
 const { startHub, connect } = require('../../../test/helpers');
-const { createSim, mulberry32, STAGES, INTRO, BANNER, W } = require('../sim');
+const { createSim, mulberry32, STAGES, INTRO, BANNER, W, OUTFITS, PRESENTS, DIFFICULTY } = require('../sim');
+const { WORDS, THEMES } = require('../public/words');
 
 const STEP = 1 / 30;
 function run(sim, seconds, each) {
@@ -283,4 +287,119 @@ test('sleighguard room: a new phone with the same name takes back a lost elf', a
   assert.ok((await c.call('join', { name: 'ana' })).error, 'a connected name is still taken');
   assert.strictEqual((await c.call('join', { name: 'ben' })).id, id);
   await tv.next('f', (x) => x.p.length === 2);
+});
+
+// ---------- the themes ----------
+test('sleighguard theme: rooms open in classic; the VIP and the TV can switch, nobody else, and only in the lobby', async (t) => {
+  const hub = await startHub({ only: ['sleighguard'] });
+  t.after(hub.close);
+  const { code, tv } = await room(hub);
+  const other = await room(hub);
+  const a = await connect(hub, 'sleighguard', code);
+  const b = await connect(hub, 'sleighguard', code);
+  const waiting = await connect(hub, 'sleighguard', code); // still typing a name
+  t.after(() => [tv, a, b, waiting, other.tv].forEach((s) => s.close()));
+  assert.strictEqual((await tv.next('state', (x) => x.players)).theme, 'classic');
+  assert.strictEqual((await waiting.next('state')).theme, 'classic', 'the join screen knows the theme too');
+  await a.call('join', { name: 'Ana' });
+  await b.call('join', { name: 'Ben' });
+
+  assert.match((await b.call('theme', { theme: 'christmas' })).error, /VIP/);
+  assert.match((await waiting.call('theme', { theme: 'christmas' })).error, /VIP/);
+  for (const theme of ['easter', '', null, 5, {}, ['christmas'], '__proto__', undefined]) assert.match((await a.call('theme', { theme })).error, /Unknown/);
+  assert.match((await a.call('theme')).error, /Unknown/);
+  assert.strictEqual((await a.next('state', (x) => x.me)).theme, 'classic', 'none of that changed anything');
+
+  assert.ok((await a.call('theme', { theme: 'christmas' })).ok);
+  for (const s of [tv, a, b, waiting]) await s.next('state', (x) => x.theme === 'christmas');
+  assert.ok((await tv.call('theme', { theme: 'classic' })).ok);
+  await b.next('state', (x) => x.theme === 'classic');
+  assert.ok((await tv.call('theme', { theme: 'christmas' })).ok);
+  await b.next('state', (x) => x.theme === 'christmas');
+  assert.strictEqual((await other.tv.next('state', (x) => x.players)).theme, 'classic', 'another room keeps its own theme');
+
+  await a.call('start');
+  await tv.next('state', (x) => x.phase === 'play');
+  assert.match((await a.call('theme', { theme: 'classic' })).error, /lobby/);
+  assert.match((await tv.call('theme', { theme: 'classic' })).error, /lobby/);
+  assert.strictEqual((await a.next('state', (x) => x.phase === 'play')).theme, 'christmas');
+});
+
+test('sleighguard theme: it survives a reload, a reconnect and the next flight', async (t) => {
+  const hub = await startHub({ only: ['sleighguard'] });
+  t.after(hub.close);
+  const { code, tv } = await room(hub);
+  let a = await connect(hub, 'sleighguard', code);
+  t.after(() => [tv, a].forEach((s) => s.close()));
+  const html = async (p) => (await hub.get(`/sleighguard/${code}/${p}`)).text();
+  assert.match(await html('tv'), /data-theme="classic"[^]*<title>Sliceguard: TV</);
+  assert.match(await html(''), /data-theme="classic"[^]*<title>Sliceguard</);
+  const { id } = await a.call('join', { name: 'Ana' });
+  await a.call('theme', { theme: 'christmas' });
+  assert.match(await html('tv'), /data-theme="christmas"[^]*<title>Sleighguard: TV</);
+  assert.match(await html(''), /data-theme="christmas"[^]*<title>Sleighguard</);
+  await a.call('start');
+  await tv.next('state', (x) => x.phase === 'play');
+  a.close();
+  a = await connect(hub, 'sleighguard', code);
+  await a.call('join', { id });
+  assert.strictEqual((await a.next('state', (x) => x.me && x.phase === 'play')).theme, 'christmas');
+  await a.call('lobby');
+  assert.strictEqual((await tv.next('state', (x) => x.phase === 'lobby')).theme, 'christmas');
+  await a.call('start');
+  assert.strictEqual((await tv.next('state', (x) => x.phase === 'play')).theme, 'christmas');
+});
+
+// The browser files, loaded into a pretend window
+function browser(...files) {
+  const box = vm.createContext({});
+  box.window = box;
+  for (const f of files) vm.runInContext(fs.readFileSync(path.join(__dirname, '../public', f), 'utf8'), box, { filename: f });
+  return box;
+}
+// { a: { b: 'x' }, c: ['y'] } → ['a.b', 'c.0']
+const keysOf = (v, at = '') => (v && typeof v === 'object' ? Object.entries(v).flatMap(([k, x]) => keysOf(x, at ? `${at}.${k}` : k)) : [at]);
+
+test('sleighguard theme: both themes have all their words, art and songs', () => {
+  assert.deepStrictEqual(THEMES, ['classic', 'christmas']);
+  assert.deepStrictEqual(keysOf(WORDS.classic), keysOf(WORDS.christmas));
+  for (const w of Object.values(WORDS)) {
+    assert.strictEqual(w.stages.length, STAGES.length);
+    assert.strictEqual(w.legs.length, STAGES.length);
+    assert.strictEqual(w.pickups.length, PRESENTS.length);
+    assert.deepStrictEqual(Object.keys(w.difficulties), Object.keys(DIFFICULTY));
+    for (const [text, blank] of [[w.results.wonSum, '{hp}'], [w.results.lostSum, '{stage}'], [w.memorial.escort, '{names}']]) assert.ok(text.includes(blank));
+  }
+
+  const { SG_ART } = browser('art.js', 'art-classic.js', 'art-christmas.js');
+  const { classic, christmas } = SG_ART.themes;
+  for (const k of Object.keys(christmas)) assert.strictEqual(typeof classic[k], typeof christmas[k], `classic art has ${k}`);
+  for (const theme of [classic, christmas]) {
+    assert.strictEqual(theme.OUTFITS.length, OUTFITS);
+    assert.strictEqual(new Set(theme.OUTFITS.map((o) => o.coat)).size, OUTFITS, 'every rider has their own colour');
+    assert.strictEqual(new Set(theme.OUTFITS.map((o) => o.name)).size, OUTFITS);
+  }
+
+  const { SG_SONGS } = browser('songs.js');
+  assert.deepStrictEqual(Object.keys(SG_SONGS.classic), Object.keys(SG_SONGS.christmas));
+  for (const [name, song] of Object.entries(SG_SONGS.classic)) {
+    const notes = song.lead.split(' ').map((n) => /^(?:r|[A-G][#b]?\d):(\d*\.?\d+)$/.exec(n));
+    assert.ok(notes.every((n) => n && Number(n[1]) > 0), `${name}: every note reads`);
+    const bars = notes.reduce((sum, n) => sum + Number(n[1]), 0) / song.bar;
+    assert.ok(Math.abs(bars - song.chords.split(' ').length) < 1e-6, `${name}: ${bars} bars of tune, one chord each`);
+  }
+});
+
+test('sleighguard theme: classic has no Christmas in it', () => {
+  const bad = /christmas|xmas|santa|sleigh|\belf\b|\belves\b|reindeer|antler|snow|\bpresents?\b|\bgifts?\b|jingle|carol|candy|tinsel|bauble|gingerbread|stocking|chimney town|coal|blizzard|north pole|merry|naughty|milk|cookie|[🎄🎅🤶🎁⛄❄🦌🔔]/iu;
+  const values = (v) => (typeof v === 'object' ? Object.values(v).flatMap(values) : [String(v)]);
+  for (const text of values(WORDS.classic)) assert.doesNotMatch(text, bad);
+  const { SG_ART } = browser('art.js', 'art-classic.js');
+  for (const o of SG_ART.themes.classic.OUTFITS) assert.doesNotMatch(o.name, bad);
+  const manifest = JSON.parse(fs.readFileSync(path.join(__dirname, '../game.json'), 'utf8'));
+  for (const text of [manifest.title, manifest.tagline, manifest.description, ...manifest.tags]) assert.doesNotMatch(text, bad);
+  const cover = fs.readFileSync(path.join(__dirname, '../cover.svg'), 'utf8');
+  for (const [, text] of cover.matchAll(/<text[^>]*>([^<]*)</g)) assert.doesNotMatch(text, bad);
+  // the pages as served, before any script runs
+  for (const file of ['tv.html', 'phone.html']) assert.doesNotMatch(fs.readFileSync(path.join(__dirname, '../public', file), 'utf8').replace(/<(script|link)[^>]*>|(id|class)="[^"]*"/g, ''), bad);
 });

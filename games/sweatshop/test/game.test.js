@@ -103,3 +103,44 @@ test('sweatshop: bad input is ignored', async (t) => {
   const html = await (await hub.get(`/sweatshop/${await hub.createRoom(SLUG)}/tv`)).text();
   assert.match(html, /tv\.js/);
 });
+
+test('sweatshop: the VIP and the TV switch Christmas mode, in the lobby of their own room only', async (t) => {
+  const hub = await startHub({ only: [SLUG] });
+  t.after(hub.close);
+  const { code, tv, phones: [a, b] } = await room(t, hub);
+  const other = await room(t, hub, ['Zed']);
+  const all = (theme) => Promise.all([tv, a, b].map((s) => s.next('state', (v) => v.theme === theme)));
+  await all('classic');
+
+  assert.ok((await b.call('theme', { theme: 'christmas' })).error, 'only the VIP');
+  for (const theme of ['easter', null, { a: 1 }, '__proto__']) assert.ok((await a.call('theme', { theme })).error);
+  assert.strictEqual((await tv.next('state')).theme, 'classic');
+  // Somebody still at the join screen sees the change too
+  const guest = await connect(hub, SLUG, code);
+  t.after(() => guest.close());
+  assert.strictEqual((await guest.next('theme')).theme, 'classic');
+  assert.ok((await guest.call('theme', { theme: 'christmas' })).error);
+  assert.ok((await a.call('theme', { theme: 'christmas' })).ok);
+  await all('christmas');
+  await guest.next('theme', (v) => v.theme === 'christmas');
+  assert.ok((await tv.call('theme', { theme: 'classic' })).ok);
+  await all('classic');
+  await tv.call('theme', { theme: 'christmas' });
+
+  await a.call('start', {});
+  assert.strictEqual((await tv.next('state', (s) => s.phase === 'intro')).shiftName, 'December 1st');
+  assert.ok((await a.call('theme', { theme: 'classic' })).error, 'not mid-game');
+  assert.ok((await tv.call('theme', { theme: 'classic' })).error);
+  // A phone that reloads mid-game comes back in the right theme, and so does a TV
+  b.close();
+  const b2 = await connect(hub, SLUG, code), tv2 = await connect(hub, SLUG, code);
+  t.after(() => { b2.close(); tv2.close(); });
+  assert.strictEqual((await b2.next('theme')).theme, 'christmas');
+  await b2.call('join', { id: b.id });
+  assert.strictEqual((await b2.next('state')).theme, 'christmas');
+  await tv2.call('tv:hello', {});
+  assert.strictEqual((await tv2.next('state')).theme, 'christmas');
+  await a.call('lobby', {});
+  assert.strictEqual((await tv.next('state', (s) => s.phase === 'lobby')).theme, 'christmas');
+  assert.strictEqual((await other.tv.next('state')).theme, 'classic', 'the other room never noticed');
+});
