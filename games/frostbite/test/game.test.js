@@ -1,4 +1,4 @@
-// Frostbite Fort: plays through the real server with a fake TV and fake phones.
+// Sandcastle Siege: plays through the real server with a fake TV and fake phones.
 process.env.FROSTBITE_SPEED = '10'; // before the hub loads the game
 const test = require('node:test');
 const assert = require('node:assert');
@@ -16,7 +16,7 @@ async function room(t) {
   return { hub, code, tv, a, b };
 }
 
-test('frostbite: join, VIP starts, build, then penguins arrive on the TV', async (t) => {
+test('frostbite: join, VIP starts, build, then crabs arrive on the TV', async (t) => {
   const { tv, a, b } = await room(t);
   const ana = await a.call('join', { name: 'Ana' });
   assert.ok(ana.id);
@@ -97,4 +97,60 @@ test('frostbite: two rooms do not affect each other', async (t) => {
   const s = await tv2.next('state', (x) => x.players.length === 1);
   assert.strictEqual(s.phase, 'lobby');
   await one.tv.next('state', (x) => x.phase === 'break');
+});
+
+test('frostbite: Christmas mode: the VIP or the TV switches it, in the lobby only, and it sticks', async (t) => {
+  const { hub, code, tv, a, b } = await room(t);
+  assert.strictEqual((await a.next('theme')).theme, 'classic', 'phones know the theme before they join');
+  const { id } = await a.call('join', { name: 'Ana' });
+  await b.call('join', { name: 'Ben' });
+  assert.strictEqual((await tv.next('state')).theme, 'classic');
+  assert.strictEqual((await a.next('state')).theme, 'classic');
+
+  assert.match((await b.call('theme', { theme: 'christmas' })).error, /VIP/);
+  for (const bad of [{ theme: 'easter' }, { theme: ['christmas'] }, { theme: 'constructor' }, {}, null]) assert.ok((await a.call('theme', bad)).error);
+  assert.strictEqual((await tv.next('state')).theme, 'classic');
+
+  assert.ok((await a.call('theme', { theme: 'christmas' })).ok);
+  for (const s of [tv, a, b]) await s.next('state', (x) => x.theme === 'christmas');
+  assert.ok((await tv.call('theme', { theme: 'classic' })).ok, 'the TV can too');
+  for (const s of [tv, a, b]) await s.next('state', (x) => x.theme === 'classic');
+  assert.ok((await tv.call('theme', { theme: 'christmas' })).ok);
+
+  await a.call('start');
+  assert.match((await a.call('theme', { theme: 'classic' })).error, /lobby/);
+  assert.match((await tv.call('theme', { theme: 'classic' })).error, /lobby/);
+  const st = await tv.next('state', (x) => x.phase === 'break');
+  assert.strictEqual(st.theme, 'christmas');
+  assert.strictEqual(st.waveName, 'Something stirs in the ice');
+
+  // a phone that reloads is told the theme at once, and again in its first state
+  a.close();
+  const a2 = await connect(hub, 'frostbite', code, { timeout: 8000 });
+  t.after(() => a2.close());
+  assert.strictEqual((await a2.next('theme')).theme, 'christmas');
+  await a2.call('join', { id });
+  assert.strictEqual((await a2.next('state')).theme, 'christmas');
+
+  // nobody defends, so the game is soon lost, and the next one keeps the theme
+  const slow = await connect(hub, 'frostbite', code, { timeout: 60000 });
+  t.after(() => slow.close());
+  await slow.call('tv:hello');
+  const nobody = setInterval(() => tv.call('skip').catch(() => {}), 200);
+  await slow.next('state', (x) => x.phase === 'over');
+  clearInterval(nobody);
+  assert.ok((await tv.call('lobby')).ok);
+  assert.strictEqual((await tv.next('state', (x) => x.phase === 'lobby')).theme, 'christmas');
+});
+
+test('frostbite: each room has its own theme', async (t) => {
+  const { hub, tv } = await room(t);
+  const code2 = await hub.createRoom('frostbite');
+  const tv2 = await connect(hub, 'frostbite', code2, { timeout: 8000 });
+  t.after(() => tv2.close());
+  await tv2.call('tv:hello');
+  assert.ok((await tv.call('theme', { theme: 'christmas' })).ok);
+  await tv.next('state', (x) => x.theme === 'christmas');
+  await tv2.call('difficulty', { level: 'cozy' });
+  assert.strictEqual((await tv2.next('state', (x) => x.difficulty === 'cozy')).theme, 'classic');
 });

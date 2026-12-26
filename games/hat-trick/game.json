@@ -1,12 +1,12 @@
 {
   "title": "Hat Trick",
   "by": "James",
-  "tagline": "A Santa hat, a sliver of anime. Name the show before the picture zooms out.",
-  "description": "The TV shows a tight crop of a Santa hat from an anime Christmas scene, then slowly zooms out to reveal who is wearing it. Pick the anime from four choices on your phone. The faster you lock in, the more you score, three in a row earns a streak bonus, and the last round counts double.",
+  "tagline": "One famous hat, one sliver of anime. Name the show before the picture zooms out.",
+  "description": "The TV shows a tight crop of a famous anime hat, then slowly zooms out to reveal who is wearing it. Pick the anime from four choices on your phone. The faster you lock in, the more you score, three in a row earns a streak bonus, and the last round counts double.",
   "players": [1, 12],
   "minutes": 5,
-  "accent": "#E0242F",
-  "tags": ["guessing", "christmas", "anime", "quick"],
+  "accent": "#FFB81C",
+  "tags": ["guessing", "anime", "quick"],
   "added": "2026-12-24",
   "tv": "tv",
   "phone": ""

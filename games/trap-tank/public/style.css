@@ -1,18 +1,32 @@
-/* Trap Tank — a snowy Christmas Eve, a house full of junk, and a pitch room with a spotlight. */
+/* Trap Tank — a house full of junk, a pitch room with a spotlight, and a theme for the night outside. */
 @font-face { font-family: 'Lucky'; src: url(fonts/LuckiestGuy-Regular.ttf); font-display: swap; }
 @font-face { font-family: 'Hand'; src: url(fonts/PatrickHand-Regular.ttf); font-display: swap; }
-:root {
-  --night: #101A33; --night2: #1B2A4E; --panel: #24365F; --ink: #FFF7E8; --muted: #AFC0E0;
-  --red: #E63946; --gold: #FFC93C; --green: #3FA34D; --paper: #FFF7E8; --line: #9CC3E8; --dark: #1E1B2E;
+:root { --paper: #FFF7E8; --line: #9CC3E8; --ink: #FFF7E8; }
+/* Palettes, one per theme: the server's theme sets data-theme on the body. The names --red, --gold and
+   --green are roles (main colour, highlight, "ready"), not always those hues. */
+body[data-theme="classic"] {
+  --night: #17123A; --night2: #2A2160; --panel: #3A2C7A; --muted: #CFC4F2;
+  --red: #FF5A7E; --gold: #FFD43B; --green: #17A89A; --dark: #1E1B2E; --red-ink: #D92B5B;
+  --red-deep: #A82349; --gold-deep: #B9820A; --green-deep: #0E6A66; --panel-deep: #100B2C; --field: #100B2C; --picked: #54429E; --veil: rgba(23,18,58,.95);
+  --tv-sky: #17123A; --roof: linear-gradient(#6A50B4, #41307F); --chim: #7C4FA8; --chim-top: #5C3787; --wall: #2C2362; --beam: #41307F;
+  --rm: #FFE3A3; --rm-shade: rgba(184,120,20,.35); --rm-st: #7A5A2A; --rm-done: #A9F0E4; --rm-done-shade: rgba(10,120,120,.35); --rm-done-st: #0B625D;
+}
+body[data-theme="christmas"] {
+  --night: #101A33; --night2: #1B2A4E; --panel: #24365F; --muted: #AFC0E0;
+  --red: #E63946; --gold: #FFC93C; --green: #3FA34D; --dark: #1E1B2E; --red-ink: #E63946;
+  --red-deep: #8E1C26; --gold-deep: #A87A0F; --green-deep: #1F6B2B; --panel-deep: #0B1226; --field: #0B1430; --picked: #33497A; --veil: rgba(16,26,51,.94);
+  --tv-sky: radial-gradient(ellipse at 50% 0%, #2A3F70, var(--night) 70%); --roof: linear-gradient(#7B2A2F, #5A1D22); --chim: #8B4A3A; --chim-top: #5C2F25; --wall: #3B2C2A; --beam: #5A1D22;
+  --rm: #FFE3A3; --rm-shade: rgba(184,120,20,.35); --rm-st: #7A5A2A; --rm-done: #BFF0C4; --rm-done-shade: rgba(40,140,60,.35); --rm-done-st: #1F6B2B;
 }
 * { box-sizing: border-box; }
-html, body { margin: 0; height: 100%; background: var(--night); color: var(--ink); font-family: 'Hand', 'Comic Sans MS', system-ui, sans-serif; -webkit-tap-highlight-color: transparent; }
-button { font: inherit; font-family: 'Lucky', system-ui, sans-serif; letter-spacing: .04em; border: 0; border-radius: 16px; padding: 14px 24px; background: var(--red); color: #fff; cursor: pointer; box-shadow: 0 5px 0 #8E1C26; touch-action: manipulation; }
-button:active { transform: translateY(3px); box-shadow: 0 2px 0 #8E1C26; }
+html, body { margin: 0; height: 100%; }
+body { background: var(--night); color: var(--ink); font-family: 'Hand', 'Comic Sans MS', system-ui, sans-serif; -webkit-tap-highlight-color: transparent; }
+button { font: inherit; font-family: 'Lucky', system-ui, sans-serif; letter-spacing: .04em; border: 0; border-radius: 16px; padding: 14px 24px; background: var(--red); color: #fff; cursor: pointer; box-shadow: 0 5px 0 var(--red-deep); touch-action: manipulation; }
+button:active { transform: translateY(3px); box-shadow: 0 2px 0 var(--red-deep); }
 button:disabled { opacity: .45; }
-button.ghost { background: var(--panel); box-shadow: 0 5px 0 #0B1226; }
-button.gold { background: var(--gold); color: var(--dark); box-shadow: 0 5px 0 #A87A0F; }
-input { font: inherit; font-size: 22px; width: 100%; padding: 12px 16px; border-radius: 14px; border: 3px solid var(--panel); background: #0B1430; color: var(--ink); }
+button.ghost { background: var(--panel); box-shadow: 0 5px 0 var(--panel-deep); }
+button.gold { background: var(--gold); color: var(--dark); box-shadow: 0 5px 0 var(--gold-deep); }
+input { font: inherit; font-size: 22px; width: 100%; padding: 12px 16px; border-radius: 14px; border: 3px solid var(--panel); background: var(--field); color: var(--ink); }
 input:focus { outline: none; border-color: var(--gold); }
 .lucky { font-family: 'Lucky', system-ui, sans-serif; letter-spacing: .03em; }
 .muted { color: var(--muted); }
@@ -22,15 +36,38 @@ input:focus { outline: none; border-color: var(--gold); }
 .snow { position: fixed; inset: 0; pointer-events: none; background-image: radial-gradient(2px 2px at 20px 30px, #fff, transparent), radial-gradient(2px 2px at 140px 80px, #fff, transparent), radial-gradient(3px 3px at 260px 160px, rgba(255,255,255,.8), transparent), radial-gradient(2px 2px at 90px 220px, #fff, transparent), radial-gradient(1.5px 1.5px at 330px 260px, #fff, transparent); background-size: 360px 300px; animation: snow 14s linear infinite; opacity: .5; }
 @keyframes snow { to { background-position: 60px 600px; } }
 
+/* The summer garden behind everything in the classic theme. data-phase on the body picks what shows. */
+.scenery { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.scenery g[class^="sc-"] { opacity: 0; transition: opacity .6s; }
+body:is([data-phase="lobby"], [data-phase="join"], [data-phase="brief"], [data-phase="draw"], [data-phase="final"]) .sc-yard,
+body:is([data-phase="lobby"], [data-phase="join"]) .sc-lobby { opacity: 1; }
+.firefly { animation: firefly 8s ease-in-out infinite; }
+@keyframes firefly { 0%, 100% { transform: translate(0, 0); opacity: 0; } 20% { opacity: 1; } 35% { opacity: .25; } 50% { transform: translate(46px, -38px); opacity: 1; } 70% { opacity: .1; } 85% { transform: translate(-22px, -60px); opacity: .9; } }
+.spray { animation: spray .5s linear infinite; }
+@keyframes spray { to { stroke-dashoffset: -15; } }
+.smoke { animation: smoke 3.4s ease-out infinite; }
+@keyframes smoke { 0% { transform: translateY(12px); opacity: 0; } 25% { opacity: .5; } 100% { transform: translateY(-64px); opacity: 0; } }
+
+/* The lobby's Christmas mode switch, on the TV and the VIP's phone */
+button.theme-switch { display: flex; align-items: center; justify-content: space-between; gap: 14px; background: var(--night2); color: var(--ink); box-shadow: 0 4px 0 var(--panel-deep); }
+.theme-switch .track { flex: none; width: 58px; height: 32px; border-radius: 99px; background: rgba(255,255,255,.22); position: relative; transition: background .2s; }
+.theme-switch .track::after { content: ''; position: absolute; left: 4px; top: 4px; width: 24px; height: 24px; border-radius: 50%; background: #fff; transition: transform .2s; }
+.theme-switch[aria-checked="true"] .track { background: var(--green); }
+.theme-switch[aria-checked="true"] .track::after { transform: translateX(26px); }
+.theme-switch .on-off { min-width: 2.2em; text-align: right; color: var(--gold); }
+.tv .theme-switch { position: absolute; right: 70px; top: 40px; font-size: 24px; padding: 10px 18px; z-index: 2; }
+.tv .theme-switch kbd { font: inherit; background: rgba(255,255,255,.16); border-radius: 8px; padding: 2px 11px; }
+.phone .theme-switch { width: 100%; min-height: 60px; font-size: 19px; padding: 10px 14px; }
+
 /* ---------- TV: a fixed 1600×900 stage scaled to the window ---------- */
-body.tv { overflow: hidden; display: grid; place-items: center; background: radial-gradient(ellipse at 50% 0%, #2A3F70, var(--night) 70%); }
+body.tv { overflow: hidden; display: grid; place-items: center; background: var(--tv-sky); }
 .stage { width: 1600px; height: 900px; position: absolute; left: 50%; top: 50%; transform-origin: center; overflow: hidden; }
 .scene { position: absolute; inset: 0; padding: 50px 70px; display: flex; flex-direction: column; animation: fadein .4s ease; }
 @keyframes fadein { from { opacity: 0; transform: scale(.98); } }
 .tv h1 { font-family: 'Lucky'; font-size: 84px; margin: 0; line-height: 1; }
 .tv h2 { font-family: 'Lucky'; font-size: 46px; margin: 0; line-height: 1.05; }
-.logo { font-family: 'Lucky'; font-size: 130px; line-height: .9; color: var(--gold); text-shadow: 0 8px 0 #A87A0F, 0 14px 30px rgba(0,0,0,.5); transform: rotate(-3deg); }
-.logo span { color: var(--red); text-shadow: 0 8px 0 #8E1C26, 0 14px 30px rgba(0,0,0,.5); }
+.logo { font-family: 'Lucky'; font-size: 130px; line-height: .9; color: var(--gold); text-shadow: 0 8px 0 var(--gold-deep), 0 14px 30px rgba(0,0,0,.5); transform: rotate(-3deg); }
+.logo span { color: var(--red); text-shadow: 0 8px 0 var(--red-deep), 0 14px 30px rgba(0,0,0,.5); }
 .hazard { height: 22px; background: repeating-linear-gradient(-45deg, var(--gold) 0 26px, var(--dark) 26px 52px); border-radius: 6px; }
 .tv .lobby { display: flex; gap: 60px; align-items: center; flex: 1; }
 .tv .qr { background: var(--paper); padding: 16px; border-radius: 26px; width: 330px; transform: rotate(2deg); box-shadow: 0 16px 40px rgba(0,0,0,.4); }
@@ -56,21 +93,21 @@ body.tv { overflow: hidden; display: grid; place-items: center; background: radi
 
 /* The house, cut away so every room shows */
 .house { position: relative; margin: 26px auto 0; width: 1300px; }
-.house .roof { height: 120px; background: linear-gradient(#7B2A2F, #5A1D22); clip-path: polygon(6% 100%, 50% 0, 94% 100%); position: relative; }
-.house .chim { position: absolute; left: 70%; top: -6px; width: 70px; height: 90px; background: #8B4A3A; border-top: 14px solid #5C2F25; }
-.house .walls { background: #3B2C2A; border: 10px solid #5A1D22; border-top: 0; padding: 16px; display: grid; grid-template-columns: repeat(5, 1fr); gap: 14px; box-shadow: 0 20px 50px rgba(0,0,0,.5); }
+.house .roof { height: 120px; background: var(--roof); clip-path: polygon(6% 100%, 50% 0, 94% 100%); position: relative; }
+.house .chim { position: absolute; left: 70%; top: -6px; width: 70px; height: 90px; background: var(--chim); border-top: 14px solid var(--chim-top); }
+.house .walls { background: var(--wall); border: 10px solid var(--beam); border-top: 0; padding: 16px; display: grid; grid-template-columns: repeat(5, 1fr); gap: 14px; box-shadow: 0 20px 50px rgba(0,0,0,.5); }
 .house .walls.n4 { grid-template-columns: repeat(4, 1fr); }
 .house .walls.n3 { grid-template-columns: repeat(3, 1fr); }
-.rm { background: #FFE3A3; color: var(--dark); border-radius: 8px; padding: 12px 14px; min-height: 150px; display: flex; flex-direction: column; justify-content: space-between; box-shadow: inset 0 0 30px rgba(184,120,20,.35); animation: lightup .5s ease backwards; }
+.rm { background: var(--rm); color: var(--dark); border-radius: 8px; padding: 12px 14px; min-height: 150px; display: flex; flex-direction: column; justify-content: space-between; box-shadow: inset 0 0 30px var(--rm-shade); animation: lightup .5s ease backwards; }
 .rm .ic { font-size: 40px; }
 .rm .nm { font-family: 'Lucky'; font-size: 24px; line-height: 1.05; }
 .rm .who { font-size: 30px; font-weight: 700; }
-.rm .st { font-size: 22px; color: #7A5A2A; }
-.rm.done { background: #BFF0C4; box-shadow: inset 0 0 30px rgba(40,140,60,.35); }
-.rm.done .st { color: #1F6B2B; }
+.rm .st { font-size: 22px; color: var(--rm-st); }
+.rm.done { background: var(--rm-done); box-shadow: inset 0 0 30px var(--rm-done-shade); }
+.rm.done .st { color: var(--rm-done-st); }
 @keyframes lightup { from { background: #1B1530; color: transparent; } }
 .twist { margin: 0 auto; background: var(--paper); color: var(--dark); border-radius: 14px; padding: 16px 30px; font-size: 36px; transform: rotate(-1deg); box-shadow: 0 10px 0 rgba(0,0,0,.25); max-width: 1200px; text-align: center; }
-.twist b { font-family: 'Lucky'; color: var(--red); font-weight: normal; margin-right: 10px; }
+.twist b { font-family: 'Lucky'; color: var(--red-ink); font-weight: normal; margin-right: 10px; }
 
 /* Pitch room */
 .spot { position: absolute; inset: 0; background: radial-gradient(ellipse 600px 760px at 32% 50%, rgba(255,240,200,.16), transparent 70%); pointer-events: none; }
@@ -126,7 +163,7 @@ body.tv { overflow: hidden; display: grid; place-items: center; background: radi
 .shake { animation: shake .5s; }
 @keyframes shake { 20% { transform: translate(-14px, 8px); } 40% { transform: translate(12px, -10px); } 60% { transform: translate(-8px, 6px); } 80% { transform: translate(6px, -4px); } }
 .banner { text-align: center; animation: pop .5s cubic-bezier(.3,1.6,.6,1); }
-.banner .w { font-family: 'Lucky'; font-size: 74px; color: var(--gold); text-shadow: 0 6px 0 #A87A0F; }
+.banner .w { font-family: 'Lucky'; font-size: 74px; color: var(--gold); text-shadow: 0 6px 0 var(--gold-deep); }
 .banner .v { font-size: 34px; }
 .tally { display: flex; justify-content: center; gap: 14px; flex-wrap: wrap; margin-top: 14px; }
 .tally span { font-family: 'Lucky'; font-size: 26px; background: rgba(255,255,255,.08); padding: 6px 16px; border-radius: 99px; }
@@ -135,7 +172,7 @@ body.tv { overflow: hidden; display: grid; place-items: center; background: radi
 .hall { display: flex; flex-wrap: wrap; gap: 22px; justify-content: center; }
 .hall .card { width: 280px; } .hall .card .sheet { width: 256px; height: 192px; }
 .champ { text-align: center; margin: 10px 0 22px; }
-.champ .w { font-family: 'Lucky'; font-size: 92px; color: var(--gold); text-shadow: 0 7px 0 #A87A0F; animation: pop .6s cubic-bezier(.3,1.6,.6,1); }
+.champ .w { font-family: 'Lucky'; font-size: 92px; color: var(--gold); text-shadow: 0 7px 0 var(--gold-deep); animation: pop .6s cubic-bezier(.3,1.6,.6,1); }
 .trophy { font-size: 70px; display: inline-block; animation: spin 2.4s ease-in-out infinite; }
 @keyframes spin { 50% { transform: rotate(14deg) scale(1.1); } }
 
@@ -148,7 +185,7 @@ body.phone main { max-width: 520px; margin: 0 auto; padding: 16px 16px calc(20px
 .phone p { font-size: 20px; margin: 0; line-height: 1.3; }
 .phone .box { background: var(--panel); border-radius: 16px; padding: 14px 16px; }
 .phone .card-secret { background: var(--gold); color: var(--dark); border-radius: 16px; padding: 14px 16px; transform: rotate(-1deg); }
-.phone .card-secret h2 { color: var(--red); }
+.phone .card-secret h2 { color: var(--red-ink); }
 .phone .room-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .phone .room-head .ic { font-size: 34px; }
 .phone .pill { font-family: 'Lucky'; font-size: 22px; background: var(--panel); padding: 6px 14px; border-radius: 99px; min-width: 70px; text-align: center; }
@@ -160,18 +197,18 @@ body.phone main { max-width: 520px; margin: 0 auto; padding: 16px 16px calc(20px
 .phone .tools { display: flex; gap: 5px; justify-content: space-between; }
 .phone .sw { flex: 1; max-width: 36px; aspect-ratio: 1; min-width: 0; height: auto; border-radius: 50%; border: 3px solid rgba(255,255,255,.25); padding: 0; box-shadow: none; }
 .phone .sw.on { border-color: var(--gold); transform: scale(1.18); }
-.phone .tool { flex: 1; padding: 8px 2px; font-size: 20px; box-shadow: 0 3px 0 #0B1226; background: var(--panel); border-radius: 12px; min-width: 0; }
-.phone .tool.on { background: var(--gold); color: var(--dark); box-shadow: 0 3px 0 #A87A0F; }
+.phone .tool { flex: 1; padding: 8px 2px; font-size: 20px; box-shadow: 0 3px 0 var(--panel-deep); background: var(--panel); border-radius: 12px; min-width: 0; }
+.phone .tool.on { background: var(--gold); color: var(--dark); box-shadow: 0 3px 0 var(--gold-deep); }
 .phone .dot { display: inline-block; background: currentColor; border-radius: 50%; vertical-align: middle; }
 .phone .row { display: flex; gap: 10px; }
 .phone .row > * { flex: 1; }
 .phone .big { font-size: 26px; padding: 18px; }
 .phone .reacts { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; flex: 1; }
-.phone .reacts button { font-size: 54px; padding: 18px 0; background: var(--panel); box-shadow: 0 5px 0 #0B1226; display: flex; flex-direction: column; align-items: center; gap: 2px; }
+.phone .reacts button { font-size: 54px; padding: 18px 0; background: var(--panel); box-shadow: 0 5px 0 var(--panel-deep); display: flex; flex-direction: column; align-items: center; gap: 2px; }
 .phone .reacts button small { font-size: 16px; }
-.phone .reacts button:first-child { grid-column: span 2; background: var(--green); box-shadow: 0 5px 0 #1F6B2B; }
+.phone .reacts button:first-child { grid-column: span 2; background: var(--green); box-shadow: 0 5px 0 var(--green-deep); }
 .phone .opt { display: flex; gap: 12px; align-items: center; background: var(--panel); border-radius: 16px; padding: 10px; border: 4px solid transparent; text-align: left; color: var(--ink); font-family: 'Hand'; letter-spacing: 0; box-shadow: none; }
-.phone .opt.sel { border-color: var(--gold); background: #33497A; }
+.phone .opt.sel { border-color: var(--gold); background: var(--picked); }
 .phone .opt .sheet { width: 128px; height: 96px; flex: none; transform: none; box-shadow: 0 0 0 3px #fff; border-radius: 6px; overflow: hidden; }
 .phone .opt b { font-family: 'Lucky'; font-weight: normal; font-size: 20px; display: block; line-height: 1.05; }
 .phone .opt span { font-size: 17px; color: var(--muted); }
@@ -180,6 +217,6 @@ body.phone main { max-width: 520px; margin: 0 auto; padding: 16px 16px calc(20px
 .phone .vip { margin-top: auto; }
 .phone .setting { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 20px; }
 .phone .setting .row { flex: none; gap: 6px; }
-.phone .setting button { padding: 8px 12px; font-size: 16px; box-shadow: 0 3px 0 #0B1226; background: var(--night2); }
-.phone .setting button.on { background: var(--gold); color: var(--dark); box-shadow: 0 3px 0 #A87A0F; }
-.phone .overlay { position: fixed; inset: 0; background: rgba(16,26,51,.94); z-index: 10; display: flex; flex-direction: column; justify-content: center; gap: 16px; padding: 24px; max-width: 520px; margin: 0 auto; }
+.phone .setting button { padding: 8px 12px; font-size: 16px; box-shadow: 0 3px 0 var(--panel-deep); background: var(--night2); }
+.phone .setting button.on { background: var(--gold); color: var(--dark); box-shadow: 0 3px 0 var(--gold-deep); }
+.phone .overlay { position: fixed; inset: 0; background: var(--veil); z-index: 10; display: flex; flex-direction: column; justify-content: center; gap: 16px; padding: 24px; max-width: 520px; margin: 0 auto; }

@@ -1,8 +1,9 @@
-// Turns drawings (lists of ops, see lib/art.js) into pictures, the same way on the TV and on phones:
-// shiny ornaments with a cap and hook, knitted sweaters, iced gingerbread cookies. Everything costly
-// is cached, so the TV can redraw every frame.
+// Turns drawings (lists of ops, see lib/art.js) into pictures, the same way on the TV and on phones.
+// This file holds what both themes share: strokes, fills, icing, cookies, the stitch grid and its
+// layouts, and the caches (everything costly is cached, so the TV can redraw every frame). How an
+// ornament or cake topper is finished and how a sweater or apron is made is up to the theme's
+// craft.js: Theme.look.ornament(ops), .sweater(ops, options), .swatch(...), .dough.
 window.Art = (() => {
-  const { KINDS, SWEATERS, SHAPES } = window.Kinds;
   const canvas = (w, h) => { const c = document.createElement('canvas'); c.width = Math.max(1, Math.ceil(w)); c.height = Math.max(1, Math.ceil(h)); return c; };
   const shade = (h, a) => { const n = parseInt(h.slice(1), 16), f = (v) => Math.max(0, Math.min(255, Math.round(a < 0 ? v * (1 + a) : v + (255 - v) * a))); return '#' + ((1 << 24) + (f(n >> 16) << 16) + (f(n >> 8 & 255) << 8) + f(n & 255)).toString(16).slice(1); };
   const rgb = (h) => { const n = parseInt(h.slice(1), 16); return [n >> 16, n >> 8 & 255, n & 255]; };
@@ -65,7 +66,7 @@ window.Art = (() => {
   // ---------- cookie icing ----------
   const SPRINKLES = ['#FF4D6D', '#FFD23F', '#3BCEAC', '#5E60CE', '#FFFFFF', '#FF8C42', '#7BDFF2'];
   function icing(x, op) {
-    const col = KINDS.cookie.palette[op.c] || '#fff';
+    const col = Theme.kinds.KINDS.cookie.palette[op.c] || '#fff';
     x.save();
     x.lineCap = x.lineJoin = 'round';
     x.strokeStyle = x.fillStyle = 'rgba(70,30,8,.32)'; x.lineWidth = op.w + 5;
@@ -99,16 +100,16 @@ window.Art = (() => {
   function draw(cv, kind, op) {
     const x = cv.getContext('2d');
     if (kind === 'cookie') return op.k === 'k' ? sprinkles(x, op) : icing(x, op);
-    if (op.k === 'f') return flood(cv, op, KINDS[kind].palette[op.c]);
-    plain(x, op, KINDS[kind].palette[op.c] || '#000');
+    if (op.k === 'f') return flood(cv, op, Theme.kinds.KINDS[kind].palette[op.c]);
+    plain(x, op, Theme.kinds.KINDS[kind].palette[op.c] || '#000');
   }
   function layer(kind, ops) {
-    const S = KINDS[kind].size, cv = canvas(S, S);
+    const S = Kinds.CRAFTS[kind].size, cv = canvas(S, S);
     for (const op of ops || []) draw(cv, kind, op);
     return cv;
   }
 
-  // ---------- ornaments ----------
+  // ---------- ornaments and cake toppers ----------
   // Where the cap goes: the highest point of the drawing, and the middle of whatever is up there
   function topOf(ops) {
     let top = Infinity;
@@ -118,67 +119,36 @@ window.Art = (() => {
     for (const o of ops) if (o.k === 's' && o.c >= 0) for (let i = 1; i < o.p.length; i += 2) if (o.p[i] - o.w / 2 <= top + 14) { sx += o.p[i - 1]; n++; }
     return { x: Math.round(sx / n), y: Math.max(0, Math.round(top)) };
   }
+  // The other way up, for a stick: the lowest point, and the middle of whatever is down there
+  function bottomOf(ops) {
+    let low = -Infinity;
+    for (const o of ops) if (o.k === 's' && o.c >= 0) for (let i = 1; i < o.p.length; i += 2) low = Math.max(low, o.p[i] + o.w / 2);
+    if (low === -Infinity) return ops.some((o) => o.k === 'f') ? { x: 300, y: 600 } : null;
+    let sx = 0, n = 0;
+    for (const o of ops) if (o.k === 's' && o.c >= 0) for (let i = 1; i < o.p.length; i += 2) if (o.p[i] + o.w / 2 >= low - 14) { sx += o.p[i - 1]; n++; }
+    return { x: Math.round(sx / n), y: Math.min(600, Math.round(low)) };
+  }
   function boxOf(ops) {
     let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
     for (const o of ops) if (o.k === 's' && o.c >= 0) for (let i = 0; i < o.p.length; i += 2) { x0 = Math.min(x0, o.p[i] - o.w / 2); x1 = Math.max(x1, o.p[i] + o.w / 2); y0 = Math.min(y0, o.p[i + 1] - o.w / 2); y1 = Math.max(y1, o.p[i + 1] + o.w / 2); }
     if (x0 === Infinity || ops.some((o) => o.k === 'f')) return { x0: Math.max(0, x0 === Infinity ? 0 : x0), y0: Math.max(0, y0 === Infinity ? 0 : y0), x1: Math.min(600, x1 === -Infinity ? 600 : x1), y1: Math.min(600, y1 === -Infinity ? 600 : y1) };
     return { x0, y0, x1, y1 };
   }
-  // Light from the top left: a soft highlight and a shaded far side, on the drawing only
-  function shine(x, box) {
-    const w = box.x1 - box.x0, h = box.y1 - box.y0, r = Math.max(w, h);
-    x.save(); x.globalCompositeOperation = 'source-atop';
-    let gr = x.createRadialGradient(box.x0 + w * .5, box.y0 + h * .5, r * .2, box.x0 + w * .5, box.y0 + h * .5, r * .75);
-    gr.addColorStop(0, 'rgba(0,0,0,0)'); gr.addColorStop(1, 'rgba(10,0,30,.38)');
-    x.fillStyle = gr; x.fillRect(box.x0 - 40, box.y0 - 40, w + 80, h + 80);
-    gr = x.createRadialGradient(box.x0 + w * .32, box.y0 + h * .27, 0, box.x0 + w * .32, box.y0 + h * .27, r * .42);
-    gr.addColorStop(0, 'rgba(255,255,255,.62)'); gr.addColorStop(.35, 'rgba(255,255,255,.18)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
-    x.fillStyle = gr; x.fillRect(box.x0 - 40, box.y0 - 40, w + 80, h + 80);
-    x.restore();
-  }
-  // The gold cap and wire loop, sitting on point t. Returns where the loop's top is.
-  function cap(x, t) {
-    const cw = 66, ch = 40, top = t.y - ch + 12;
-    x.save();
-    x.lineWidth = 6; x.strokeStyle = '#B88A2A'; x.lineCap = 'round';
-    x.beginPath(); x.ellipse(t.x, top - 18, 15, 20, 0, Math.PI * .72, Math.PI * 2.28); x.stroke();
-    x.lineWidth = 2.5; x.strokeStyle = '#FFF1B8'; x.beginPath(); x.ellipse(t.x - 2, top - 19, 13, 18, 0, Math.PI * 1.05, Math.PI * 1.5); x.stroke();
-    const gr = x.createLinearGradient(t.x - cw / 2, 0, t.x + cw / 2, 0);
-    gr.addColorStop(0, '#8A6216'); gr.addColorStop(.3, '#F9E08A'); gr.addColorStop(.55, '#D9A93A'); gr.addColorStop(1, '#7A5612');
-    x.fillStyle = 'rgba(0,0,0,.25)'; rr(x, t.x - cw / 2 + 2, top + 5, cw, ch, 8); x.fill();
-    x.fillStyle = gr; rr(x, t.x - cw / 2, top, cw, ch, 8); x.fill();
-    x.strokeStyle = 'rgba(90,60,10,.55)'; x.lineWidth = 2.5;
-    for (let i = 1; i < 6; i++) { const lx = t.x - cw / 2 + i * cw / 6; x.beginPath(); x.moveTo(lx, top + 5); x.lineTo(lx, top + ch - 4); x.stroke(); }
-    x.fillStyle = '#6E4E10'; x.fillRect(t.x - cw / 2, top + ch - 7, cw, 4);
-    x.restore();
-    return { x: t.x, y: top - 38 };
-  }
-  // A whole ornament, cropped, with the point it hangs from (ax, ay)
-  const ornCache = new WeakMap();
+  // The finished thing, cropped: { canvas, ax, ay, w, h }, where (ax, ay) is the point it hangs from
+  // (an ornament's hook) or stands on (the foot of a topper's stick)
+  let ornCache = new WeakMap();
   function ornament(ops) {
     let o = ornCache.get(ops);
-    if (o) return o;
-    const PAD = 120, base = layer('ornament', ops), t = topOf(ops) || { x: 300, y: 300 }, box = boxOf(ops);
-    const sx = base.getContext('2d'); shine(sx, box);
-    const full = canvas(600, 600 + PAD), x = full.getContext('2d');
-    x.drawImage(base, 0, PAD);
-    const hook = cap(x, { x: t.x, y: t.y + PAD });
-    // Crop to what's there
-    const x0 = Math.max(0, Math.floor(Math.min(box.x0, t.x - 40)) - 6), x1 = Math.min(600, Math.ceil(Math.max(box.x1, t.x + 40)) + 6);
-    const y0 = Math.max(0, Math.floor(hook.y) - 6), y1 = Math.min(600 + PAD, Math.ceil(box.y1 + PAD) + 6);
-    const cv = canvas(x1 - x0, y1 - y0);
-    cv.getContext('2d').drawImage(full, -x0, -y0);
-    o = { canvas: cv, ax: hook.x - x0, ay: hook.y - y0, w: cv.width, h: cv.height };
-    ornCache.set(ops, o);
+    if (!o) ornCache.set(ops, o = Theme.look.ornament(ops));
     return o;
   }
 
-  // ---------- knitting ----------
-  // A motif tile, read as a 20×20 grid of yarn colours (-1: no stitch, the sweater shows through)
+  // ---------- stitches ----------
+  // A motif tile, read as a 20×20 grid of thread colours (-1: no stitch, the cloth shows through)
   const N = 20;
   function stitchGrid(tile) {
     const S = tile.width, cell = S / N, d = tile.getContext('2d', { willReadFrequently: true }).getImageData(0, 0, S, S).data;
-    const pal = KINDS.sweater.palette.map(rgb), grid = new Int8Array(N * N).fill(-1);
+    const pal = Theme.kinds.KINDS.sweater.palette.map(rgb), grid = new Int8Array(N * N).fill(-1);
     for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) {
       const votes = new Array(pal.length).fill(0); let solid = 0;
       for (let j = 0; j < 4; j++) for (let i = 0; i < 4; i++) {
@@ -193,67 +163,13 @@ window.Art = (() => {
     }
     return grid;
   }
-  const gridCache = new WeakMap();
+  let gridCache = new WeakMap();
   const motifOf = (ops) => { let g = gridCache.get(ops); if (!g) gridCache.set(ops, g = stitchGrid(layer('sweater', ops))); return g; };
   // Reads the motif at another size (nearest stitch), for the big and small repeats
   const sample = (grid, size) => (c, r) => (c < 0 || r < 0 || c >= size || r >= size ? -1 : grid[Math.floor(r * N / size) * N + Math.floor(c * N / size)]);
+  // A small swatch of a motif repeating, for the phone while drawing and for hands
+  const swatch = (gridOrOps, s, reps = 2) => Theme.look.swatch(gridOrOps instanceof Int8Array ? gridOrOps : motifOf(gridOrOps), s, reps);
 
-  // One knit stitch: a V of two slanted, slightly fuzzy loops. A few variants per colour.
-  const sprites = new Map();
-  function stitch(hex, s, v) {
-    const key = hex + s + '|' + v;
-    let sp = sprites.get(key);
-    if (sp) return sp;
-    if (sprites.size > 600) sprites.clear();
-    const R = rng(hashPts([parseInt(hex.slice(1), 16), Math.round(s * 10), v * 977])), w = s, h = s * 1.5;
-    sp = canvas(w * 1.2 + 2, h + 2);
-    const x = sp.getContext('2d'), cx = sp.width / 2, cy = sp.height / 2, dark = shade(hex, -.4), light = shade(hex, .35);
-    for (const side of [-1, 1]) {
-      x.save(); x.translate(cx + side * w * .23, cy); x.rotate(side * 0.5 + (R() - .5) * .12);
-      x.beginPath(); x.ellipse(0, 0, w * .25, h * .42, 0, 0, Math.PI * 2);
-      x.fillStyle = hex; x.fill();
-      x.lineWidth = Math.max(.6, s * .09); x.strokeStyle = dark; x.stroke();
-      x.beginPath(); x.ellipse(-w * .05, -h * .1, w * .09, h * .22, 0, 0, Math.PI * 2); x.fillStyle = light; x.globalAlpha = .55; x.fill();
-      x.globalAlpha = .28; x.strokeStyle = light; x.lineWidth = Math.max(.4, s * .04);
-      for (let i = 0; i < 3; i++) { x.beginPath(); const a = R() * 6.28; x.moveTo(Math.cos(a) * w * .22, Math.sin(a) * h * .38); x.lineTo(Math.cos(a) * w * .36, Math.sin(a) * h * .48); x.stroke(); }
-      x.restore();
-    }
-    sprites.set(key, sp);
-    return sp;
-  }
-  // Lays a grid of colours down as stitches. colourAt(c, r) → hex or null. Rows go top to bottom,
-  // so each row's loops tuck over the bottoms of the row above.
-  function knit(x, cols, rows, s, colourAt, ox = 0, oy = 0, seed = 1) {
-    for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
-      const hex = colourAt(c, r);
-      if (!hex) continue;
-      const hsh = Math.imul(c * 73856093 ^ r * 19349663 ^ seed, 2654435761) >>> 0, sp = stitch(hex, s, hsh % 3);
-      const jx = ((hsh >> 4) % 100 / 100 - .5) * s * .12, jy = ((hsh >> 12) % 100 / 100 - .5) * s * .12;
-      x.drawImage(sp, ox + c * s + s / 2 - sp.width / 2 + jx, oy + r * s + s / 2 - sp.height / 2 + jy);
-    }
-  }
-
-  // A small knitted swatch of a motif repeating, for the phone while drawing and for hands
-  function swatch(gridOrOps, s, reps = 2, base = SWEATERS[0]) {
-    const grid = gridOrOps instanceof Int8Array ? gridOrOps : motifOf(gridOrOps);
-    const P = N + 4, size = P * reps, cv = canvas(size * s, size * s), pal = KINDS.sweater.palette;
-    knit(cv.getContext('2d'), size, size, s, (c, r) => { const v = grid[((r % P) - 2) * N + ((c % P) - 2)]; return (r % P) >= 2 && (r % P) < N + 2 && (c % P) >= 2 && (c % P) < N + 2 && v >= 0 ? pal[v] : base; });
-    return cv;
-  }
-
-  // The sweater: body, two sleeves and a knitted slogan. Sizes in stitches.
-  const BW = 64, BH = 88, SW = 22, SH = 60, RIB = 7;
-  const contrast = (base) => { const [r, g, b] = rgb(base); return r * .3 + g * .59 + b * .11 > 150; }; // light sweater?
-  function bodyMask(c, r) {
-    const cx = (BW - 1) / 2, dx = Math.abs(c - cx);
-    if (r < 4 && dx > BW / 2 - 14 + r * 3.4) return 0; // sloping shoulders
-    const nx = dx / 12, ny = r / 7;
-    if (nx * nx + ny * ny < 1) return 0; // the neck hole
-    const ox = dx / 15, oy = r / 10;
-    if (ox * ox + oy * oy < 1) return 2; // collar ribbing around it
-    if (r >= BH - RIB) return 3; // hem ribbing
-    return 1;
-  }
   // Text as a grid of stitches at twice the body's density, one or two lines
   function bannerGrid(text, cols) {
     const LINE = 17;
@@ -275,11 +191,12 @@ window.Art = (() => {
     }
     return best;
   }
-  function pattern(layout, grid, cols, rows, top, base, accent) {
-    const pal = KINDS.sweater.palette, big = sample(grid, 36), small = sample(grid, 10), full = sample(grid, 20);
+  // Which thread goes where. base is the cloth's own colour, or null to leave it bare; deco(c, r) says
+  // which cells of the 5-row trim bands between motifs are filled (fair isle, fancy bands).
+  function pattern(layout, grid, cols, top, base, accent, deco) {
+    const pal = Theme.kinds.KINDS.sweater.palette, big = sample(grid, 36), small = sample(grid, 10), full = sample(grid, 20);
     const yarn = (v) => (v >= 0 ? pal[v] : null);
     const zig = (c, r) => r === Math.abs((c % 8) - 4);
-    const flake = (c, r) => { const dx = Math.abs(((c + 4) % 8) - 4), dy = Math.abs(r - 2); return Math.max(dx, dy) <= 2 && (dx === 0 || dy === 0 || dx === dy); };
     return (c, r) => {
       const y = r - top;
       if (y < 0) return base;
@@ -287,7 +204,7 @@ window.Art = (() => {
         const P = 26, q = ((y % P) + P) % P;
         if (q < 5) return zig(c, q) ? accent : base;
         if (q >= 7 && q < 17) { const v = small(((c - Math.floor(cols / 2) + 5) % 13 + 13) % 13, q - 7); return yarn(v) || base; }
-        if (q >= 19 && q < 24) return flake(c, q - 19) ? accent : base;
+        if (q >= 19 && q < 24) return deco(c, q - 19) ? accent : base;
         return base;
       }
       if (layout === 'centre' && cols > 40) {
@@ -306,6 +223,7 @@ window.Art = (() => {
       return yarn(full(u, v - 2)) || base;
     };
   }
+  // A finished sweater or apron, cached per drawing and choices
   const sweaterCache = new Map();
   function sweater(ops, { colour = 0, layout = 'grid', label = '', s = 6 } = {}) {
     const key = [layout, colour, label, s].join('|');
@@ -313,60 +231,12 @@ window.Art = (() => {
     if (!byOps) { byOps = new Map(); sweaterCache.set(ops, byOps); if (sweaterCache.size > 40) sweaterCache.delete(sweaterCache.keys().next().value); }
     let out = byOps.get(key);
     if (out) return out;
-    const grid = motifOf(ops), base = SWEATERS[colour] || SWEATERS[0], light = contrast(base);
-    const accent = light ? '#C8102E' : '#F4EEDC', rib = shade(base, -.18), ribDark = shade(base, -.32);
-    // Body
-    const ban = label ? bannerGrid(label, (BW - 8) * 2) : null, bTop = 11, bRows = ban ? Math.ceil(ban.rows / 2) + 2 : 0;
-    const motifTop = ban ? bTop + bRows + 3 : 12;
-    const body = canvas(BW * s + s, BH * s + s), bx = body.getContext('2d');
-    const pat = pattern(layout, grid, BW, BH, motifTop, base, accent);
-    knit(bx, BW, BH, s, (c, r) => {
-      const m = bodyMask(c, r);
-      if (!m) return null;
-      if (m === 2 || m === 3) return c % 2 ? rib : ribDark;
-      if (ban && r >= bTop && r < bTop + bRows) return null; // the banner goes here
-      return pat(c, r);
-    }, s / 2, s / 2, 7);
-    if (ban) {
-      const bandBg = light ? '#1E7B3A' : '#F4EEDC', ink = light ? '#F4EEDC' : '#C8102E', fs = s / 2, cols = (BW - 8) * 2 + 16, rows = bRows * 2;
-      knit(bx, cols, rows, fs, (c, r) => {
-        if (r < 2 || r >= rows - 2) return c % 4 < 2 ? accent : bandBg;
-        const tr = r - 3, tc = c - 8;
-        return tr >= 0 && tr < ban.rows && tc >= 0 && tc < (BW - 8) * 2 && ban.g[tr * (BW - 8) * 2 + tc] ? ink : bandBg;
-      }, s / 2, s / 2 + bTop * s, 11);
-    }
-    // A sleeve, hanging straight down from its shoulder; the cuff is ribbed
-    const sleeve = canvas(SW * s + s, SH * s + s), sx = sleeve.getContext('2d'), spat = pattern(layout === 'fairisle' ? 'fairisle' : 'sleeve', grid, SW, SH, 2, base, accent);
-    knit(sx, SW, SH, s, (c, r) => {
-      const taper = Math.round(r / SH * 3);
-      if (c < taper || c >= SW - taper) return null;
-      if (r >= SH - RIB) return c % 2 ? rib : ribDark;
-      return spat(c, r);
-    }, s / 2, s / 2, 3);
-    out = { body, sleeve, s, w: BW * s, h: BH * s, shoulder: { lx: 5 * s, rx: (BW - 5) * s, y: 5 * s }, sleeveLen: SH * s, sleeveW: SW * s, base };
-    byOps.set(key, out);
+    byOps.set(key, out = Theme.look.sweater(motifOf(ops), { base: Theme.kinds.BASES[colour] || Theme.kinds.BASES[0], layout, label, s }));
     return out;
   }
-  // Draws a sweater with its sleeves at angles (radians from straight down, outwards positive).
-  // (x, y) is the top centre of the body. Returns where the hands are.
-  function wearSweater(x, sw, cx, top, k = 1, angles = [0.5, 0.5], { shadow = true, hands } = {}) {
-    const ox = cx - sw.w * k / 2, hand = [];
-    x.save();
-    if (shadow) { x.shadowColor = 'rgba(0,0,0,.35)'; x.shadowBlur = 18 * k; x.shadowOffsetY = 8 * k; }
-    [[sw.shoulder.lx, -1], [sw.shoulder.rx, 1]].forEach(([sxp, side], i) => {
-      const a = -angles[i] * side, px = ox + sxp * k, py = top + sw.shoulder.y * k;
-      x.save(); x.translate(px, py); x.rotate(a);
-      x.drawImage(sw.sleeve, -sw.sleeveW * k / 2 - sw.s * k / 2, -sw.s * k * 2, sw.sleeve.width * k, sw.sleeve.height * k);
-      x.restore();
-      hand.push({ x: px - Math.sin(a) * (sw.sleeveLen - sw.s * 2) * k, y: py + Math.cos(a) * (sw.sleeveLen - sw.s * 2) * k, a });
-    });
-    x.drawImage(sw.body, ox - sw.s * k / 2, top - sw.s * k / 2, sw.body.width * k, sw.body.height * k);
-    x.restore();
-    if (hands) for (const h of hand) hands(h);
-    return hand;
-  }
+  const isLight = (hex) => { const [r, g, b] = rgb(hex); return r * .3 + g * .59 + b * .11 > 150; };
 
-  // ---------- gingerbread ----------
+  // ---------- cookies ----------
   const paths = new Map();
   function shapePath(id) {
     let p = paths.get(id);
@@ -391,23 +261,23 @@ window.Art = (() => {
         }
       }
     };
-    for (const q of (SHAPES[id] || SHAPES.star).parts) add(q);
+    for (const q of (Theme.kinds.SHAPES[id] || Theme.kinds.SHAPES.star).parts) add(q);
     paths.set(id, p);
     return p;
   }
-  // Baked dough: warm brown, darker where the edge caught the oven, freckled
+  // Baked dough: darker where the edge caught the oven, freckled. The theme picks the recipe.
   const doughs = new Map();
   function dough(id) {
     let d = doughs.get(id);
     if (d) return d;
-    const S = 500, path = shapePath(id);
+    const S = 500, path = shapePath(id), { edge, middle } = Theme.look.dough;
     const mask = canvas(S, S), m = mask.getContext('2d');
     m.shadowColor = '#000'; m.shadowBlur = 40; m.shadowOffsetX = 2000; m.translate(-2000, 0); m.fillStyle = '#000'; m.fill(path);
     const tint = canvas(S, S), t = tint.getContext('2d');
-    t.drawImage(mask, 0, 0); t.globalCompositeOperation = 'source-in'; t.fillStyle = '#CF8A47'; t.fillRect(0, 0, S, S);
+    t.drawImage(mask, 0, 0); t.globalCompositeOperation = 'source-in'; t.fillStyle = middle; t.fillRect(0, 0, S, S);
     d = canvas(S, S);
     const x = d.getContext('2d');
-    x.fillStyle = '#7E4115'; x.fill(path);
+    x.fillStyle = edge; x.fill(path);
     x.globalCompositeOperation = 'source-atop';
     x.drawImage(tint, 0, 0);
     const R = rng(id.length * 7919 + id.charCodeAt(0));
@@ -422,7 +292,7 @@ window.Art = (() => {
     return d;
   }
   // A finished cookie, with a soft shadow, on a 560×560 canvas (cookie box at 30, 22)
-  const cookieCache = new WeakMap();
+  let cookieCache = new WeakMap();
   function cookie(ops, shape, { bites = 0 } = {}) {
     let byOps = cookieCache.get(ops);
     if (!byOps) cookieCache.set(ops, byOps = new Map());
@@ -456,5 +326,8 @@ window.Art = (() => {
     return k;
   }
 
-  return { rr, canvas, shade, rng, layer, draw, plain, icing, sprinkles, topOf, boxOf, shine, cap, ornament, motifOf, stitchGrid, swatch, stitch, knit, sweater, wearSweater, shapePath, dough, cookie, fit, BITES };
+  // Another theme: every finished picture is out of date
+  Theme.onChange(() => { ornCache = new WeakMap(); gridCache = new WeakMap(); cookieCache = new WeakMap(); sweaterCache.clear(); paths.clear(); doughs.clear(); });
+
+  return { rr, canvas, shade, rgb, rng, hashPts, layer, draw, topOf, bottomOf, boxOf, ornament, N, motifOf, stitchGrid, sample, swatch, bannerGrid, pattern, sweater, isLight, shapePath, dough, cookie, fit };
 })();

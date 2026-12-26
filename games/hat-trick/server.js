@@ -1,5 +1,5 @@
 // Hat Trick: server. setup(ctx) runs once per room, so everything inside it is one room's state.
-// Each round the TV shows a tight crop of a Santa hat from an anime picture and slowly zooms out.
+// Each round the TV shows a tight crop of a hat from an anime picture and slowly zooms out.
 // Phones pick the anime from four choices; faster right answers score more.
 const express = require('express');
 const fs = require('fs');
@@ -18,7 +18,13 @@ const MIN_POINTS = 100;
 const STREAK_AT = 3; // third right answer in a row earns the streak bonus
 const STREAK_BONUS = 150;
 
-const DECK_DIR = path.join(__dirname, 'deck');
+// Each theme has its own folder of pictures with a deck.json. The rules are the same in both;
+// words and art are in public/themes.js.
+const DECK_DIRS = {
+  classic: path.join(__dirname, 'deck', 'classic'), // anime characters known for their hats
+  christmas: path.join(__dirname, 'deck'), // Santa hats
+};
+const THEMES = Object.keys(DECK_DIRS);
 // Extra wrong answers so the choices don't always come from the pictures in the deck
 const DECOYS = [
   'Naruto', 'One Piece', 'Sailor Moon', 'Pokémon', 'Attack on Titan', 'Demon Slayer',
@@ -31,10 +37,11 @@ const DECOYS = [
   'Kill la Kill', 'Dr. Stone', 'Blue Lock', 'Hellsing',
 ];
 
-function loadDeck() {
+function loadDeck(dir) {
   let list = [];
-  try { list = JSON.parse(fs.readFileSync(path.join(DECK_DIR, 'deck.json'), 'utf8')); } catch { /* no deck yet */ }
-  return list.filter((c) => c && c.file && c.anime && c.hat && fs.existsSync(path.join(DECK_DIR, c.file)));
+  try { list = JSON.parse(fs.readFileSync(path.join(dir, 'deck.json'), 'utf8')); } catch { /* no deck yet */ }
+  return list.filter((c) => c && c.file && c.anime && c.hat && fs.existsSync(path.join(dir, c.file)))
+    .map((c) => ({ ...c, path: path.join(dir, c.file) }));
 }
 
 const shuffle = (a) => {
@@ -47,12 +54,13 @@ function setup(ctx) {
   const { router } = ctx;
   const io = ctx.io;
   const pub = path.join(__dirname, 'public');
-  const deck = loadDeck();
-  if (!deck.length) ctx.log('no pictures found in deck/deck.json');
+  const decks = Object.fromEntries(THEMES.map((t) => [t, loadDeck(DECK_DIRS[t])]));
+  for (const t of THEMES) if (!decks[t].length) ctx.log('no pictures found for the theme', t);
 
   // ---------- state ----------
   const game = {
     phase: 'lobby', // lobby → intro → guess → reveal → … → podium
+    theme: 'classic', // changes only in the lobby, so a whole game uses one deck
     players: [], // { id, name, connected, score, streak, answer, answeredMs, gained, right, bestStreak }
     vipId: null,
     rounds: 10,
@@ -68,6 +76,7 @@ function setup(ctx) {
   const ensureVip = () => {
     if (!player(game.vipId)?.connected) game.vipId = game.players.find((p) => p.connected)?.id || null;
   };
+  const deck = () => decks[game.theme];
   const isFinal = () => game.round === game.rounds;
 
   // ---------- routes ----------
@@ -76,7 +85,7 @@ function setup(ctx) {
   router.get('/qr.png', qrRoute(ctx.publicUrl + '/'));
   router.get('/pic/:token', (req, res) => {
     if (!game.card || req.params.token !== game.pic) return res.status(404).end();
-    res.set('cache-control', 'no-store').sendFile(path.join(DECK_DIR, game.card.file));
+    res.set('cache-control', 'no-store').sendFile(game.card.path);
   });
   router.use(express.static(pub, { index: false }));
 
@@ -95,8 +104,8 @@ function setup(ctx) {
   };
   function tvView() {
     const v = {
-      phase: game.phase, room: ctx.room, joinUrl: ctx.publicUrl, players: publicPlayers(), vipId: game.vipId,
-      rounds: game.rounds, deckSize: deck.length, elapsed: elapsed(),
+      phase: game.phase, theme: game.theme, room: ctx.room, joinUrl: ctx.publicUrl, players: publicPlayers(), vipId: game.vipId,
+      rounds: game.rounds, deckSize: deck().length, elapsed: elapsed(),
       introMs: INTRO_MS, guessMs: GUESS_MS, revealMs: REVEAL_MS, ...roundInfo(),
     };
     if (game.phase === 'guess' || game.phase === 'reveal') { v.picture = picture(); v.choices = game.choices; }
@@ -106,7 +115,7 @@ function setup(ctx) {
   function phoneView(id) {
     const me = player(id);
     const v = {
-      phase: game.phase, isVip: id === game.vipId, count: game.players.length, rounds: game.rounds,
+      phase: game.phase, theme: game.theme, isVip: id === game.vipId, count: game.players.length, rounds: game.rounds,
       elapsed: elapsed(), guessMs: GUESS_MS, ...roundInfo(),
       me: me && { id: me.id, name: me.name, score: me.score, streak: me.streak },
     };
@@ -136,6 +145,7 @@ function setup(ctx) {
       for (const s of io.sockets.values()) {
         if (s.data.tv) s.emit('state', tvView());
         else if (s.data.playerId) s.emit('state', phoneView(s.data.playerId));
+        else s.emit('theme', { theme: game.theme }); // a phone still on the join screen
       }
     });
   }
@@ -146,7 +156,7 @@ function setup(ctx) {
   ctx.onClose(() => clearTimeout(game.timer));
 
   function startGame() {
-    game.order = shuffle([...deck]).slice(0, Math.min(game.rounds, deck.length));
+    game.order = shuffle([...deck()]).slice(0, Math.min(game.rounds, deck().length));
     game.rounds = game.order.length;
     game.round = 0;
     // Phones that dropped out of the lobby are kept until now so they can rejoin; the game starts without them
@@ -160,7 +170,7 @@ function setup(ctx) {
     if (game.round > game.rounds) { setPhase('podium'); game.card = null; game.pic = null; clearTimeout(game.timer); return; }
     game.card = game.order[game.round - 1];
     game.pic = token();
-    const pool = shuffle([...new Set([...deck.map((c) => c.anime), ...DECOYS])].filter((t) => t !== game.card.anime));
+    const pool = shuffle([...new Set([...deck().map((c) => c.anime), ...DECOYS])].filter((t) => t !== game.card.anime));
     game.choices = shuffle([game.card.anime, ...pool.slice(0, 3)]);
     for (const p of game.players) Object.assign(p, { answer: null, answeredMs: null, gained: 0, right: false });
     setPhase('intro');
@@ -212,6 +222,7 @@ function setup(ctx) {
     const me = () => player(socket.data.playerId);
     const isVip = () => socket.data.tv || (socket.data.playerId && socket.data.playerId === game.vipId);
 
+    socket.emit('theme', { theme: game.theme });
     on('tv:hello', () => { socket.data.tv = true; });
 
     on('join', ({ id, name }) => {
@@ -236,11 +247,18 @@ function setup(ctx) {
       game.rounds = rounds;
     });
 
+    on('theme', ({ theme }) => {
+      if (!isVip()) return { error: 'Only the VIP can change that' };
+      if (game.phase !== 'lobby') return { error: 'Not now' };
+      if (!THEMES.includes(theme)) return { error: 'Pick classic or christmas' };
+      game.theme = theme;
+    });
+
     on('start', () => {
       if (!isVip()) return { error: 'Only the VIP can start' };
       if (game.phase !== 'lobby' && game.phase !== 'podium') return { error: 'Already playing' };
       if (!game.players.some((p) => p.connected)) return { error: 'Need at least one player' };
-      if (!deck.length) return { error: 'No pictures loaded' };
+      if (!deck().length) return { error: 'No pictures loaded' };
       if (game.phase === 'podium') game.rounds = ROUND_OPTIONS.includes(game.rounds) ? game.rounds : 10;
       startGame();
     });

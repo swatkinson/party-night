@@ -6,18 +6,20 @@ const path = require('path');
 const { startHub, connect } = require('../../../test/helpers');
 
 const SLUG = 'hat-trick';
-const DECK_DIR = path.join(__dirname, '..', 'deck');
-const deck = JSON.parse(fs.readFileSync(path.join(DECK_DIR, 'deck.json'), 'utf8'));
-const files = deck.map((c) => ({ ...c, bytes: fs.readFileSync(path.join(DECK_DIR, c.file)) }));
+const THEMES = require('../public/themes');
+const DECK_DIRS = { classic: path.join(__dirname, '..', 'deck', 'classic'), christmas: path.join(__dirname, '..', 'deck') };
+const decks = Object.fromEntries(Object.entries(DECK_DIRS).map(([theme, dir]) => [theme,
+  JSON.parse(fs.readFileSync(path.join(dir, 'deck.json'), 'utf8')).map((c) => ({ ...c, bytes: fs.readFileSync(path.join(dir, c.file)) }))]));
+const FESTIVE = /christmas|xmas|santa|\belfs?\b|\belves\b|snow|sleigh|jingle|candy|noel|reindeer|🎄|🎅|🎁|⛄|❄|🔔/i;
 
 // The picture URL never names the anime, so the test works out the answer the way a cheater
 // would have to: by downloading the picture and comparing it with the deck.
-async function answerFor(hub, room, tvState) {
+async function answerFor(hub, room, tvState, theme = 'classic') {
   const r = await hub.get(`/${SLUG}/${room}/${tvState.picture.url}`);
   assert.strictEqual(r.status, 200);
   const buf = Buffer.from(await r.arrayBuffer());
-  const card = files.find((c) => c.bytes.equals(buf));
-  assert.ok(card, 'the picture is one of the deck files');
+  const card = decks[theme].find((c) => c.bytes.equals(buf));
+  assert.ok(card, 'the picture is in the ' + theme + ' deck');
   return tvState.choices.indexOf(card.anime);
 }
 
@@ -38,18 +40,115 @@ async function setupRoom(t, names) {
   return { hub, room, tv, phones };
 }
 
-test('deck: every card has a picture, a title and a hat position', () => {
-  assert.ok(deck.length >= 15, `at least 15 pictures (have ${deck.length})`);
-  const titles = new Set();
-  for (const c of deck) {
-    assert.ok(fs.existsSync(path.join(DECK_DIR, c.file)), c.file);
-    assert.ok(c.anime && !titles.has(c.anime), `unique anime title: ${c.anime}`);
-    titles.add(c.anime);
-    assert.ok(c.w > 0 && c.h > 0, `${c.file} has a size`);
-    for (const k of ['x', 'y']) assert.ok(c.hat[k] >= 0 && c.hat[k] <= 1, `${c.file} hat.${k}`);
-    assert.ok(c.hat.r > 0 && c.hat.r < 0.6, `${c.file} hat.r`);
-    assert.ok(fs.statSync(path.join(DECK_DIR, c.file)).size < 400_000, `${c.file} is small`);
+// Width and height from a JPEG's frame header
+function jpegSize(b) {
+  for (let i = 2; i < b.length;) {
+    const marker = b[i + 1];
+    if (marker >= 0xc0 && marker <= 0xc2) return { h: b.readUInt16BE(i + 5), w: b.readUInt16BE(i + 7) };
+    i += 2 + b.readUInt16BE(i + 2);
   }
+  return {};
+}
+
+for (const [theme, deck] of Object.entries(decks)) {
+  test(`${theme} deck: every card has a picture, a title, a hat position and a source`, () => {
+    assert.ok(deck.length >= 20, `more pictures than the longest game (have ${deck.length})`);
+    const titles = new Set();
+    for (const c of deck) {
+      assert.ok(c.anime && !titles.has(c.anime), `unique anime title: ${c.anime}`);
+      titles.add(c.anime);
+      assert.ok(c.character, `${c.file} names the character`);
+      assert.match(c.source, /^https:\/\//, `${c.file} has a source`);
+      assert.deepStrictEqual(jpegSize(c.bytes), { h: c.h, w: c.w }, `${c.file} is the size deck.json says`);
+      assert.ok(c.w <= 1280 && c.h <= 900, `${c.file} is at most 1280x900`);
+      for (const k of ['x', 'y']) assert.ok(c.hat[k] >= 0 && c.hat[k] <= 1, `${c.file} hat.${k}`);
+      assert.ok(c.hat.r > 0 && c.hat.r < 0.6, `${c.file} hat.r`);
+      assert.ok(c.bytes.length < 400_000, `${c.file} is small`);
+    }
+  });
+}
+
+test('themes: both are complete, and classic has nothing festive', () => {
+  assert.deepStrictEqual(Object.keys(THEMES), Object.keys(DECK_DIRS));
+  assert.deepStrictEqual(Object.keys(THEMES.classic).sort(), Object.keys(THEMES.christmas).sort());
+  for (const T of Object.values(THEMES)) {
+    assert.strictEqual(new Set(T.icons).size, 4, 'one icon per answer');
+    for (const v of Object.values(T)) assert.ok(typeof v === 'function' ? v(2) : v.length);
+  }
+  const words = Object.values(THEMES.classic).map((v) => (typeof v === 'function' ? v(1) + v(2) : String(v))).join('\n');
+  assert.doesNotMatch(words, FESTIVE);
+  assert.doesNotMatch(JSON.stringify(decks.classic.map(({ bytes, ...c }) => c)), FESTIVE);
+  for (const f of ['game.json', 'cover.svg', 'public/tv.html', 'public/phone.html']) {
+    assert.doesNotMatch(fs.readFileSync(path.join(__dirname, '..', f), 'utf8'), FESTIVE, f);
+  }
+  // The pages only mention Christmas for the switch itself
+  for (const f of ['public/tv.js', 'public/phone.js']) {
+    assert.doesNotMatch(fs.readFileSync(path.join(__dirname, '..', f), 'utf8').replace(/Christmas mode|'christmas'/g, ''), FESTIVE, f);
+  }
+});
+
+test('themes: both sound kits have the same sounds', () => {
+  const window = {};
+  new Function('window', fs.readFileSync(path.join(__dirname, '..', 'public', 'sound.js'), 'utf8'))(window);
+  const { classic, christmas } = window.SFX.kits;
+  assert.deepStrictEqual(Object.keys(classic), Object.keys(christmas));
+});
+
+test('hat-trick: the VIP and the TV can switch the theme in the lobby; others and bad values are refused', async (t) => {
+  const { hub, room, tv, phones: [ana, ben] } = await setupRoom(t, ['Ana', 'Ben']);
+  assert.strictEqual((await tv.next('state', (s) => s.players.length === 2)).theme, 'classic', 'classic is the default');
+  assert.ok((await ben.call('theme', { theme: 'christmas' })).error, 'not the VIP');
+  const guest = await connect(hub, SLUG, room);
+  t.after(() => guest.close());
+  assert.ok((await guest.call('theme', { theme: 'christmas' })).error, 'not a player');
+  for (const theme of ['easter', '', null, 1, ['christmas'], '__proto__', undefined]) {
+    assert.ok((await ana.call('theme', { theme })).error, `rejects ${theme}`);
+  }
+  assert.ok((await ana.call('theme')).error);
+  assert.ok(!(await ana.call('theme', { theme: 'christmas' })).error);
+  const v = await tv.next('state', (s) => s.theme === 'christmas');
+  assert.strictEqual(v.deckSize, decks.christmas.length);
+  await ben.next('state', (s) => s.theme === 'christmas');
+  await guest.next('theme', (s) => s.theme === 'christmas'); // the join screen follows too
+  assert.ok(!(await tv.call('theme', { theme: 'classic' })).error);
+  assert.strictEqual((await ana.next('state', (s) => s.theme === 'classic')).theme, 'classic');
+});
+
+test('hat-trick: Christmas mode uses the Christmas deck, is locked mid-game, and survives a reconnect and play again', async (t) => {
+  const { hub, room, tv, phones: [ana] } = await setupRoom(t, ['Ana']);
+  const room2 = await hub.createRoom(SLUG);
+  const tv2 = await connect(hub, SLUG, room2);
+  t.after(() => tv2.close());
+  await ana.call('theme', { theme: 'christmas' });
+  await ana.call('rounds', { rounds: 6 });
+  await ana.call('start');
+  assert.ok((await ana.call('theme', { theme: 'classic' })).error, 'not mid-game');
+  assert.ok((await tv.call('theme', { theme: 'classic' })).error, 'not mid-game from the TV either');
+  let phone = ana;
+  for (let round = 1; round <= 6; round++) {
+    await phone.call('next', { from: 'intro' });
+    const g = await tv.next('state', (s) => s.phase === 'guess' && s.round === round);
+    assert.strictEqual(g.theme, 'christmas');
+    const choice = await answerFor(hub, room, g, 'christmas');
+    if (round === 2) {
+      ana.close();
+      phone = await connect(hub, SLUG, room);
+      t.after(() => phone.close());
+      await phone.call('join', { id: ana.id });
+      assert.strictEqual((await phone.next('state', (s) => s.phase === 'guess')).theme, 'christmas');
+    }
+    await phone.call('answer', { choice });
+    await tv.next('state', (s) => s.phase === 'reveal' && s.round === round);
+    await phone.call('next', { from: 'reveal' });
+  }
+  assert.strictEqual((await tv.next('state', (s) => s.phase === 'podium')).theme, 'christmas');
+  assert.ok((await phone.call('theme', { theme: 'classic' })).error, 'not on the podium');
+  await phone.call('start');
+  assert.strictEqual((await tv.next('state', (s) => s.phase === 'intro' && s.round === 1)).theme, 'christmas');
+  await phone.call('backToLobby');
+  assert.strictEqual((await tv.next('state', (s) => s.phase === 'lobby')).theme, 'christmas');
+  await tv2.call('tv:hello');
+  assert.strictEqual((await tv2.next('state')).theme, 'classic', 'the other room is not affected');
 });
 
 test('hat-trick: a full game with speed scoring, streaks and a double final round', async (t) => {

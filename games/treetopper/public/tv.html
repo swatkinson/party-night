@@ -1,31 +1,41 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme="classic" data-page="tv">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Tree Topper (TV)</title>
+<title>Bake Off (TV)</title>
 <style>
 @font-face { font-family: TTCut; src: url(fonts/LuckiestGuy-Regular.ttf); }
 @font-face { font-family: TTHand; src: url(fonts/PatrickHand-Regular.ttf); }
-html, body { margin: 0; height: 100%; background: #0C1712; overflow: hidden; }
+html, body { margin: 0; height: 100%; background: #12303F; overflow: hidden; }
 body { display: grid; place-items: center; }
 canvas { display: block; }
-#sound { position: fixed; right: 2vw; bottom: 3vh; font: 400 clamp(16px, 1.6vw, 32px) TTCut, system-ui, sans-serif; color: #2A1A10; background: #F2C230; border: 0; border-radius: 14px; padding: .7em 1.1em .5em; cursor: pointer; box-shadow: 0 6px 0 #A77F10, 0 0 30px rgba(242,194,48,.5); }
+#sound { position: fixed; right: 2vw; bottom: 3vh; font: 400 clamp(16px, 1.6vw, 32px) TTCut, system-ui, sans-serif; color: #3B2130; background: #FFC93C; border: 0; border-radius: 14px; padding: .7em 1.1em .5em; cursor: pointer; box-shadow: 0 6px 0 #B07F0E, 0 0 30px rgba(255,201,60,.4); }
+[data-theme=christmas], [data-theme=christmas] body { background: #0C1712; }
+[data-theme=christmas] #sound { color: #2A1A10; background: #F2C230; box-shadow: 0 6px 0 #A77F10, 0 0 30px rgba(242,194,48,.5); }
 #sound[hidden], #off[hidden] { display: none; }
 #off { position: fixed; inset: 0 0 auto; padding: .6em; text-align: center; font: 700 clamp(16px, 1.6vw, 30px) system-ui, sans-serif; color: #fff; background: #A12220; }
 </style>
 </head>
 <body>
 <canvas id="stage" width="1600" height="900"></canvas>
-<button id="sound">🔔 Click or press Space for sound</button>
+<button id="sound">🔊 Click or press Space for sound</button>
 <div id="off" hidden>Lost the connection. Trying again…</div>
 <script src="../socket.io/socket.io.js"></script>
 <script src="party.js"></script>
 <script src="kinds.js"></script>
+<script src="words.js"></script>
+<script src="theme.js"></script>
 <script src="art.js"></script>
 <script src="scene.js"></script>
+<script src="themes/classic/craft.js"></script>
+<script src="themes/christmas/craft.js"></script>
 <script src="sound.js"></script>
+<script src="themes/classic/tv.js"></script>
+<script src="themes/christmas/tv.js"></script>
 <script src="finale.js"></script>
+<script src="themes/classic/finale.js"></script>
+<script src="themes/christmas/finale.js"></script>
 <script src="tv.js"></script>
 </body>
 </html>

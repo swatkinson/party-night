@@ -1,5 +1,6 @@
 // Plays the real rules with pretend teams, to tune lib/config.js. Run: node games/sweatshop/design/simulate.js
 const { createEngine } = require('../lib/engine');
+const { THEMES } = require('../lib/content');
 const cfg = require('../lib/config');
 
 // Seconds a player spends on each job, and lost between jobs.
@@ -51,7 +52,7 @@ async function play(players, team) {
 }
 
 (async () => {
-  console.log('players team     ' + cfg.SHIFTS.map((s) => s.name.padEnd(34)).join(''));
+  console.log('players team     ' + THEMES.classic.SHIFTS.map((s) => s.padEnd(34)).join(''));
   for (const n of [3, 4, 5, 6, 8]) for (const [name, team] of Object.entries(TEAMS)) {
     if (team.alone && n > 3) continue;
     const runs = [];

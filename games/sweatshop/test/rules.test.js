@@ -1,12 +1,16 @@
 // The rules on a fake clock: no sockets, no waiting.
 const test = require('node:test');
 const assert = require('node:assert');
+const fs = require('fs');
+const path = require('path');
+const vm = require('vm');
 const { createEngine } = require('../lib/engine');
 const { smudge } = require('../lib/smudge');
 const { clean } = require('../lib/art');
 const { createJudge, matchWords, ratingOf } = require('../lib/judge');
 const C = require('../lib/content');
 const cfg = require('../lib/config');
+const { classic, christmas } = C.THEMES;
 
 const LINE = [{ k: 's', c: 0, w: 10, p: [10, 10, 200, 200] }];
 function open(players = 3, score = 2) {
@@ -21,7 +25,7 @@ const soonest = (x) => [...x.e.g.orders].sort((a, b) => a.expires - b.expires)[0
 const settle = async (x) => { for (let i = 0; i < 40 && x.e.g.phase !== 'gallery'; i++) { x.go(1000); await null; } };
 const drain = async (x) => { while (x.e.g.phase === 'shift') x.go(1000); await settle(x); };
 
-test('needs three elves, takes at most eight, and names are unique', () => {
+test('needs three workers, takes at most eight, and names are unique', () => {
   const { e } = open(2);
   assert.match(e.start().error, /at least 3/);
   assert.match(e.join(null, 'elf0').error, /already/);
@@ -134,7 +138,7 @@ test('a whole lazy game: only coal, a negative score, and the worst grade', asyn
     x.e.advance(); x.e.advance(); x.e.advance(); x.e.advance();
   }
   assert.strictEqual(x.e.g.phase, 'final');
-  assert.strictEqual(x.e.g.final.title, 'You Ruined Christmas');
+  assert.strictEqual(x.e.g.final.title, "You're All Fired");
   assert.strictEqual(x.e.g.final.top, null);
   x.e.toLobby();
   assert.strictEqual(x.e.g.phase, 'lobby');
@@ -216,7 +220,7 @@ test('the VIP passes on only after a grace period', () => {
 });
 
 test('smudging hides letters without leaking them and keeps the word breaks', () => {
-  for (const t of C.TOYS) for (const amount of [.3, .5, .72]) {
+  for (const t of new Set([...classic.TOYS, ...christmas.TOYS])) for (const amount of [.3, .5, .72]) {
     const s = smudge(t, amount);
     const len = s.reduce((n, p) => n + (p.h || p.t.length), 0);
     assert.strictEqual(len, t.length);
@@ -255,6 +259,63 @@ test('lines read properly whatever people type', () => {
   assert.strictEqual(C.fill('I wanted {a toy}!', { toy: 'A shark' }), 'I wanted a shark!');
   assert.strictEqual(C.fill('Here is your {tag}! {A tag}!', { tag: 'the ugly hat.' }), 'Here is your ugly hat! The ugly hat!');
   assert.strictEqual(C.fill("It's {a tag}!", { tag: 'orange $& {toy}' }), "It's an orange $& {toy}!");
-  assert.strictEqual(new Set(C.TOYS.map((t) => t.toLowerCase())).size, C.TOYS.length);
-  assert.ok(C.TOYS.every((t) => t.length <= 60));
+  for (const { TOYS } of [classic, christmas]) {
+    assert.strictEqual(new Set(TOYS.map((t) => t.toLowerCase())).size, TOYS.length);
+    assert.ok(TOYS.every((t) => t.length <= 60));
+  }
+});
+
+// ---------- themes ----------
+const FESTIVE = /christmas|xmas|santa|\belf\b|\belves\b|reindeer|sleigh|\bsled\b|snow|\bcoal\b|gingerbread|candy cane|nutcracker|wreath|stocking|mistletoe|ho ho|december|krampus|\bletters?\b|\bpresents?\b|\bgifts?\b|merry|jingle|[🎄🎅🎁⛄]/iu;
+// Everything in a theme, words and code alike, as `path: value` lines
+const flatten = (v, at = '') => (v && typeof v === 'object' ? Object.entries(v).flatMap(([k, x]) => flatten(x, `${at}.${k}`)) : [`${at}: ${v}`]);
+// The shape of a theme: its keys, and how long each list is
+const shape = (v) => (Array.isArray(v) ? v.length : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => (a < b ? -1 : 1)).map(([k, x]) => [k, shape(x)])) : typeof v);
+function browserThemes() {
+  const window = {}, read = (f) => fs.readFileSync(path.join(__dirname, '../public', f), 'utf8');
+  for (const f of ['paper.js', 'themes/classic.js', 'themes/christmas.js']) vm.runInNewContext(read(f), { window, document: {} });
+  return window.Themes;
+}
+
+test('every new game is classic; the theme only changes in the lobby, and stays for the next game', async () => {
+  const x = open(3);
+  assert.strictEqual(x.e.g.theme, 'classic');
+  for (const bad of ['Christmas', '', null, 5, {}, ['christmas'], '__proto__', 'constructor']) { assert.ok(x.e.setTheme(bad).error); assert.strictEqual(x.e.g.theme, 'classic'); }
+  assert.ok(x.e.setTheme('christmas').ok);
+  assert.match(x.e.join(null, 'elf0').error, /already/);
+  x.e.start();
+  assert.ok(x.e.setTheme('classic').error, 'not mid-game');
+  for (let s = 0; s < 3; s++) { x.e.advance(); await drain(x); assert.ok(x.e.setTheme('classic').error); while (x.e.g.phase === 'gallery') x.e.advance(); }
+  assert.strictEqual(x.e.g.final.title, 'You Ruined Christmas');
+  assert.deepStrictEqual(x.e.g.final.shifts.map((r) => r.name), ['December 1st', 'Mid-December', 'Christmas Eve']);
+  assert.ok(x.e.setTheme('classic').error);
+  x.e.toLobby();
+  assert.strictEqual(x.e.g.theme, 'christmas');
+  assert.ok(x.e.setTheme('classic').ok);
+});
+
+test('both themes are complete and play the same', () => {
+  const words = ({ SWAPS, ...rest }) => shape(rest);
+  assert.deepStrictEqual(words(classic), words(christmas));
+  assert.deepStrictEqual(classic.GRADES.map(([min]) => min), christmas.GRADES.map(([min]) => min));
+  assert.strictEqual(classic.SHIFTS.length, cfg.SHIFTS.length);
+  // Every swap replaces a real toy, and nothing else differs
+  const swaps = Object.entries(classic.SWAPS);
+  assert.ok(swaps.every(([from, to]) => christmas.TOYS.includes(from) && !christmas.TOYS.includes(to)));
+  assert.strictEqual(classic.TOYS.filter((t) => !christmas.TOYS.includes(t)).length, swaps.length);
+  for (const { DELIVER, DELIVER_BLANK } of [classic, christmas]) assert.ok([...DELIVER, ...DELIVER_BLANK].every((l) => l.indexOf('{') > 0), 'the drawing needs a word to appear on');
+  // On screen, only the backdrops that move may differ, and what's under the hats
+  const { live: a, ...one } = browserThemes().classic, { live: b, ...two } = browserThemes().christmas;
+  const looks = (t) => shape({ ...t, cast: Object.keys(t.cast) });
+  assert.deepStrictEqual(looks(JSON.parse(JSON.stringify(one, (_k, v) => (typeof v === 'function' ? 'function' : v)))), looks(JSON.parse(JSON.stringify(two, (_k, v) => (typeof v === 'function' ? 'function' : v)))));
+  assert.ok(a && b);
+});
+
+test('the classic theme has no Christmas in it', () => {
+  const { SWAPS, ...words } = classic;
+  const screen = browserThemes().classic, html = ['tv.html', 'phone.html'].map((f) => fs.readFileSync(path.join(__dirname, '../public', f), 'utf8').match(/<title>.*<\/title>/)[0]);
+  const manifest = JSON.stringify(require('../game.json')), cover = fs.readFileSync(path.join(__dirname, '../cover.svg'), 'utf8').replace(/base64,[^)]*/, '');
+  const saysFestive = [...flatten(words), ...flatten(screen.words), ...flatten(screen.stations), ...flatten(screen.back), ...flatten(screen.sound), screen.title, screen.tvTitle, ...html, manifest, cover].filter((l) => FESTIVE.test(l.slice(l.indexOf(':') + 1)));
+  assert.deepStrictEqual(saysFestive, []);
+  assert.ok(flatten(christmas).filter((l) => FESTIVE.test(l)).length > 50, 'and the check would notice');
 });

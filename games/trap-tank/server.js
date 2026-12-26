@@ -6,7 +6,7 @@
 const express = require('express');
 const path = require('path');
 const { qrRoute } = require('../../lib/qr');
-const { ROOMS, TWISTS, PITCH_CARDS } = require('./lib/content');
+const { CONTENT, THEMES } = require('./lib/content');
 const R = require('./lib/rules');
 
 const MIN_PLAYERS = 3;
@@ -37,6 +37,7 @@ function setup(ctx, { rng = Math.random } = {}) {
     players: [], // { id, name, connected, trophies }
     vipId: null,
     settings: { ...DEFAULTS },
+    theme: THEMES[0], // words and art only: 'classic' or 'christmas', fixed while a game is on
     round: 0,
     twist: '',
     entries: {}, // this round, by player id: { room, items, card, trap, strokes, done }
@@ -88,7 +89,8 @@ function setup(ctx, { rng = Math.random } = {}) {
   const key = (id, round = game.round) => `${round}:${pubOf(id)}`;
   // A trap needs actual ink: a name alone, or only eraser strokes, is a blank pad
   const inked = (e) => e.strokes.some((s) => s.c >= 0);
-  const roomOf = (i) => ROOMS[i] || ROOMS[0];
+  const content = () => CONTENT[game.theme];
+  const roomOf = (i) => content().rooms[i] || content().rooms[0];
 
   function schedule(ms, fn) {
     clearTimeout(timer);
@@ -118,14 +120,14 @@ function setup(ctx, { rng = Math.random } = {}) {
 
   function nextRound() {
     game.round += 1;
-    game.twist = draw(TWISTS, usedTwists);
+    game.twist = draw(content().twists, usedTwists);
     const ids = game.players.map((p) => p.id);
-    const rooms = R.assignRooms(ids, roomHistory, rng);
-    const items = R.dealItems(ids, rng);
+    const rooms = R.assignRooms(ids, content().rooms.length, roomHistory, rng);
+    const items = R.dealItems(ids, content().items, rng);
     game.entries = {};
     for (const id of ids) {
       (roomHistory[id] ||= []).push(rooms[id]);
-      game.entries[id] = { room: rooms[id], items: items[id], card: draw(PITCH_CARDS, usedCards), trap: '', strokes: [], done: false };
+      game.entries[id] = { room: rooms[id], items: items[id], card: draw(content().pitchCards, usedCards), trap: '', strokes: [], done: false };
     }
     game.order = [];
     game.votes = {};
@@ -219,7 +221,7 @@ function setup(ctx, { rng = Math.random } = {}) {
 
   function tvView() {
     const v = {
-      phase: game.phase, step: game.step, room: ctx.room, joinUrl: ctx.publicUrl, vipId: pubOf(game.vipId), settings: game.settings, choices: OPTIONS,
+      phase: game.phase, theme: game.theme, step: game.step, room: ctx.room, joinUrl: ctx.publicUrl, vipId: pubOf(game.vipId), settings: game.settings, choices: OPTIONS,
       players: game.players.map(({ pub, name, connected, trophies }) => ({ id: pub, name, connected, trophies })),
       round: game.round, rounds: game.settings.rounds, twist: game.twist, left: left(), hall: game.hall,
     };
@@ -235,7 +237,7 @@ function setup(ctx, { rng = Math.random } = {}) {
     const me = player(id);
     const e = game.entries[id];
     const v = {
-      phase: game.phase, step: game.step, isVip: id === game.vipId, count: game.players.length, settings: game.settings, choices: OPTIONS,
+      phase: game.phase, theme: game.theme, step: game.step, isVip: id === game.vipId, count: game.players.length, settings: game.settings, choices: OPTIONS,
       me: me && { id: me.pub, name: me.name, trophies: me.trophies }, round: game.round, rounds: game.settings.rounds,
       twist: game.twist, left: left(), minPlayers: MIN_PLAYERS,
     };
@@ -282,6 +284,8 @@ function setup(ctx, { rng = Math.random } = {}) {
     const me = () => player(socket.data.playerId);
     const isVip = () => socket.data.tv || (socket.data.playerId && socket.data.playerId === game.vipId);
     let lastReact = 0;
+    // Phones that haven't joined get no state, but their join screen follows the theme too
+    socket.emit('theme', { theme: game.theme });
 
     on('tv:hello', () => { socket.data.tv = true; sendArt(socket, knownArt()); });
 
@@ -317,6 +321,14 @@ function setup(ctx, { rng = Math.random } = {}) {
         const n = Number(s[k]);
         if (OPTIONS[k].includes(n)) game.settings[k] = n;
       }
+    });
+
+    on('theme', ({ theme }) => {
+      if (!isVip()) return { error: 'Only the VIP can change the theme' };
+      if (game.phase !== 'lobby') return { error: 'Not now' };
+      if (!THEMES.includes(theme)) return { error: 'No such theme' };
+      game.theme = theme;
+      io.emit('theme', { theme });
     });
 
     on('start', () => {

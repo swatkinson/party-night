@@ -1,6 +1,6 @@
-// Santa's Sweatshop: connects one room's TV and phones to the rules in lib/engine.js. The server
-// decides everything; each client only gets what it may see. During a shift the TV and the painting
-// and wrapping phones must never learn a toy's name (see README.md).
+// Toy Sweatshop (Santa's Sweatshop in Christmas mode): connects one room's TV and phones to the rules
+// in lib/engine.js. The server decides everything; each client only gets what it may see. During a
+// shift the TV and the painting and wrapping phones must never learn a toy's name (see README.md).
 const express = require('express');
 const path = require('path');
 const { qrRoute } = require('../../lib/qr');
@@ -26,7 +26,7 @@ function setup(ctx) {
   // ---------- views ----------
   const people = () => g.players.map((p) => ({ n: p.n, name: p.name, on: p.connected, vip: p.id === g.vip, toys: p.toys, at: p.job ? p.job.station : null }));
   function tvView() {
-    const v = { phase: g.phase, now: engine.time(), room: ctx.room, joinUrl: ctx.publicUrl, players: people(), min: cfg.MIN_PLAYERS, tts: g.tts, shift: g.shift, shifts: cfg.SHIFTS.length, shiftName: cfg.SHIFTS[g.shift].name, ends: g.phaseEnds };
+    const v = { theme: g.theme, phase: g.phase, now: engine.time(), room: ctx.room, joinUrl: ctx.publicUrl, players: people(), min: cfg.MIN_PLAYERS, tts: g.tts, shift: g.shift, shifts: cfg.SHIFTS.length, shiftName: engine.words().SHIFTS[g.shift], ends: g.phaseEnds };
     if (g.phase === 'lobby') v.ideas = g.pool.length;
     if (g.phase === 'shift' || g.phase === 'closing') {
       v.orders = g.orders.map((o) => ({ id: o.id, kid: o.kid, lines: o.lines, stage: o.stage, by: o.by ? engine.player(o.by)?.n ?? null : null, arrived: o.arrived, expires: o.expires }));
@@ -36,7 +36,7 @@ function setup(ctx) {
     return v;
   }
   function phoneView(p) {
-    const v = { phase: g.phase, now: engine.time(), me: { n: p.n, name: p.name, toys: p.toys, vip: p.id === g.vip }, count: engine.here().length, min: cfg.MIN_PLAYERS, tts: g.tts, shift: g.shift, shiftName: cfg.SHIFTS[g.shift].name };
+    const v = { theme: g.theme, phase: g.phase, now: engine.time(), me: { n: p.n, name: p.name, toys: p.toys, vip: p.id === g.vip }, count: engine.here().length, min: cfg.MIN_PLAYERS, tts: g.tts, shift: g.shift, shiftName: engine.words().SHIFTS[g.shift] };
     if (v.me.vip) v.voices = g.voices;
     if (g.phase === 'shift') Object.assign(v, { bins: engine.bins(p.id), letters: g.phaseEnds > engine.time() || g.queue.length > 0, job: p.job && { order: p.job.order, station: p.job.station }, notice: p.notice });
     if (g.phase === 'gallery') Object.assign(v, { step: g.step, stage: g.stage, last: g.step === g.steps.length - 1, type: g.steps[g.step].type, nextType: g.steps[g.step + 1]?.type || null, lastShift: g.shift === cfg.SHIFTS.length - 1 });
@@ -66,7 +66,10 @@ function setup(ctx) {
         const p = s.data.playerId && engine.player(s.data.playerId);
         if (s.data.tv) s.emit('state', tv ||= tvView());
         else if (p) s.emit('state', phoneView(p));
-        else if (s.data.playerId) { s.data.playerId = null; s.emit('gone'); }
+        else {
+          if (s.data.playerId) { s.data.playerId = null; s.emit('gone'); }
+          s.emit('theme', { theme: g.theme }); // hasn't joined: only needs to know how the join screen looks
+        }
       }
     });
   }
@@ -76,6 +79,7 @@ function setup(ctx) {
 
   // ---------- events ----------
   io.on('connection', (socket) => {
+    socket.emit('theme', { theme: g.theme });
     const on = (event, fn, { quiet } = {}) => socket.on(event, (data, ack) => {
       if (typeof data === 'function') { ack = data; data = {}; }
       let result;
@@ -99,6 +103,7 @@ function setup(ctx) {
     });
     on('toy', ({ text }) => engine.submitToy(id(), text));
     on('tts', boss(({ on: want }) => { g.tts = !!want; }));
+    on('theme', boss(({ theme }) => engine.setTheme(theme)));
     on('start', boss(() => engine.start()));
     on('claim', ({ station }) => {
       const r = engine.claim(id(), station);

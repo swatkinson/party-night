@@ -1,12 +1,12 @@
 {
-  "title": "Santa's Sweatshop",
+  "title": "Toy Sweatshop",
   "by": "Spencer",
-  "tagline": "Draw it, paint it, wrap it, and hope the kid doesn't swear at you.",
-  "description": "You're all elves. Kids order ridiculous toys, and each one goes down the line: one elf draws it, another paints it from a smudged letter, and a third guesses what on earth it is. Then the kids open their presents on the TV and tell you exactly what they think. Adult humour.",
+  "tagline": "Draw it, paint it, box it up, and hope the kid doesn't swear at you.",
+  "description": "You all work in an awful toy factory. Kids order ridiculous toys, and each one goes down the line: one worker draws it, another paints it from a greasy order slip, and a third guesses what on earth it is. Then the kids open their boxes on the TV and tell you exactly what they think. Adult humour.",
   "players": [3, 8],
   "minutes": 25,
-  "accent": "#C8312F",
-  "tags": ["drawing", "christmas", "co-op"],
+  "accent": "#DF5B25",
+  "tags": ["drawing", "co-op"],
   "added": "2026-12-24",
   "tv": "tv",
   "phone": ""

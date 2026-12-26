@@ -106,9 +106,10 @@ test('treetopper: a whole game over sockets, with reconnects, a late joiner and 
       const ls = await state(late, (x) => x.me);
       assert.ok(ls.me.aud);
       assert.ok((await late.call('react', { kind: 'heart' })).ok);
-      const fly = tv.next('react', (x) => x.kind === 'snow');
-      await late.call('react', { kind: 'snow' });
-      assert.strictEqual((await fly).kind, 'snow');
+      assert.ok((await late.call('react', { kind: 'snow' })).error, 'the other theme\'s reaction');
+      const fly = tv.next('react', (x) => x.kind === 'cake');
+      await late.call('react', { kind: 'cake' });
+      assert.strictEqual((await fly).kind, 'cake');
     }
     let seen = 0;
     while (true) {

@@ -1,5 +1,5 @@
-// Sleighguard: music and sound, all made live with Web Audio (no files). The music is chiptune
-// arrangements of public-domain carols; the sound effects are synthesised. Browsers block audio
+// Sliceguard: music and sound, all made live with Web Audio (no files). The songs are
+// in songs.js, one set per theme; the sound effects are synthesised. Browsers block audio
 // until a click or key press, so the TV calls SG_AUDIO.unlock() from its "enable sound" moment.
 (() => {
   let ctx = null;
@@ -7,6 +7,7 @@
   let sfxBus = null;
   let noise = null;
   let muted = false;
+  let theme = 'classic';
   let current = null; // { name, gain, timer }
 
   // ---------- notes ----------
@@ -18,55 +19,12 @@
   }
   const freq = (m) => 440 * 2 ** ((m - 69) / 12);
   function chord(name) {
-    const m = /^([A-G])(#|b)?(m)?/.exec(name);
+    const m = /^([A-G])(#|b)?(m|5)?/.exec(name);
     const root = SEMI[m[1]] + (m[2] === '#' ? 1 : m[2] === 'b' ? -1 : 0);
-    return { root, third: m[3] ? 3 : 4 };
+    return { root, third: m[3] === '5' ? 12 : m[3] ? 3 : 4 }; // a '5' chord is a bare fifth and octave
   }
 
-  // ---------- songs (melody as "note:beats", chords one per bar) ----------
-  const SONGS = {
-    // Deck the Halls
-    lobby: { bpm: 126, bar: 4, drums: 'rock', bells: true, transpose: 0,
-      lead: 'C5:1.5 Bb4:.5 A4:1 G4:1 F4:1 G4:1 A4:1 F4:1 G4:.5 A4:.5 Bb4:.5 G4:.5 A4:1.5 G4:.5 F4:1 E4:1 F4:2 ' +
-        'C5:1.5 Bb4:.5 A4:1 G4:1 F4:1 G4:1 A4:1 F4:1 G4:.5 A4:.5 Bb4:.5 G4:.5 A4:1.5 G4:.5 F4:1 E4:1 F4:2 ' +
-        'G4:1.5 A4:.5 Bb4:1 G4:1 A4:1.5 Bb4:.5 C5:1 G4:1 A4:.5 B4:.5 C5:1 D5:.5 E5:.5 F5:1 E5:1 D5:1 C5:2 ' +
-        'C5:1.5 Bb4:.5 A4:1 G4:1 F4:1 G4:1 A4:1 F4:1 D5:.5 D5:.5 D5:.5 D5:.5 C5:1.5 Bb4:.5 A4:1 G4:1 F4:2',
-      chords: 'F F C F F F C F C F C C F F Bb F' },
-    // Jingle Bells
-    stage0: { bpm: 152, bar: 4, drums: 'rock', bells: true, transpose: 0,
-      lead: 'B4:1 B4:1 B4:2 B4:1 B4:1 B4:2 B4:1 D5:1 G4:1.5 A4:.5 B4:4 C5:1 C5:1 C5:1.5 C5:.5 C5:1 B4:1 B4:1 B4:.5 B4:.5 B4:1 A4:1 A4:1 B4:1 A4:2 D5:2 ' +
-        'B4:1 B4:1 B4:2 B4:1 B4:1 B4:2 B4:1 D5:1 G4:1.5 A4:.5 B4:4 C5:1 C5:1 C5:1.5 C5:.5 C5:1 B4:1 B4:1 B4:.5 B4:.5 D5:1 D5:1 C5:1 A4:1 G4:4',
-      chords: 'G G G G C G A D G G G G C G D G' },
-    // We Wish You a Merry Christmas
-    stage1: { bpm: 176, bar: 3, drums: 'waltz', bells: true, transpose: 0,
-      lead: 'r:2 D4:1 G4:1 G4:.5 A4:.5 G4:.5 F#4:.5 E4:1 E4:1 E4:1 A4:1 A4:.5 B4:.5 A4:.5 G4:.5 F#4:1 D4:1 D4:1 B4:1 B4:.5 C5:.5 B4:.5 A4:.5 G4:1 E4:1 D4:.5 D4:.5 E4:1 A4:1 F#4:1 G4:2 D4:1 ' +
-        'G4:1 G4:.5 A4:.5 G4:.5 F#4:.5 E4:1 E4:1 E4:1 A4:1 A4:.5 B4:.5 A4:.5 G4:.5 F#4:1 D4:1 D4:1 B4:1 B4:.5 C5:.5 B4:.5 A4:.5 G4:1 E4:1 D4:.5 D4:.5 E4:1 A4:1 F#4:1 G4:3',
-      chords: 'D G C A D B Em C G G C A D B Em C G', loopFrom: 3 },
-    // God Rest Ye Merry Gentlemen
-    stage2: { bpm: 158, bar: 4, drums: 'rock', bells: true, transpose: 0,
-      lead: 'E4:1 B4:1 B4:1 A4:1 G4:1 F#4:1 E4:1 D4:1 E4:1 F#4:1 G4:1 A4:1 B4:3 E4:1 E4:1 B4:1 B4:1 A4:1 G4:1 F#4:1 E4:1 D4:1 E4:1 F#4:1 G4:1 A4:1 B4:3 B4:1 ' +
-        'C5:1 A4:1 B4:1 C5:1 D5:1 E5:1 B4:1 A4:1 G4:1 E4:1 F#4:1 G4:1 A4:2 G4:1 A4:1 B4:2 C5:1 B4:1 B4:1 A4:1 G4:1 F#4:1 E4:2 G4:.5 F#4:.5 E4:1 A4:2 G4:1 A4:1 B4:1 C5:1 D5:1 E5:1 B4:1 A4:1 G4:1 F#4:1 E4:4',
-      chords: 'Em Em Em B Em Em Em B C Em Em D G B Em Am Em B Em' },
-    // Carol of the Bells (Shchedryk)
-    boss: { bpm: 200, bar: 3, drums: 'boss', bells: true, transpose: 0,
-      lead: 'Bb4:1 A4:.5 Bb4:.5 G4:1 Bb4:1 A4:.5 Bb4:.5 G4:1 Bb4:1 A4:.5 Bb4:.5 G4:1 Bb4:1 A4:.5 Bb4:.5 G4:1 ' +
-        'D5:1 C5:.5 D5:.5 Bb4:1 D5:1 C5:.5 D5:.5 Bb4:1 D5:1 C5:.5 D5:.5 Bb4:1 D5:1 C5:.5 D5:.5 Bb4:1 ' +
-        'G5:.5 G5:.5 G5:.5 F5:.5 Eb5:.5 D5:.5 C5:.5 C5:.5 C5:.5 Bb4:.5 A4:.5 G4:.5 Bb4:.5 Bb4:.5 Bb4:.5 A4:.5 G4:.5 F4:.5 D4:.5 E4:.5 F#4:.5 G4:.5 A4:.5 Bb4:.5 ' +
-        'Bb4:1 A4:.5 Bb4:.5 G4:1 Bb4:1 A4:.5 Bb4:.5 G4:1 Bb4:1 A4:.5 Bb4:.5 G4:1 Bb4:1 A4:.5 Bb4:.5 G4:1',
-      chords: 'Gm F Eb D Gm F Eb D Eb Cm Gm D Gm F Eb D' },
-    // Joy to the World, then a bright tag
-    won: { bpm: 112, bar: 4, drums: 'rock', bells: true, transpose: 0, once: true,
-      lead: 'D5:1 C#5:.75 B4:.25 A4:1.5 G4:.5 F#4:1 E4:1 D4:1.5 A4:.5 B4:1.5 B4:.5 C#5:1.5 C#5:.5 D5:3 r:1 ' +
-        'D5:.5 D5:.5 C#5:.5 B4:.5 A4:.5 A4:.75 G4:.25 F#4:.5 D5:.5 D5:.5 C#5:.5 B4:.5 A4:.5 A4:.75 G4:.25 F#4:.5 F#4:.5 F#4:.5 F#4:.5 F#4:.25 G4:.25 A4:1.5 G4:.25 F#4:.25 E4:.5 E4:.5 E4:.5 E4:.25 F#4:.25 G4:1.5 F#4:.25 E4:.25 ' +
-        'D4:.5 D5:1 B4:.5 A4:.75 G4:.25 F#4:.5 G4:.5 F#4:1 E4:1 D4:4',
-      chords: 'D G D A D D D D D A D G D A D' },
-    // Chopin's funeral march, on a music box
-    lost: { bpm: 54, bar: 4, drums: 'none', bells: false, voice: 'box', transpose: 12,
-      lead: 'Bb3:1 Bb3:.75 Bb3:.25 Bb3:2 Db4:1 C4:.75 C4:.25 Bb3:1 Bb3:.75 A3:.25 Bb3:4 ' +
-        'Bb3:1 Bb3:.75 Bb3:.25 Bb3:2 Db4:1 C4:.75 C4:.25 Bb3:1 Bb3:.75 A3:.25 Bb3:4',
-      chords: 'Bbm Bbm Bbm Bbm Bbm Bbm', soft: true },
-  };
-
+  // ---------- songs (from songs.js) into timed events ----------
   function compile(song) {
     const ev = [];
     let b = 0;
@@ -84,8 +42,8 @@
       const r = 36 + ch.root + (ch.root > 6 ? -12 : 0) + 12; // octave 2–3
       const base = i * song.bar;
       ev.push({ b: base, kind: 'pad', notes: [r + 12, r + 12 + ch.third, r + 19], dur: song.bar });
-      const line = song.bar === 3 ? [r, r + 7, r + 12] : [r, r + 12, r + 7, r + 12];
-      if (!song.soft) line.forEach((m, j) => ev.push({ b: base + j, kind: 'bass', m, dur: 0.9 }));
+      const line = song.bar === 6 ? [r, null, null, r + 7, null, null] : song.bar === 3 ? [r, r + 7, r + 12] : [r, r + 12, r + 7, r + 12].slice(0, song.bar);
+      if (!song.soft) line.forEach((m, j) => { if (m !== null) ev.push({ b: base + j, kind: 'bass', m, dur: song.bar === 6 ? 1.8 : 0.9 }); });
       else ev.push({ b: base, kind: 'bass', m: r, dur: song.bar });
       for (let j = 0; j < song.bar; j++) {
         const at = base + j;
@@ -99,7 +57,19 @@
           if (j === 0) ev.push({ b: at, kind: 'kick' });
           if (j === 1) ev.push({ b: at + 0.5, kind: 'kick' });
           if (j >= 1) ev.push({ b: at, kind: 'snare' });
+        } else if (song.drums === 'tarantella') { // oom-pah, two to the bar, with a chop on each offbeat
+          if (j === 0) ev.push({ b: at, kind: 'kick' });
+          if (j === 3) ev.push({ b: at, kind: 'snare' });
+          if (j % 3 === 2) ev.push({ b: at, kind: 'chop', notes: [r + 24, r + 24 + ch.third, r + 31], dur: 0.6 });
+        } else if (song.drums === 'gallop') {
+          ev.push({ b: at, kind: j ? 'snare' : 'kick' }, { b: at + 0.5, kind: 'snare', soft: true }, { b: at + 0.75, kind: 'snare', soft: true });
+          ev.push({ b: at + 0.5, kind: 'chop', notes: [r + 24, r + 24 + ch.third, r + 31], dur: 0.2 });
+        } else if (song.drums === 'stomp') { // creeps in, then stamps
+          if (j % 2 === 0 || i >= 8) ev.push({ b: at, kind: 'kick' });
+          if (j % 2 === 1) ev.push({ b: at, kind: 'snare', soft: i < 8 });
+          if (i >= 16) ev.push({ b: at + 0.5, kind: 'snare', soft: true });
         }
+        if (song.shaker) ev.push({ b: at, kind: 'shaker', soft: song.bar !== 6 || j % 3 !== 0 });
         if (song.bells) { ev.push({ b: at, kind: 'bells' }); ev.push({ b: at + 0.5, kind: 'bells', soft: true }); }
       }
     }
@@ -145,6 +115,19 @@
         if (song.voice === 'box') {
           tone(out, 'sine', freq(e.m), t, Math.max(dur, 1.2), 0.16, { a: 0.003, rel: 1.1 });
           tone(out, 'triangle', freq(e.m + 12), t, 0.4, 0.05, { a: 0.002, rel: 0.4 });
+        } else if (song.voice === 'mandolin') { // plucked, and trilled when a note is held
+          const pick = 0.085, n = dur > 0.4 ? Math.floor(dur / pick) : 1;
+          for (let i = 0; i < n; i++) {
+            const at = t + i * pick, len = n > 1 ? pick * 1.5 : Math.min(dur, 0.3), v = i ? 0.62 : 1;
+            tone(out, 'triangle', freq(e.m + 12), at, len, 0.13 * v, { a: 0.003, rel: 0.07 });
+            tone(out, 'sawtooth', freq(e.m + 12), at, len * 0.6, 0.032 * v, { a: 0.002, rel: 0.05, lp: 3800, detune: 7 });
+          }
+        } else if (song.voice === 'accordion') { // two reeds, a hair out of tune
+          for (const [d, v] of [[-7, 0.042], [8, 0.038]]) tone(out, 'sawtooth', freq(e.m + 12), t, dur * 0.95, v, { lp: 2600, detune: d, a: 0.02, rel: 0.07 });
+          tone(out, 'square', freq(e.m), t, dur * 0.95, 0.022, { lp: 1500, a: 0.02, rel: 0.07 });
+        } else if (song.voice === 'reed') {
+          tone(out, 'sawtooth', freq(e.m), t, dur * 0.7, 0.09, { lp: 1700, a: 0.006, rel: 0.06 });
+          tone(out, 'square', freq(e.m + 12), t, dur * 0.6, 0.035, { lp: 2200, rel: 0.06 });
         } else {
           tone(out, 'square', freq(e.m + 12), t, dur * 0.92, 0.055, { lp: 3200, rel: 0.06 });
           tone(out, 'square', freq(e.m + 12), t, dur * 0.92, 0.03, { lp: 2400, detune: 9, rel: 0.06 });
@@ -152,6 +135,8 @@
         break;
       case 'bass': tone(out, 'triangle', freq(e.m), t, dur, song.soft ? 0.08 : 0.2, { rel: 0.05 }); break;
       case 'pad': for (const m of e.notes) tone(out, 'sine', freq(m), t, dur, song.soft ? 0.035 : 0.022, { a: 0.08, rel: 0.3 }); break;
+      case 'chop': for (const m of e.notes) tone(out, 'triangle', freq(m), t, dur, 0.045, { a: 0.003, rel: 0.05 }); break;
+      case 'shaker': noiseHit(out, t, 0.035, e.soft ? 0.035 : 0.06, 'bandpass', 5200, 0.8); break;
       case 'kick': tone(out, 'sine', 150, t, 0.14, 0.5, { to: 42, a: 0.002, rel: 0.1 }); break;
       case 'snare': noiseHit(out, t, e.soft ? 0.06 : 0.12, e.soft ? 0.07 : 0.16, 'bandpass', 1900, 0.8); break;
       case 'bells':
@@ -163,7 +148,7 @@
   function playSong(name) {
     if (!ctx || (current && current.name === name)) return;
     stopSong(0.6);
-    const song = SONGS[name];
+    const song = window.SG_SONGS[theme][name];
     if (!song) return;
     const { ev, total, loopFrom } = compile(song);
     const gain = ctx.createGain(); gain.gain.value = 0.0001; gain.connect(master);
@@ -281,6 +266,32 @@
     firework() { const t = ctx.currentTime; noiseHit(sfxBus, t, 0.35, 0.18, 'highpass', 2000); for (let i = 0; i < 6; i++) noiseHit(sfxBus, t + 0.1 + Math.random() * 0.4, 0.05, 0.05, 'highpass', 5000); },
   };
 
+  // sounds that belong to one theme; the ones above, with their little bells, are Christmas mode's
+  const THEMED = {
+    classic: {
+      gift() { // the counter bell: order up
+        const t = ctx.currentTime;
+        for (const [f, v] of [[1568, 0.1], [3951, 0.05], [6272, 0.02]]) tone(sfxBus, 'sine', f, t, 0.5, v, { a: 0.002, rel: 0.45 });
+        [67, 71, 74].forEach((m, i) => tone(sfxBus, 'triangle', freq(m), t + 0.04 + i * 0.05, 0.1, 0.08));
+      },
+      bomb() { // a wheel of cheese, landing everywhere at once
+        const t = ctx.currentTime;
+        noiseHit(sfxBus, t, 0.8, 0.4, 'lowpass', 3000, 0.8, 90);
+        tone(sfxBus, 'sine', 95, t, 0.6, 0.45, { to: 30 });
+        for (let i = 0; i < 6; i++) { const at = t + 0.12 + i * 0.07; tone(sfxBus, 'sine', 420 - i * 45, at, 0.09, 0.12, { to: 130, a: 0.003 }); noiseHit(sfxBus, at, 0.07, 0.1, 'bandpass', 900 - i * 70, 2, 300); }
+      },
+      block() { if (limit('block', 50)) return; const t = ctx.currentTime; tone(sfxBus, 'sine', 210, t, 0.16, 0.16, { to: 380, a: 0.004 }); noiseHit(sfxBus, t, 0.05, 0.08, 'lowpass', 900); },
+      join() { // coo, coo
+        const t = ctx.currentTime;
+        for (const [d, f, len] of [[0, 430, 0.13], [0.17, 520, 0.3]]) { tone(sfxBus, 'sine', f, t + d, len, 0.13, { to: f * 0.8, a: 0.03, rel: 0.08 }); for (let i = 0; i < len / 0.04; i++) tone(sfxBus, 'triangle', f * 0.98, t + d + i * 0.04, 0.02, 0.035, { a: 0.006, rel: 0.012 }); }
+      },
+      horn() { // Nonna leans on it
+        const t = ctx.currentTime;
+        for (const [d, len] of [[0, 0.13], [0.2, 0.13], [0.42, 0.6]]) for (const f of [349, 440]) tone(sfxBus, 'sawtooth', f, t + d, len, 0.07, { lp: 1800, a: 0.012, rel: 0.06 });
+      },
+    },
+  };
+
   window.SG_AUDIO = {
     get ready() { return !!ctx && ctx.state === 'running'; },
     unlock() {
@@ -300,9 +311,10 @@
     },
     music(name) { if (ctx) (name ? playSong(name) : stopSong()); },
     stopMusic(fade) { if (ctx) stopSong(fade); },
-    sfx(name, arg) { if (ctx && !muted && SFX[name]) { try { SFX[name](arg); } catch { /* audio is a nicety */ } } },
+    sfx(name, arg) { if (ctx && !muted && SFX[name]) { try { (THEMED[theme]?.[name] || SFX[name])(arg); } catch { /* audio is a nicety */ } } },
     toggleMute() { muted = !muted; if (master) master.gain.value = muted ? 0 : 0.8; return muted; },
     get muted() { return muted; },
-    SONGS, compile,
+    setTheme(name) { if (name === theme) return; theme = name; if (ctx) stopSong(0.15); },
+    compile,
   };
 })();

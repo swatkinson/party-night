@@ -116,7 +116,7 @@ seats.on('state', (seat, state) => { /* what the server sent this player */ });
 
 ### Christmas mode
 Games that began as Christmas games open in a regular theme, with a **Christmas mode** switch in the lobby that brings the original back. It's off in every new room.
-- The server owns `theme` (`'classic'` or `'christmas'`) and sends it in every view. The VIP's `theme` event `{ theme }` or the TV's sets it, only in the lobby, and it carries over to "play again".
+- The server owns `theme` (`'classic'` or `'christmas'`) and sends it in every view. The VIP's `theme` event `{ theme }` or the TV's sets it, only in the lobby (Fire Sale has no rounds, so it switches any time), and it carries over to "play again".
 - The VIP's phone has the switch; on the TV, press **C** or click it.
 - Both themes play by the same rules and numbers. The regular cover is `cover.svg`; the Christmas one is kept as `cover-christmas.svg`.
 - When you change one of these games, keep both themes working and tested. New games don't need this.

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Santa's Sweatshop — TV</title>
+<title>Toy Sweatshop: TV</title>
 <style>
 html, body { margin: 0; height: 100%; background: #1c0f08; overflow: hidden; }
 body { display: grid; place-items: center; }
@@ -12,16 +12,31 @@ canvas { display: block; }
 #sound[hidden] { display: none; }
 #off { position: fixed; inset: 0 0 auto; padding: .6em; text-align: center; font: 700 clamp(16px, 1.6vw, 30px) system-ui, sans-serif; color: #fff; background: #A12220; }
 #off[hidden] { display: none; }
+/* Top right corner of the lobby, laid out on the same 1600×900 as the canvas (--f is its scale) */
+#xmas { --ink: #232A30; --cream: #FFF6E4; --on: #12867F; position: fixed; left: calc(50vw + 612px * var(--f, 1)); top: calc(50vh - 422px * var(--f, 1)); width: calc(172px * var(--f, 1)); padding: calc(10px * var(--f, 1)); display: grid; grid-template-columns: 1fr auto; align-items: center; gap: calc(7px * var(--f, 1)); font: calc(23px * var(--f, 1))/1 SweatCut, system-ui, sans-serif; color: var(--ink); background: var(--cream); border: 0; cursor: pointer; box-shadow: calc(3px * var(--f, 1)) calc(5px * var(--f, 1)) 0 rgba(26, 13, 4, .35); }
+#xmas b { grid-column: 1 / -1; font-weight: 400; white-space: nowrap; font-size: .79em; padding-top: .15em; }
+#xmas i { justify-self: start; position: relative; width: 4.1em; height: 1.75em; background: #A39B8B; font-style: normal; }
+#xmas i::before { content: "OFF"; position: absolute; right: .35em; top: .45em; color: #fff; font-size: .9em; }
+#xmas i::after { content: ""; position: absolute; left: .2em; top: .2em; width: 1.35em; height: 1.35em; background: var(--cream); }
+#xmas[aria-checked=true] i { background: var(--on); }
+#xmas[aria-checked=true] i::before { content: "ON"; right: auto; left: .4em; }
+#xmas[aria-checked=true] i::after { left: auto; right: .2em; }
+#xmas kbd { font: inherit; background: var(--ink); color: #F6BE1F; padding: .38em .55em .22em; }
+#xmas[hidden] { display: none; }
+[data-theme=christmas] #xmas { --ink: #2B1A10; --on: #2F8A4A; }
 </style>
 </head>
 <body>
 <canvas id="stage" width="1600" height="900"></canvas>
+<button id="xmas" role="switch" aria-checked="false" hidden><b>Christmas mode</b><i></i><kbd>C</kbd></button>
 <button id="sound">🔊 Click or press Space for sound</button>
 <div id="off" hidden>Lost the connection. Trying again…</div>
 <script src="../socket.io/socket.io.js"></script>
 <script src="party.js"></script>
 <script src="art.js"></script>
 <script src="paper.js"></script>
+<script src="themes/classic.js"></script>
+<script src="themes/christmas.js"></script>
 <script src="voice.js"></script>
 <script src="tv.js"></script>
 </body>

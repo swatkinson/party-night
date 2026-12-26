@@ -1,6 +1,5 @@
 // Trap Tank rules that don't need a socket: dealing rooms and items, cleaning a drawing from a phone,
 // and counting the Den's votes. Pure functions, so the tests can hit them directly.
-const { ROOMS, ITEMS } = require('./content');
 
 // Drawings are vectors on a 1000×750 sheet: [{ c: colour index (-1 erases), w: brush, p: [x, y, x, y, …] }]
 const SHEET_W = 1000, SHEET_H = 750;
@@ -19,10 +18,10 @@ function shuffle(list, rng = Math.random) {
 }
 
 // Every player gets a different room, preferring one they haven't defended yet this game.
-// history: { playerId: [room indices already had] }. Returns { playerId: room index }.
-function assignRooms(ids, history = {}, rng = Math.random) {
+// roomCount: how many rooms the house has. history: { playerId: [room indices already had] }. Returns { playerId: room index }.
+function assignRooms(ids, roomCount, history = {}, rng = Math.random) {
   const out = {};
-  const free = new Set(ROOMS.map((_, i) => i));
+  const free = new Set(Array.from({ length: roomCount }, (_, i) => i));
   for (const id of shuffle(ids, rng)) {
     const had = new Set(history[id] || []);
     const fresh = shuffle([...free].filter((r) => !had.has(r)), rng);
@@ -34,8 +33,8 @@ function assignRooms(ids, history = {}, rng = Math.random) {
 }
 
 // Three items each, no item handed to two players in the same round.
-function dealItems(ids, rng = Math.random, n = 3) {
-  const deck = shuffle(ITEMS, rng);
+function dealItems(ids, items, rng = Math.random, n = 3) {
+  const deck = shuffle(items, rng);
   const out = {};
   ids.forEach((id, k) => { out[id] = deck.slice(k * n, k * n + n); });
   return out;

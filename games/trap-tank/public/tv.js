@@ -19,6 +19,7 @@
   addEventListener('keydown', (e) => {
     enableSound();
     if (e.key === 'f' || e.key === 'F') { if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen?.().catch(() => {}); }
+    if (e.key.toLowerCase() === 'c' && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) toggleTheme();
     if ((e.key === ' ' || e.key === 'Enter') && s) {
       e.preventDefault();
       if (e.repeat) return; // a held key is one press
@@ -28,6 +29,8 @@
     }
   });
 
+  const toggleTheme = () => { if (s?.phase === 'lobby') socket.emit('theme', { theme: Theme.other() }, () => {}); };
+
   socket.on('connect', () => socket.emit('tv:hello'));
   socket.on('art', (a) => { Object.assign(art, a); fillSheets(); });
   socket.on('reaction', ({ k, name }) => floatReaction(k, name));
@@ -35,7 +38,9 @@
     const prev = s;
     s = next;
     endsAt = s.left ? Date.now() + s.left : 0;
-    const key = [s.phase, s.round, s.pitch?.idx ?? ''].join('|');
+    Theme.apply(s.theme, s.phase);
+    Sound.ambience(['lobby', 'brief', 'draw'].includes(s.phase) ? Theme.now.sounds.ambience : null);
+    const key = [s.theme, s.phase, s.round, s.pitch?.idx ?? ''].join('|');
     if (key !== sceneKey) { sceneKey = key; build(prev); } else patch(prev);
   });
 
@@ -89,25 +94,7 @@
     if (k === 0) Sound.chaching(); else Sound.pop();
   }
 
-  // An original pair of bumbling burglars: beanie, eye mask, striped jumper, swag bag.
-  const burglar = (hat = '#2B2B3A', top = '#E63946', carry = 'bag') => `<svg viewBox="0 0 230 300" width="230" height="300">
-    <ellipse cx="115" cy="292" rx="70" ry="8" fill="rgba(0,0,0,.35)"/>
-    <rect x="72" y="228" width="30" height="62" rx="10" fill="#2E3B55"/><rect x="128" y="228" width="30" height="62" rx="10" fill="#2E3B55"/>
-    <rect x="64" y="280" width="42" height="16" rx="8" fill="#1A1A22"/><rect x="124" y="280" width="42" height="16" rx="8" fill="#1A1A22"/>
-    <rect x="56" y="128" width="118" height="112" rx="40" fill="${top}"/>
-    <rect x="56" y="150" width="118" height="14" fill="#fff" opacity=".9"/><rect x="56" y="186" width="118" height="14" fill="#fff" opacity=".9"/>
-    ${carry === 'tv' ? '<rect x="120" y="120" width="104" height="80" rx="10" fill="#333"/><rect x="130" y="130" width="84" height="56" rx="6" fill="#6FA8DC"/><rect x="160" y="200" width="24" height="12" fill="#333"/>'
-      : '<ellipse cx="190" cy="150" rx="40" ry="48" fill="#A8834F"/><path d="M175 104 q15 -14 30 0" stroke="#7A5A30" stroke-width="8" fill="none"/><text x="176" y="164" font-size="34" font-family="Lucky, sans-serif" fill="#5A3F1E">$</text>'}
-    <circle cx="115" cy="92" r="46" fill="#F2C9A0"/>
-    <rect x="68" y="78" width="94" height="22" rx="10" fill="#111"/>
-    <circle cx="96" cy="89" r="6" fill="#fff"/><circle cx="134" cy="89" r="6" fill="#fff"/>
-    <circle cx="97" cy="89" r="3" fill="#111"/><circle cx="135" cy="89" r="3" fill="#111"/>
-    <path d="M98 116 q17 10 34 0" stroke="#7A3B2A" stroke-width="5" fill="none" stroke-linecap="round"/>
-    <circle cx="146" cy="110" r="3" fill="#7A3B2A" opacity=".5"/><circle cx="152" cy="104" r="2.5" fill="#7A3B2A" opacity=".5"/>
-    <path d="M66 74 q49 -58 98 0 z" fill="${hat}"/><rect x="62" y="66" width="106" height="16" rx="8" fill="${hat}" opacity=".85"/>
-    <circle cx="115" cy="26" r="13" fill="#fff"/>
-  </svg>`;
-  const BURST = (word) => `<svg viewBox="0 0 400 260" width="440"><polygon points="200,0 236,70 320,20 292,96 400,100 310,150 380,230 270,190 240,260 196,196 140,258 130,186 20,236 80,160 0,110 96,96 60,20 156,66" fill="#FFC93C" stroke="#E63946" stroke-width="10"/><text x="200" y="152" text-anchor="middle" font-family="Lucky, sans-serif" font-size="74" fill="#E63946">${word}</text></svg>`;
+  const BURST = (word, { fill, ink } = Theme.now.burst) => `<svg viewBox="0 0 400 260" width="440"><polygon points="200,0 236,70 320,20 292,96 400,100 310,150 380,230 270,190 240,260 196,196 140,258 130,186 20,236 80,160 0,110 96,96 60,20 156,66" fill="${fill}" stroke="${ink}" stroke-width="10"/><text x="200" y="152" text-anchor="middle" font-family="Lucky, sans-serif" font-size="74" fill="${ink}">${word}</text></svg>`;
   const BONKS = ['BONK!', 'THWACK!', 'SPLAT!', 'KA-BOING!', 'WHAM!', 'SPLOOSH!', 'CLANG!'];
 
   // ---------- scenes ----------
@@ -151,7 +138,7 @@
     }
   }
 
-  const settingsLine = () => `🎄 ${s.settings.rounds} round${s.settings.rounds === 1 ? '' : 's'} · ✏️ ${s.settings.drawSecs}s to draw · 🎤 ${s.settings.pitchSecs}s to pitch`;
+  const settingsLine = () => `${Theme.now.words.roundsIcon} ${s.settings.rounds} round${s.settings.rounds === 1 ? '' : 's'} · ✏️ ${s.settings.drawSecs}s to draw · 🎤 ${s.settings.pitchSecs}s to pitch`;
   const waitingLine = () => (s.players.length < 3 ? `Need ${3 - s.players.length} more inventor${3 - s.players.length === 1 ? '' : 's'} (3 to 10)` : 'The VIP starts the game from their phone, or press Space');
   const votersHtml = () => s.players.filter((p) => s.voters.includes(p.id)).map((p) => `<span class="${s.voted.includes(p.id) ? 'in' : ''}">${esc(p.name)}</span>`).join('');
   const houseHtml = () => {
@@ -165,13 +152,13 @@
         <div><div class="qr"><img src="qr.png" alt="Scan to join"></div><div class="code">Room <b>${esc(s.room)}</b></div><div class="url muted">${esc(s.joinUrl.replace(/^https?:\/\//, ''))}</div></div>
         <div style="flex:1">
           <div class="logo">TRAP<br><span>TANK</span></div>
-          <div class="pitchline">It's Christmas Eve, you're home alone, and two burglars hit the house at midnight. Draw a trap for your room, pitch it to the Den, and pray they build yours.</div>
+          <div class="pitchline">${Theme.now.words.premise}</div>
           <div class="hazard" style="width:520px;margin:18px 0"></div>
           <div class="muted" style="font-size:30px" id="waiting">${waitingLine()}</div>
           <div class="players" id="players">${playersHtml()}</div>
           <div class="settings muted" id="settings">${settingsLine()}</div>
         </div>
-      </div>`,
+      </div>${Theme.switchHtml('<kbd>C</kbd>')}`,
     brief: () => `<div class="topbar"><div class="roundtag">ROUND ${s.round} OF ${s.rounds}</div><div class="roundtag" style="color:var(--muted)">Midnight is coming…</div></div>
       <h1 style="text-align:center;margin-top:6px">Defend your room!</h1>
       <div class="twist" style="margin-top:18px"><b>TONIGHT:</b>${esc(s.twist)}</div>
@@ -206,7 +193,7 @@
       <div class="reveal" id="reveal"><div class="drum">The Den has decided…</div></div>`,
     final: () => {
       const champs = s.players.filter((p) => s.champions.includes(p.id));
-      return `<div class="topbar"><div class="roundtag">CHRISTMAS MORNING</div><div class="roundtag" style="color:var(--muted)">Rocco and Dwayne are in the back of a police car</div></div>
+      return `<div class="topbar"><div class="roundtag">${Theme.now.words.finalTag}</div><div class="roundtag" style="color:var(--muted)">Rocco and Dwayne are in the back of a police car</div></div>
       <div class="champ">${champs.length ? `<span class="trophy">🏆</span><div class="w">${champs.map((p) => esc(p.name)).join(' & ')}</div><div style="font-size:34px">${champs.length > 1 ? 'share the title of' : 'is crowned'} Master Trapsmith with ${champs[0].trophies} trap${champs[0].trophies === 1 ? '' : 's'} built</div>`
         : '<div class="w">Nobody won.</div><div style="font-size:34px">The Den never agreed on anything. The burglars took the sofa.</div>'}</div>
       <h2 style="text-align:center;margin-bottom:14px">The traps that got built</h2>
@@ -216,8 +203,8 @@
   };
 
   const ENTER = {
-    lobby: () => {},
-    brief: () => { Sound.jingle(); },
+    lobby: () => { const b = $('#theme'); b.onclick = () => { b.blur(); toggleTheme(); }; }, // blurred so Space still starts the game
+    brief: () => { Sound[Theme.now.sounds.brief](); },
     draw: () => { Sound.whoosh(); },
     pitch: () => { Sound.whoosh(); },
     vote: () => { Sound.chaching(); },
@@ -236,7 +223,7 @@
         const e = r.winners[0];
         later(1500, () => {
           $('#cap').innerHTML = `Midnight. Rocco creeps into the <b>${esc(e.room.name)}</b>…`;
-          box.insertAdjacentHTML('beforeend', `<div class="burglar walk" id="burglar">${burglar()}</div>`);
+          box.insertAdjacentHTML('beforeend', `<div class="burglar walk" id="burglar">${Theme.now.burglars.sneak}</div>`);
           let n = 0; const steps = setInterval(() => { Sound.step(); if (++n > 7) clearInterval(steps); }, 320); timers.push(steps);
         });
         later(4200, () => {
@@ -265,7 +252,8 @@
 
   function noWinner(box) {
     Sound.sad();
-    box.innerHTML = `<div class="banner"><div class="w">The Den built nothing.</div><div class="v">No votes, no traps. Rocco and Dwayne stroll in the front door…</div></div><div class="burglar steal" style="bottom:40px">${burglar('#2B2B3A', '#3FA34D', 'tv')}</div>`;
-    later(900, () => box.insertAdjacentHTML('beforeend', `<div class="burglar steal" style="bottom:40px">${burglar('#5A1D22', '#2F7FD1', 'bag')}</div>`));
+    const [tv, bag] = Theme.now.burglars.loot;
+    box.innerHTML = `<div class="banner"><div class="w">The Den built nothing.</div><div class="v">No votes, no traps. Rocco and Dwayne stroll in the front door…</div></div><div class="burglar steal" style="bottom:40px">${tv}</div>`;
+    later(900, () => box.insertAdjacentHTML('beforeend', `<div class="burglar steal" style="bottom:40px">${bag}</div>`));
   }
 })();

@@ -1,4 +1,4 @@
-// The painter's copy of the letter got wet: chunks of it are hidden under snow. The result never
+// The painter's copy of the letter got ruined: chunks of it are hidden (under grease, or snow). The result never
 // contains the hidden letters, only how many there were: [{ t: 'A dino' }, { h: 4 }, { t: " that's" }].
 function smudge(text, amount, rng = Math.random) {
   const chars = [...text];

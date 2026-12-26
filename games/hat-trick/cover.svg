@@ -1,48 +1,67 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 900" width="600" height="900">
   <defs>
-    <radialGradient id="sky" cx="50%" cy="38%" r="75%">
-      <stop offset="0" stop-color="#24476E"/>
-      <stop offset="1" stop-color="#0A1422"/>
-    </radialGradient>
-    <linearGradient id="hat" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#FF4D57"/>
-      <stop offset="1" stop-color="#B0141E"/>
-    </linearGradient>
-    <pattern id="cane" width="40" height="40" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
-      <rect width="40" height="40" fill="#FFFFFF"/>
-      <rect width="20" height="40" fill="#E0242F"/>
-    </pattern>
-    <clipPath id="lens"><circle cx="300" cy="360" r="200"/></clipPath>
+    <radialGradient id="bg" cx="50%" cy="40%" r="75%"><stop offset="0" stop-color="#FFE27A"/><stop offset=".55" stop-color="#FFC21A"/><stop offset="1" stop-color="#FF9A1F"/></radialGradient>
+    <linearGradient id="felt" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#7B4CF2"/><stop offset="1" stop-color="#4318B0"/></linearGradient>
+    <linearGradient id="hair" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#17B8AE"/><stop offset="1" stop-color="#00796F"/></linearGradient>
+    <linearGradient id="grip" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#FF5AAE"/><stop offset="1" stop-color="#B80A62"/></linearGradient>
+    <pattern id="dots" width="16" height="16" patternUnits="userSpaceOnUse" patternTransform="rotate(30)"><circle cx="8" cy="8" r="4.2" fill="#E55A00"/></pattern>
+    <pattern id="tone" width="11" height="11" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><circle cx="5" cy="5" r="2.6" fill="#F39A7A"/></pattern>
+    <linearGradient id="fadeA" x1="0" y1="1" x2=".7" y2=".3"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#000"/></linearGradient>
+    <mask id="mA"><rect width="600" height="900" fill="url(#fadeA)"/></mask>
+    <clipPath id="lens"><circle cx="300" cy="345" r="222"/></clipPath>
   </defs>
-  <rect width="600" height="900" fill="url(#sky)"/>
-  <g fill="#FFFFFF" opacity="0.7">
-    <circle cx="60" cy="90" r="4"/><circle cx="530" cy="140" r="5"/><circle cx="110" cy="620" r="3"/><circle cx="500" cy="560" r="4"/>
-    <circle cx="40" cy="380" r="3"/><circle cx="570" cy="330" r="3"/><circle cx="200" cy="60" r="3"/><circle cx="420" cy="70" r="4"/>
+  <rect width="600" height="900" fill="url(#bg)"/>
+  <!-- speed lines from the lens -->
+  <g fill="#FFFFFF" opacity=".42">
+    <path d="M300 345 L-60 -40 L20 -80 Z M300 345 L110 -90 L180 -90 Z M300 345 L280 -90 L330 -90 Z M300 345 L430 -90 L520 -90 Z M300 345 L640 -20 L680 60 Z M300 345 L680 170 L680 240 Z M300 345 L680 370 L680 420 Z M300 345 L680 560 L680 660 Z M300 345 L640 860 L560 960 Z M300 345 L420 980 L330 980 Z M300 345 L230 980 L140 980 Z M300 345 L30 960 L-60 880 Z M300 345 L-80 700 L-80 610 Z M300 345 L-80 480 L-80 420 Z M300 345 L-80 290 L-80 220 Z M300 345 L-80 120 L-80 60 Z"/>
   </g>
-  <!-- the zoom lens with a Santa hat inside -->
-  <circle cx="300" cy="360" r="222" fill="url(#cane)"/>
-  <circle cx="300" cy="360" r="200" fill="#F3D9B8"/>
-  <g clip-path="url(#lens)">
-    <rect x="80" y="160" width="440" height="400" fill="#FBE3C4"/>
-    <!-- spiky anime hair peeking under the hat -->
-    <path d="M90 470 L140 380 L170 450 L210 360 L240 445 L290 355 L320 440 L365 360 L390 450 L440 375 L470 460 L520 400 L520 600 L80 600 Z" fill="#2B2A6B"/>
-    <path d="M150 420 Q300 470 450 420 L450 600 L150 600 Z" fill="#FBE3C4"/>
-    <circle cx="235" cy="505" r="26" fill="#1A1A2E"/><circle cx="365" cy="505" r="26" fill="#1A1A2E"/>
-    <circle cx="244" cy="495" r="9" fill="#FFFFFF"/><circle cx="374" cy="495" r="9" fill="#FFFFFF"/>
-    <!-- the hat -->
-    <path d="M118 370 C150 240 260 160 390 175 C450 182 470 240 448 290 C420 250 380 240 350 270 C320 300 330 340 345 370 Z" fill="url(#hat)"/>
-    <rect x="100" y="352" width="300" height="60" rx="30" fill="#FFFFFF"/>
-    <circle cx="452" cy="300" r="38" fill="#FFFFFF"/>
+  <rect width="600" height="900" fill="url(#dots)" mask="url(#mA)" opacity=".7"/>
+  <!-- magnifier handle, behind the ring -->
+  <g transform="rotate(-42 300 345)"><rect x="281" y="570" width="38" height="60" fill="#FFF6E0" stroke="#1B1026" stroke-width="9"/><rect x="266" y="618" width="68" height="190" rx="30" fill="url(#grip)" stroke="#1B1026" stroke-width="11"/><path d="M284 650 V770" stroke="#FFFFFF" stroke-width="8" stroke-linecap="round" opacity=".55"/></g>
+  <circle cx="309" cy="357" r="246" fill="#1B1026"/>
+  <circle cx="300" cy="345" r="246" fill="#FFF6E0" stroke="#1B1026" stroke-width="11"/>
+  <!-- inside the lens: a big hat and whoever is hiding under it -->
+  <g clip-path="url(#lens)" stroke="#1B1026" stroke-width="8" stroke-linejoin="round" stroke-linecap="round">
+    <circle cx="300" cy="345" r="222" fill="#FF6FA9" stroke="none"/>
+    <g fill="#FFFFFF" opacity=".28" stroke="none"><path d="M300 345 L60 90 L130 60 Z M300 345 L250 60 L330 60 Z M300 345 L470 70 L540 130 Z M300 345 L580 290 L580 370 Z M300 345 L20 300 L20 380 Z"/></g>
+    <!-- back hair -->
+    <path d="M140 372 L84 452 L136 444 L98 536 L166 506 L160 600 L440 600 L436 506 L502 536 L464 444 L516 452 L460 372 Z" fill="url(#hair)"/>
+    <!-- neck and collar -->
+    <path d="M262 520 H338 V600 H262 Z" fill="#F2B28F"/>
+    <path d="M150 600 L238 540 L300 585 L362 540 L450 600 Z" fill="#1769E0"/>
+    <!-- face -->
+    <path d="M176 380 C172 468 226 540 300 548 C374 540 428 468 424 380 Z" fill="#FFDDC2"/>
+    <path d="M182 384 H418 C421 402 420 414 417 428 C340 402 260 402 183 428 C180 414 180 402 182 384 Z" fill="url(#tone)" stroke="none"/>
+    <!-- eyes -->
+    <g><ellipse cx="243" cy="448" rx="25" ry="32" fill="#FFFFFF"/><ellipse cx="359" cy="448" rx="25" ry="32" fill="#FFFFFF"/></g>
+    <g stroke="none"><ellipse cx="248" cy="451" rx="17" ry="25" fill="#5B2BD6"/><ellipse cx="354" cy="451" rx="17" ry="25" fill="#5B2BD6"/><ellipse cx="248" cy="455" rx="9" ry="14" fill="#1B1026"/><ellipse cx="354" cy="455" rx="9" ry="14" fill="#1B1026"/>
+      <circle cx="255" cy="440" r="7.5" fill="#FFFFFF"/><circle cx="361" cy="440" r="7.5" fill="#FFFFFF"/><circle cx="242" cy="465" r="4" fill="#FFFFFF"/><circle cx="348" cy="465" r="4" fill="#FFFFFF"/></g>
+    <path d="M214 426 C226 410 256 408 272 420 M330 420 C346 408 376 410 388 426" fill="none" stroke-width="11"/>
+    <path d="M262 500 C284 524 326 522 344 494 C322 502 290 506 262 500 Z" fill="#8E1238"/>
+    <path d="M206 486 l12 -12 M220 490 l12 -12 M370 490 l12 -12 M384 486 l12 -12" stroke="#E5127D" stroke-width="5"/>
+    <!-- fringe -->
+    <path d="M168 372 L164 452 L198 408 L206 440 L244 396 L262 428 L290 392 L318 424 L338 394 L372 436 L388 404 L432 452 L434 372 Z" fill="url(#hair)"/>
+    <!-- the hat: tilted top hat with a star band and a feather -->
+    <g transform="rotate(-9 300 340)">
+      <path d="M404 262 C450 210 456 158 436 116 C404 146 384 200 388 266 Z" fill="#FFD23F"/><path d="M398 262 C420 214 430 170 434 130" fill="none" stroke-width="5"/>
+      <path d="M198 352 L170 150 C222 118 378 118 430 150 L402 352 Z" fill="url(#felt)"/>
+      <path d="M170 150 C222 178 378 178 430 150 C378 118 222 118 170 150 Z" fill="#8F68F7"/>
+      <path d="M206 196 L222 290" stroke="#FFFFFF" stroke-width="13" opacity=".45"/>
+      <path d="M187 276 C250 304 350 304 413 276 L403 346 C350 370 250 370 197 346 Z" fill="#E5127D"/>
+      <path d="M300 264 l14.5 30 33 4.4 -24 23 6 32.6 -29.5 -16 -29.5 16 6 -32.6 -24 -23 33 -4.4 Z" fill="#FFD23F" stroke-width="7"/>
+      <path d="M198 340 C120 338 74 352 78 374 C90 410 210 420 300 420 C390 420 510 410 522 374 C526 352 480 338 402 340 C370 366 230 366 198 340 Z" fill="url(#felt)"/>
+      <path d="M104 374 C150 398 230 402 290 402" fill="none" stroke="#B49AFF" stroke-width="6"/>
+    </g>
   </g>
-  <circle cx="300" cy="360" r="200" fill="none" stroke="#FFFFFF" stroke-width="6" opacity="0.5"/>
-  <!-- magnifier handle -->
-  <rect x="440" y="520" width="44" height="170" rx="22" fill="#6B3E1E" transform="rotate(-38 462 605)"/>
+  <circle cx="300" cy="345" r="222" fill="none" stroke="#1B1026" stroke-width="9"/>
+  <path d="M116 300 A190 190 0 0 1 196 184" fill="none" stroke="#FFFFFF" stroke-width="15" stroke-linecap="round" opacity=".85"/>
+  <path d="M112 334 A190 190 0 0 0 112 348" fill="none" stroke="#FFFFFF" stroke-width="15" stroke-linecap="round" opacity=".85"/>
   <!-- title -->
-  <g font-family="Impact, 'Arial Black', system-ui, sans-serif" font-weight="900" text-anchor="middle">
-    <text x="300" y="705" font-size="138" fill="#7A0F16">HAT</text>
-    <text x="300" y="697" font-size="138" fill="#FFFFFF">HAT</text>
-    <text x="300" y="835" font-size="138" fill="#7A0F16">TRICK</text>
-    <text x="300" y="827" font-size="138" fill="#FF4D57">TRICK</text>
+  <g font-family="'Arial Black', Impact, system-ui, sans-serif" font-weight="900" text-anchor="middle" stroke-linejoin="round" transform="rotate(-4 300 740)">
+    <g transform="translate(9 11)" fill="#E5127D" stroke="#E5127D" stroke-width="30"><text x="205" y="722" font-size="136" textLength="290" lengthAdjust="spacingAndGlyphs">HAT</text><text x="300" y="842" font-size="136" textLength="490" lengthAdjust="spacingAndGlyphs">TRICK</text></g>
+    <g fill="#1B1026" stroke="#1B1026" stroke-width="30"><text x="205" y="722" font-size="136" textLength="290" lengthAdjust="spacingAndGlyphs">HAT</text><text x="300" y="842" font-size="136" textLength="490" lengthAdjust="spacingAndGlyphs">TRICK</text></g>
+    <text x="205" y="722" font-size="136" textLength="290" lengthAdjust="spacingAndGlyphs" fill="#FFFFFF">HAT</text>
+    <text x="300" y="842" font-size="136" textLength="490" lengthAdjust="spacingAndGlyphs" fill="#FFD23F">TRICK</text>
   </g>
-  <text x="300" y="875" font-family="system-ui, sans-serif" font-size="26" font-weight="700" fill="#F5B700" text-anchor="middle" letter-spacing="3">NAME THAT ANIME</text>
+  <g><rect x="0" y="862" width="600" height="38" fill="#1B1026"/><text x="300" y="890" font-family="system-ui, sans-serif" font-size="25" font-weight="800" fill="#FFF6E0" text-anchor="middle" letter-spacing="4">NAME THAT ANIME</text></g>
 </svg>

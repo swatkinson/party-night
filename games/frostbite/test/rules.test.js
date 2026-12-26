@@ -1,4 +1,4 @@
-// Frostbite Fort: the rules, played directly against the engine with a fast clock.
+// Sandcastle Siege: the rules, played directly against the engine with a fast clock.
 const test = require('node:test');
 const assert = require('node:assert');
 const { createEngine } = require('../lib/engine');
@@ -58,7 +58,7 @@ test('frostbite: you can only spend fish you have, and only while playing', () =
   assert.match(E.build(a, 0, 'snowballer').error, /Not now/, 'not in the lobby');
   E.start();
   E.player(a).fish = 10;
-  assert.match(E.build(a, 0, 'aurora').error, /fish/);
+  assert.match(E.build(a, 0, 'aurora').error, /150 shells/);
   assert.match(E.repair(a).error, /one piece/);
   E.g.igloo.hp = 20;
   E.player(a).fish = 60;
@@ -74,7 +74,7 @@ test('frostbite: thrown snowballs hit after their flight and need a reload', () 
   E.skipBreak();
   run(E, 4); // let a few penguins out
   const target = E.g.enemies[0];
-  assert.ok(target, 'penguins walk out of the sea');
+  assert.ok(target, 'crabs walk out of the sea');
   const hp = target.hp;
   assert.strictEqual(E.throwAt(a, target.x, target.y).ok, true);
   assert.match(E.throwAt(a, target.x, target.y).error, /Reloading/);
@@ -180,7 +180,7 @@ test('frostbite: Cocoa Rush speeds up every tower during a wave, stacks, and has
   const { E, ids: [a] } = game(1);
   E.start();
   E.player(a).fish = 1000;
-  assert.match(E.cocoa(a).error, /penguins/, 'only during a wave');
+  assert.match(E.cocoa(a).error, /crabs/, 'only during a wave');
   E.skipBreak();
   assert.strictEqual(E.cocoa(a).ok, true);
   assert.strictEqual(E.player(a).fish, 1000 - cfg.RULES.cocoa.cost);
@@ -226,4 +226,37 @@ test('frostbite: review fixes: rejoin by name, cocoa survives the break, inherit
   run(E, cfg.RULES.breakTime + 0.1);
   assert.strictEqual(E.g.phase, 'wave');
   assert.ok(E.cocoaLeft() > cfg.RULES.cocoa.secs - 0.2, 'the paid-for cocoa is all still there');
+});
+
+test('frostbite: the theme changes in the lobby only, and changes words but no rules', () => {
+  const { E, ids: [a] } = game(1);
+  assert.strictEqual(E.g.theme, 'classic');
+  for (const bad of ['halloween', 'toString', '', null, undefined, 3, {}]) assert.match(E.setTheme(bad).error, /Unknown/);
+  assert.strictEqual(E.g.theme, 'classic');
+  assert.strictEqual(E.setTheme('christmas').ok, true);
+  E.start();
+  assert.match(E.setTheme('classic').error, /lobby/);
+  E.player(a).fish = 10;
+  assert.strictEqual(E.build(a, 0, 'aurora').error, 'Needs 150 fish');
+  assert.match(E.repair(a).error, /igloo/);
+  assert.match(E.throwAt(a, 1, 1).error, /penguins/);
+
+  // the same seed and moves give the same fight in both themes
+  const play = (theme) => {
+    let s = 5;
+    const X = createEngine({ rand: () => ((s = (s * 16807) % 2147483647) / 2147483647) });
+    const id = X.join(null, 'Ana').id;
+    X.setTheme(theme);
+    X.start();
+    X.build(id, 4, 'snowballer');
+    X.build(id, 3, 'frost');
+    let n = 0;
+    while (X.g.phase !== 'over' && n++ < 200000) X.step(cfg.TICK);
+    const { awards, ...rest } = X.g.result;
+    return { rest, time: X.g.time, fish: X.player(id).fish, stats: X.player(id).stats, values: awards.map((w) => w.value), title: awards[0].title };
+  };
+  const { title: t1, ...one } = play('classic'), { title: t2, ...two } = play('christmas');
+  assert.deepStrictEqual(one, two);
+  assert.strictEqual(t1, 'Crab Cracker');
+  assert.strictEqual(t2, 'Penguin Pulverizer');
 });

@@ -1,19 +1,19 @@
 // Drawings travel as lists of operations, not images, so they stay small and sharp on the TV.
 // Everything here comes from phones, so it's rebuilt field by field and clamped to the category's
-// canvas, palette and brushes (public/kinds.js). Ops:
+// canvas, palette size and brushes (public/kinds.js, the same in both themes). Ops:
 //   { k: 's', c, w, p: [x, y, ...] }  a stroke; c is a palette index, or -1 to erase
 //   { k: 'f', c, x, y }               a paint-bucket fill (ornaments and sweaters only)
 //   { k: 'k', w, p: [x, y, ...] }     a sprinkles stroke (cookies only)
-const { KINDS } = require('../public/kinds');
+const { CRAFTS } = require('../public/kinds');
 
 const MAX_OPS = 300, MAX_NUMBERS = 20000;
 
 const int = (v, lo, hi) => { v = Math.round(Number(v)); return Number.isFinite(v) ? Math.max(lo, Math.min(hi, v)) : null; };
 
 function clean(kind, ops) {
-  const K = KINDS[kind];
+  const K = CRAFTS[kind];
   if (!K || !Array.isArray(ops)) return [];
-  const S = K.size, colours = K.palette.length;
+  const S = K.size, colours = K.colours;
   const out = [];
   let budget = MAX_NUMBERS, cut = false;
   for (const o of ops.slice(0, MAX_OPS)) {

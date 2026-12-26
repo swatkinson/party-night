@@ -32,39 +32,38 @@ window.Voice = (() => {
     a.gain.setValueAtTime(g, t); a.gain.exponentialRampToValueAtTime(.0008, t + d);
     s.connect(b).connect(a).connect(bus); s.start(t, Math.random() * .5); s.stop(t + d + .02);
   }
+  // Effects both themes use. A theme's own (`sound.fx`) are added to these.
   const FX = {
-    bell: (t) => { tone(1568, t, .5, { g: .14 }); tone(2093, t + .09, .6, { g: .12 }); },
     paper: (t) => noise(t, .16, { f: 3200, to: 1400, g: .16 }),
     drop: (t) => { tone(190, t, .14, { to: 80, g: .3 }); noise(t, .07, { f: 700, g: .15 }); },
-    gift: (t) => [659, 784, 988].forEach((f, i) => tone(f, t + i * .07, .22, { g: .13 })),
     left: (t) => { tone(300, t, .5, { to: 90, type: 'sawtooth', g: .1 }); tone(95, t + .35, .3, { to: 50, g: .4 }); },
     tick: (t) => tone(1100, t, .05, { type: 'square', g: .05 }),
-    whistle: (t) => { for (let i = 0; i < 3; i++) { tone(700, t + i * .26, .2, { type: 'square', g: .06 }); tone(880, t + i * .26, .2, { type: 'square', g: .06 }); } },
     roll: (t) => { for (let i = 0; i < 9; i++) noise(t + i * .1, .06, { f: 500 + (i % 2) * 200, g: .1 }); },
     rip: (t) => { noise(t, .32, { f: 1200, to: 5200, g: .3, q: .7 }); tone(330, t + .24, .4, { to: 880, g: .14 }); },
     slam: (t) => { tone(140, t, .3, { to: 45, g: .6 }); noise(t, .12, { f: 900, g: .35 }); },
     great: (t) => [523, 659, 784, 1047, 1319].forEach((f, i) => { tone(f, t + i * .08, .5, { g: .13 }); tone(f / 2, t + i * .08, .5, { g: .08 }); }),
     okay: (t) => [392, 440, 392].forEach((f, i) => tone(f, t + i * .16, .25, { g: .14 })),
     bad: (t) => [311, 294, 277, 233].forEach((f, i) => tone(f, t + i * .24, i === 3 ? .9 : .26, { type: 'sawtooth', g: .09, to: i === 3 ? 200 : f })),
-    coal: (t) => { tone(110, t, .22, { to: 50, g: .5 }); noise(t, .1, { f: 400, g: .3 }); },
-    start: (t) => [392, 523, 659, 784].forEach((f, i) => tone(f, t + i * .1, .3, { type: 'square', g: .06 })),
   };
-  const sfx = (name, delay = 0) => { if (live()) FX[name](ac.currentTime + delay); };
+  let sound = null, own = {}; // the theme's voices, effects and music
+  const theme = (s) => { sound = s; own = s.fx({ tone, noise }); };
+  const sfx = (name, delay = 0) => { if (live()) (own[name] || FX[name])(ac.currentTime + delay); };
 
   // Each character mumbles in their own voice. Returns how long it takes, in seconds.
   const VOWELS = [[800, 1200], [500, 1800], [320, 2300], [500, 900], [350, 700]];
+  const KID = { step: .115, base: (seed) => 235 + (seed % 7) * 24, formant: 1.15, pitch: (seed) => 1.35 + (seed % 5) * .12, rate: (seed) => 1 + (seed % 3) * .07 };
+  const voiceOf = (kind) => sound?.voices[kind] || KID;
   let mumbling = [];
   function babble(textLength, { kind = 'kid', seed = 0 } = {}) {
-    const n = Math.max(2, Math.min(16, Math.round(textLength / 3.6))), step = kind === 'santa' ? .17 : .115;
+    const v = voiceOf(kind), n = Math.max(2, Math.min(16, Math.round(textLength / 3.6))), { step } = v;
     if (!live()) return n * step;
-    const base = kind === 'santa' ? 105 : kind === 'elf' ? 400 + (seed % 5) * 30 : 235 + (seed % 7) * 24;
+    const base = v.base(seed);
     let t = ac.currentTime + .02;
     for (let i = 0; i < n; i++, t += step) {
       const o = ac.createOscillator(), a = ac.createGain(), f = base * (1 + (Math.random() - .5) * .35) * (i === n - 1 ? 1.15 : 1);
       o.type = 'sawtooth'; o.frequency.setValueAtTime(f, t); o.frequency.linearRampToValueAtTime(f * (.85 + Math.random() * .3), t + step);
       a.gain.setValueAtTime(0, t); a.gain.linearRampToValueAtTime(.5, t + .02); a.gain.linearRampToValueAtTime(0, t + step * .88);
-      const v = VOWELS[Math.floor(Math.random() * VOWELS.length)];
-      for (const q of v) { const b = ac.createBiquadFilter(); b.type = 'bandpass'; b.frequency.value = q * (kind === 'santa' ? .8 : 1.15); b.Q.value = 7; o.connect(b).connect(a); }
+      for (const q of VOWELS[Math.floor(Math.random() * VOWELS.length)]) { const b = ac.createBiquadFilter(); b.type = 'bandpass'; b.frequency.value = q * v.formant; b.Q.value = 7; o.connect(b).connect(a); }
       a.connect(out); o.start(t); o.stop(t + step); mumbling.push(o);
     }
     return n * step;
@@ -93,8 +92,7 @@ window.Voice = (() => {
       const u = new SpeechSynthesisUtterance(clean);
       const local = voices.filter((v) => v.localService), pool = local.length ? local : voices;
       u.voice = pool[seed % pool.length]; u.lang = u.voice.lang;
-      u.pitch = kind === 'santa' ? .4 : kind === 'elf' ? 1.9 : 1.35 + (seed % 5) * .12;
-      u.rate = kind === 'santa' ? .9 : kind === 'elf' ? 1.15 : 1 + (seed % 3) * .07;
+      u.pitch = voiceOf(kind).pitch(seed); u.rate = voiceOf(kind).rate(seed);
       let begun = false, over = false;
       const end = (v) => { if (over) return; over = true; clearTimeout(t1); clearTimeout(t2); hit(); resolve(v); };
       // Most voices report each word as they say it. For those that don't, guess from the length.
@@ -110,25 +108,24 @@ window.Voice = (() => {
     });
   }
 
-  // ---------- music: a wonky music box over a plodding bass, faster every shift ----------
+  // ---------- music: the theme's tune, faster every shift ----------
   let mode = null, next = 0, beat = 0;
-  const CHORDS = [[57, 60, 64], [53, 57, 60], [55, 59, 62], [52, 56, 59]], TUNE = [0, 2, 1, 2, 0, 1, 2, 1];
-  const hz = (m) => 440 * 2 ** ((m - 69) / 12);
+  const band = { // tone and noise, through the music's volume
+    tone: (f, t, d, o) => tone(f, t, d, { ...o, bus: musicBus }), noise: (t, d, o) => noise(t, d, { ...o, bus: musicBus }), hz: (m) => 440 * 2 ** ((m - 69) / 12),
+  };
   function music() {
     if (!live()) return;
     musicBus.gain.setTargetAtTime(mode ? mode.vol : 0, ac.currentTime, .25);
     if (!mode) { next = 0; return; }
     if (next < ac.currentTime) next = ac.currentTime + .05;
     while (next < ac.currentTime + .15) {
-      const len = 60 / mode.bpm / 2, bar = Math.floor(beat / 8), ch = CHORDS[bar % 4], k = beat % 8;
-      if (k % 4 === 0) tone(hz(ch[0] - 24 + (k ? 7 : 0)), next, len * 1.6, { type: 'triangle', g: .5, bus: musicBus });
-      if (k % 2 === 0) noise(next, .05, { f: 7500, g: k % 4 ? .1 : .05, type: 'highpass', bus: musicBus });
-      if (bar % 4 !== 3 || k < 5) tone(hz(ch[TUNE[(k + bar * 3) % 8]] + (bar % 8 > 3 && k % 3 === 0 ? 24 : 12)), next, len * 1.3, { g: .2, bus: musicBus });
+      const len = 60 / mode.bpm / 2;
+      sound.music(band, Math.floor(beat / 8), beat % 8, next, len);
       next += len; beat++;
     }
   }
   const setMusic = (m) => { mode = m; };
 
-  const api = { unlock, live, sfx, say, babble, hush, music: setMusic, count: () => voices.length, onvoices: null };
+  const api = { theme, unlock, live, sfx, say, babble, hush, music: setMusic, count: () => voices.length, onvoices: null };
   return api;
 })();

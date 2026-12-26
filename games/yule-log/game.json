@@ -1,12 +1,12 @@
 {
-  "title": "Burn After Unwrapping",
+  "title": "Fire Sale",
   "by": "James",
-  "tagline": "A cozy Christmas fireplace for the background. Flick your unwanted gifts into it.",
-  "description": "Leave a crackling fireplace on the TV all night. From their phones, anyone can order ugly sweaters, fruitcake, singing reindeer and worse from a catalog that only takes coal, then flick them into the fire and watch them burn. Burn the right things together, from any phones, to find combos and unlock bigger stuff.",
+  "tagline": "A cozy campfire for the background. Flick your regrets into it.",
+  "description": "Leave a crackling lakeside campfire on the TV all night. From their phones, anyone can order an ex's hoodie, a mystery casserole, a singing fish and worse from a catalog run by raccoons, then flick them into the fire and watch them burn. Burn the right things together, from any phones, to find combos and unlock bigger stuff.",
   "players": [1, 12],
   "minutes": 60,
-  "accent": "#E8642C",
-  "tags": ["christmas", "chill", "background"],
+  "accent": "#F0681E",
+  "tags": ["chill", "background"],
   "added": "2026-12-24",
   "tv": "tv",
   "phone": ""

@@ -19,6 +19,7 @@ function createEngine({ judge, rng = Math.random, now: startNow = Date.now(), sp
   let now = startNow;
   const T = (ms) => ms / speed;
   const g = {
+    theme: 'classic', // or 'christmas': what everything says and looks like, never how it plays
     phase: 'lobby', // lobby → intro → shift → closing → gallery → (next intro | final) → lobby
     players: [], vip: null, tts: true, voices: null,
     pool: [], // players' toy ideas not used yet
@@ -26,6 +27,7 @@ function createEngine({ judge, rng = Math.random, now: startNow = Date.now(), sp
     shift: 0, phaseEnds: 0, results: [], orders: [], step: 0, stage: 'playing',
   };
   let nextId = 1;
+  const words = () => C.THEMES[g.theme]; // everything said in this room
 
   const pick = (a) => a[Math.floor(rng() * a.length)];
   const shuffle = (a) => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rng() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
@@ -44,7 +46,7 @@ function createEngine({ judge, rng = Math.random, now: startNow = Date.now(), sp
     name = String(name || '').replace(/\s+/g, ' ').trim().slice(0, NAME_MAX);
     if (!name) return fail('Type your name');
     if (g.players.some((p) => p.name.toLowerCase() === name.toLowerCase())) return fail('Someone already has that name');
-    if (g.players.length >= cfg.MAX_PLAYERS) return fail('The workshop is full (8 elves)');
+    if (g.players.length >= cfg.MAX_PLAYERS) return fail(words().SAY.full);
     const taken = g.players.map((p) => p.n);
     const n = Array.from({ length: cfg.MAX_PLAYERS }, (_, i) => i).find((i) => !taken.includes(i));
     const p = { id: Array.from({ length: 4 }, () => Math.random().toString(36).slice(2, 8)).join(''), n, name, connected: true, leftAt: 0, toys: 0, job: null, notice: null, stats: { draw: 0, paint: 0, wrap: 0 } };
@@ -65,7 +67,7 @@ function createEngine({ judge, rng = Math.random, now: startNow = Date.now(), sp
   function submitToy(id, text) {
     const p = player(id);
     if (!p) return fail('Join first');
-    if (g.phase !== 'lobby') return fail('The workshop is already open');
+    if (g.phase !== 'lobby') return fail(words().SAY.open);
     text = String(text || '').replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, TOY_MAX);
     if ((text.match(/[\p{L}\p{N}]/gu) || []).length < 3) return fail('Type a toy idea first');
     if (p.toys >= TOYS_EACH) return fail(`That's plenty! ${TOYS_EACH} toys each.`);
@@ -75,10 +77,18 @@ function createEngine({ judge, rng = Math.random, now: startNow = Date.now(), sp
     return { ok: true, toys: p.toys };
   }
 
+  // Everything on the screens changes at once, so only between games. It stays for the next one.
+  function setTheme(theme) {
+    if (g.phase !== 'lobby') return fail(words().SAY.open);
+    if (!C.isTheme(theme)) return fail('No such theme');
+    g.theme = theme;
+    return { ok: true };
+  }
+
   // ---------- shifts ----------
   function start() {
     if (g.phase !== 'lobby') return fail('Already started');
-    if (here().length < cfg.MIN_PLAYERS) return fail(`You need at least ${cfg.MIN_PLAYERS} elves`);
+    if (here().length < cfg.MIN_PLAYERS) return fail(words().SAY.few(cfg.MIN_PLAYERS));
     g.players = here();
     for (const p of g.players) p.stats = { draw: 0, paint: 0, wrap: 0 };
     g.results = [];
@@ -97,8 +107,9 @@ function createEngine({ judge, rng = Math.random, now: startNow = Date.now(), sp
     const shiftsLeft = cfg.SHIFTS.length - g.shift;
     const mine = shuffle(g.pool).slice(0, Math.min(count, Math.ceil(g.pool.length / shiftsLeft)));
     g.pool = g.pool.filter((t) => !mine.includes(t));
-    let fresh = C.TOYS.filter((t) => !g.used.has(t));
-    if (fresh.length < count) { g.used.clear(); fresh = C.TOYS; }
+    const { TOYS } = words();
+    let fresh = TOYS.filter((t) => !g.used.has(t));
+    if (fresh.length < count) { g.used.clear(); fresh = TOYS; }
     const built = shuffle(fresh).slice(0, count - mine.length);
     built.forEach((t) => g.used.add(t));
     return shuffle([...mine, ...built]);
@@ -113,7 +124,7 @@ function createEngine({ judge, rng = Math.random, now: startNow = Date.now(), sp
     g.phaseEnds = now + win; // when the letters stop
     g.spots = cfg.floorSpace(team);
     g.patience = T(cfg.patienceFor(g.shift, team, g.pace) * 1000);
-    const names = shuffle(C.KID_NAMES), grumpy = deck(C.GRUMPY), furious = deck(C.FURIOUS), yay = deck(C.HAPPY_EXIT), boo = deck(C.COAL_EXIT);
+    const names = shuffle(C.KID_NAMES), W = words(), grumpy = deck(W.GRUMPY), furious = deck(W.FURIOUS), yay = deck(W.HAPPY_EXIT), boo = deck(W.COAL_EXIT);
     // A crowd is waiting at the door; the rest trickle in until just before the window closes
     const first = Math.ceil(count * cfg.RUSH);
     const gap = (win - T(8000)) / Math.max(1, count - first);
@@ -172,8 +183,9 @@ function createEngine({ judge, rng = Math.random, now: startNow = Date.now(), sp
 
   // ---------- gallery ----------
   function openGallery() {
-    const asks = deck(C.ASK), gives = deck(C.DELIVER), blanks = deck(C.DELIVER_BLANK), coal = deck(C.COAL);
-    const react = { great: deck(C.REACT.great), okay: deck(C.REACT.okay), bad: deck(C.REACT.bad) };
+    const W = words(), shiftName = W.SHIFTS[g.shift];
+    const asks = deck(W.ASK), gives = deck(W.DELIVER), blanks = deck(W.DELIVER_BLANK), coal = deck(W.COAL);
+    const react = { great: deck(W.REACT.great), okay: deck(W.REACT.okay), bad: deck(W.REACT.bad) };
     const made = g.orders.filter((o) => o.stage === 'sack').sort((a, b) => a.doneAt - b.doneAt);
     const missed = g.orders.filter((o) => o.stage === 'coal');
     const count = (r) => made.filter((o) => o.rating === r).length;
@@ -184,18 +196,18 @@ function createEngine({ judge, rng = Math.random, now: startNow = Date.now(), sp
     g.pace = cfg.nextPace(g.pace, share);
     const mood = points < kids * 3 && share <= .35 ? 'junk' : !missed.length ? 'none' : share <= .15 ? 'few' : share <= .35 ? 'some' : 'lots';
     const toys = made.map((o) => {
-      const line = react[o.rating](), give = o.tag ? gives() : blanks(), words = { toy: o.toy, tag: o.tag };
+      const line = react[o.rating](), give = o.tag ? gives() : blanks(), names = { toy: o.toy, tag: o.tag };
       return {
         type: 'toy', kid: o.kid, toy: o.toy, tag: o.tag, sketch: o.sketch, paint: o.paint, smudge: o.smudge, workers: o.workers, rating: o.rating, points: cfg.POINTS[o.rating], score: o.score,
-        ask: C.fill(asks(), words), give: C.fill(give.replace('{!}', ''), words),
-        reveal: give.indexOf('{'), // where in `give` the caption starts: the TV shows the drawing as the elf says it
-        react: typeof line === 'string' ? { say: C.fill(line, words) } : { act: line.act },
+        ask: C.fill(asks(), names), give: C.fill(give.replace('{!}', ''), names),
+        reveal: give.indexOf('{'), // where in `give` the caption starts: the TV shows the drawing as the worker says it
+        react: typeof line === 'string' ? { say: C.fill(line, names) } : { act: line.act },
       };
     });
-    g.results.push({ name: cfg.SHIFTS[g.shift].name, ...tally, kids, points, toys });
+    g.results.push({ name: shiftName, ...tally, kids, points, toys });
     g.steps = [...toys];
     if (missed.length) g.steps.push({ type: 'coal', kids: missed.map((o) => ({ kid: o.kid, toy: C.withArticle(o.toy), line: coal(), reached: o.reached, by: o.dropper || null, sketch: o.sketch, paint: o.paint, tag: o.tag })) });
-    g.steps.push({ type: 'score', name: cfg.SHIFTS[g.shift].name, ...tally, kids, points, total: total(), santa: pick(C.SANTA[mood]), last: g.shift === cfg.SHIFTS.length - 1 });
+    g.steps.push({ type: 'score', name: shiftName, ...tally, kids, points, total: total(), boss: pick(W.BOSS[mood]), last: g.shift === cfg.SHIFTS.length - 1 });
     g.phase = 'gallery';
     g.step = 0; g.stage = 'playing';
   }
@@ -203,12 +215,12 @@ function createEngine({ judge, rng = Math.random, now: startNow = Date.now(), sp
   function finish() {
     const kids = g.results.reduce((s, r) => s + r.kids, 0);
     const best = kids * cfg.POINTS.great;
-    const [, title, line] = C.GRADES.find(([min]) => (best ? total() / best : 0) >= min);
+    const [, title, line] = words().GRADES.find(([min]) => (best ? total() / best : 0) >= min);
     const toys = g.results.flatMap((r) => r.toys).sort((a, b) => b.score - a.score);
     g.final = {
       total: total(), best, title, line, shifts: g.results.map(({ toys: _t, ...r }) => r),
       top: toys[0] || null, flop: toys.length > 1 ? toys[toys.length - 1] : null,
-      elves: g.players.map((p) => ({ n: p.n, name: p.name, ...p.stats })),
+      crew: g.players.map((p) => ({ n: p.n, name: p.name, ...p.stats })),
     };
     g.phase = 'final';
   }
@@ -261,7 +273,7 @@ function createEngine({ judge, rng = Math.random, now: startNow = Date.now(), sp
           o.reached = o.stage;
           if (p) { o.dropper = { n: p.n, name: p.name }; if (p.job.draft?.length) o[WORK[o.stage]] = p.job.draft; }
           release(o);
-          if (p) p.notice = { id: nextId++, text: `${o.kid.name} gave up waiting and left! That one's coal.` };
+          if (p) p.notice = { id: nextId++, text: words().SAY.left(o.kid.name) };
           o.stage = 'coal';
           changed = true;
         } else if (o.by) {
@@ -293,7 +305,7 @@ function createEngine({ judge, rng = Math.random, now: startNow = Date.now(), sp
     return { station, count: waiting.length, open: !!next, arrived: next?.arrived, expires: next?.expires };
   });
 
-  return { g, join, leave, submitToy, start, claim, draft, ship, advance, played, toLobby, tick, player, here, order, active, bins, time: () => now };
+  return { g, words, join, leave, submitToy, setTheme, start, claim, draft, ship, advance, played, toLobby, tick, player, here, order, active, bins, time: () => now };
 }
 
 module.exports = { createEngine, STATIONS };

@@ -1,5 +1,8 @@
-// Sleighguard: the simulation. One sim is one flight (or the lobby's practice sky). It knows nothing
+// Sliceguard: the simulation. One sim is one flight (or the lobby's practice sky). It knows nothing
 // about sockets: server.js feeds it phone input and ticks it, and tests drive it directly.
+// Both themes fly the same sim. Its names are the original Christmas ones: santa is whoever is being
+// protected, ginger dives, snowman is the gunner, bauble the mine, and presents are the pick-ups.
+// What players see and read is themed in public/ (words.js, art-*.js, scene-*.js, songs.js).
 // World units match the TV stage: 1600×900, x to the right (the direction of travel), y down.
 'use strict';
 
@@ -9,11 +12,11 @@ const OUTFITS = 8;
 
 const BANNER = 3.5; // seconds of stage title card before a stage starts spawning
 const INTRO = 7; // seconds of briefing before the first stage
-const STAGES = [
-  { name: 'Over the North Pole', len: 70, rates: { imp: 0.8, ginger: 0.1 }, formEvery: 14 },
-  { name: 'Into the Blizzard', len: 70, rates: { imp: 0.5, ginger: 0.26, snowman: 0.09 }, formEvery: 13 },
-  { name: 'Chimney Town', len: 70, rates: { imp: 0.42, ginger: 0.2, snowman: 0.08, bauble: 0.2 }, formEvery: 12 },
-  { name: 'The Coal Baron', boss: true },
+const STAGES = [ // named per theme in public/words.js
+  { len: 70, rates: { imp: 0.8, ginger: 0.1 }, formEvery: 14 },
+  { len: 70, rates: { imp: 0.5, ginger: 0.26, snowman: 0.09 }, formEvery: 13 },
+  { len: 70, rates: { imp: 0.42, ginger: 0.2, snowman: 0.08, bauble: 0.2 }, formEvery: 12 },
+  { boss: true },
 ];
 
 // dmg: Santa damage taken; speed: enemy bullet speed; rate: enemy spawn and fire rate

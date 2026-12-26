@@ -269,3 +269,62 @@ test('trap-tank: a phone that drops in the lobby keeps its place, and blank pads
   const pitch = await phase(tv, 'pitch');
   assert.strictEqual(pitch.pitch.total, 2, 'a named but empty pad is not pitched');
 });
+
+test('trap-tank: rooms open in classic, and only the VIP or the TV can switch to Christmas mode', async (t) => {
+  const { hub, room, tv, phones: [a, b] } = await lobby(t);
+  assert.strictEqual((await phase(tv, 'lobby')).theme, 'classic');
+  assert.strictEqual((await phase(a, 'lobby')).theme, 'classic');
+
+  assert.match((await b.call('theme', { theme: 'christmas' })).error, /VIP/);
+  const visitor = await connect(hub, SLUG, room); // on the join screen, not a player yet
+  t.after(() => visitor.close());
+  assert.strictEqual((await visitor.next('theme')).theme, 'classic');
+  assert.match((await visitor.call('theme', { theme: 'christmas' })).error, /VIP/);
+  for (const theme of ['easter', '', null, 1, ['christmas'], '__proto__', undefined]) assert.ok((await a.call('theme', { theme })).error, `${theme} is refused`);
+  assert.ok((await a.call('theme')).error);
+  assert.strictEqual((await tv.next('state')).theme, 'classic');
+
+  assert.ifError((await a.call('theme', { theme: 'christmas' })).error);
+  for (const c of [tv, a, b]) await c.next('state', (s) => s.theme === 'christmas');
+  await visitor.next('theme', (m) => m.theme === 'christmas'); // the join screen changes too
+  assert.ifError((await tv.call('theme', { theme: 'classic' })).error);
+  for (const c of [tv, a, b]) await c.next('state', (s) => s.theme === 'classic');
+});
+
+test('trap-tank: the theme deals its own content, holds through the game, a reload and play again', async (t) => {
+  const { CONTENT } = require('../lib/content');
+  const { hub, room, tv, phones: [a, b, c] } = await lobby(t);
+  await tv.call('theme', { theme: 'christmas' });
+  await a.call('settings', { rounds: 1 });
+  await a.call('start');
+  const brief = await phase(b, 'brief');
+  assert.strictEqual(brief.theme, 'christmas');
+  assert.ok(CONTENT.christmas.twists.includes(brief.twist));
+  assert.ok(brief.mine.items.every((i) => CONTENT.christmas.items.includes(i)));
+  assert.ok(CONTENT.christmas.rooms.some((r) => r.name === brief.mine.room.name && r.icon === brief.mine.room.icon));
+  for (const who of [a, tv]) assert.match((await who.call('theme', { theme: 'classic' })).error, /Not now/);
+
+  b.close();
+  const back = await connect(hub, SLUG, room);
+  t.after(() => back.close());
+  await back.call('join', { id: b.secret });
+  assert.strictEqual((await phase(back, 'brief')).theme, 'christmas');
+
+  await a.call('advance');
+  await phase(tv, 'draw');
+  for (const p of [a, back, c]) await p.call('submit', { strokes: DOODLE, trap: 'T' });
+  for (const next of ['pitch', 'pitch', 'pitch', 'vote', 'reveal']) { await phase(tv, next); await a.call('advance'); }
+  await phase(tv, 'final');
+  assert.match((await a.call('theme', { theme: 'classic' })).error, /Not now/);
+  await a.call('again');
+  assert.strictEqual((await phase(tv, 'lobby')).theme, 'christmas');
+  assert.ifError((await a.call('theme', { theme: 'classic' })).error);
+  await phase(tv, 'lobby', (s) => s.theme === 'classic');
+
+  // Another room is untouched by any of it
+  await a.call('theme', { theme: 'christmas' });
+  const tv2 = await connect(hub, SLUG, await hub.createRoom(SLUG));
+  t.after(() => tv2.close());
+  await tv2.call('tv:hello');
+  assert.strictEqual((await phase(tv2, 'lobby')).theme, 'classic');
+});

@@ -3,7 +3,6 @@
   const app = document.getElementById('app');
   const esc = (t) => String(t ?? '').replace(/[&<>"']/g, (c) => '&#' + c.charCodeAt(0) + ';');
   const KEY = 'hat-trick-player';
-  const ICONS = ['★', '❄', '🔔', '🎁'];
   const ORD = (n) => {
     const t = n % 100 >= 11 && n % 100 <= 13 ? 'th' : ({ 1: 'st', 2: 'nd', 3: 'rd' }[n % 10] || 'th');
     return n + t;
@@ -16,6 +15,19 @@
   let phaseKey = '';
   let phaseStart = 0;
   let typed = '';
+
+  // Colours follow <html data-theme>, words follow THEMES
+  let themeName = '';
+  let T = null;
+  function setTheme(name) {
+    if (name === themeName || !THEMES[name]) return false;
+    themeName = name;
+    T = THEMES[name];
+    document.documentElement.dataset.theme = name;
+    document.querySelector('meta[name="theme-color"]').content = T.themeColor;
+    return true;
+  }
+  setTheme('classic');
 
   const send = (event, data) => new Promise((res) => socket.emit(event, data || {}, (r) => {
     error = r && r.error ? r.error : '';
@@ -33,7 +45,10 @@
       render();
     });
   });
+  // Phones that haven't joined only hear about the theme, so the join screen matches the TV
+  socket.on('theme', ({ theme }) => { if (setTheme(theme)) render(); });
   socket.on('state', (s) => {
+    setTheme(s.theme);
     const pk = s.phase + ':' + s.round;
     if (pk !== phaseKey) { phaseKey = pk; phaseStart = performance.now() - (s.elapsed || 0); error = ''; if (navigator.vibrate && s.phase === 'guess') navigator.vibrate(40); }
     state = s;
@@ -45,10 +60,12 @@
   function render() {
     if (!state || !state.me) {
       const name = document.getElementById('name');
+      const typing = name && name === document.activeElement;
       if (name) typed = name.value;
-      app.innerHTML = `<div class="brand">🎅 Hat Trick</div><p class="muted">Spot the anime under the Santa hat. Type your name to join.</p>
+      app.innerHTML = `<div class="brand">${T.phoneMark} Hat Trick</div><p class="muted">${T.phoneIntro}</p>
         <form id="f"><input id="name" maxlength="16" autocomplete="off" autocapitalize="words" placeholder="Your name" value="${esc(typed)}"><p class="err">${esc(error)}</p>
         <button class="big" style="width:100%">Join</button></form>`;
+      if (typing) document.getElementById('name').focus();
       document.getElementById('f').onsubmit = async (e) => {
         e.preventDefault();
         const r = await send('join', { name: document.getElementById('name').value });
@@ -65,9 +82,12 @@
         <p class="muted">${s.count} player${s.count === 1 ? '' : 's'} so far. Eyes on the TV.</p>
         ${s.isVip ? `<p class="muted" style="margin-bottom:0">👑 You're the VIP. How many rounds?</p>
           <div class="seg">${[6, 10, 15].map((n) => `<button data-r="${n}" class="${s.rounds === n ? 'on' : ''}">${n}</button>`).join('')}</div>
+          <button class="switch" id="themeSwitch" type="button" role="switch" aria-checked="${s.theme === 'christmas'}">Christmas mode<i></i></button>
           <button class="big" id="start">Everyone's in. Start!</button>` : '<p class="muted">The 👑 VIP starts the game.</p>'}
         <p class="err">${esc(error)}</p>`;
       app.querySelectorAll('[data-r]').forEach((b) => { b.onclick = () => send('rounds', { rounds: +b.dataset.r }); });
+      const x = document.getElementById('themeSwitch');
+      if (x) x.onclick = () => send('theme', { theme: s.theme === 'christmas' ? 'classic' : 'christmas' });
       const b = document.getElementById('start');
       if (b) b.onclick = () => send('start');
     } else if (s.phase === 'intro') {
@@ -79,7 +99,7 @@
       const locked = s.myAnswer != null;
       app.innerHTML = `${hdr}<div class="ptime"><div id="ptime"></div></div>
         <div class="worth" id="worth">${locked ? `Locked in. Waiting for the others…` : 'Worth <b id="pts">1000</b> if right'}</div>
-        <div class="answers ${locked ? 'locked' : ''}">${s.choices.map((c, i) => `<button class="c${i} ${s.myAnswer === i ? 'picked' : ''}" data-i="${i}" ${locked ? 'disabled' : ''}><span class="ic">${ICONS[i]}</span><span>${esc(c)}</span></button>`).join('')}</div>
+        <div class="answers ${locked ? 'locked' : ''}">${s.choices.map((c, i) => `<button class="c${i} ${s.myAnswer === i ? 'picked' : ''}" data-i="${i}" ${locked ? 'disabled' : ''}><span class="ic">${T.icons[i]}</span><span>${esc(c)}</span></button>`).join('')}</div>
         <p class="err">${esc(error)}</p>`;
       app.querySelectorAll('[data-i]').forEach((b) => {
         b.onclick = () => { if (navigator.vibrate) navigator.vibrate(25); send('answer', { choice: +b.dataset.i }); };
@@ -120,7 +140,7 @@
     const t = performance.now() - phaseStart;
     const left = Math.max(0, 1 - t / state.guessMs);
     const bar = document.getElementById('ptime');
-    if (bar) { bar.style.width = left * 100 + '%'; bar.style.background = left < 0.3 ? 'var(--red)' : ''; }
+    if (bar) { bar.style.width = left * 100 + '%'; bar.style.background = left < 0.3 ? 'var(--main)' : ''; }
     const pts = document.getElementById('pts');
     const bonus = state.me && state.me.streak >= 2 ? 150 : 0; // the third right answer in a row earns the streak bonus
     if (pts) pts.textContent = (Math.round((100 + 900 * left) / 10) * 10 + bonus) * (state.final ? 2 : 1);
