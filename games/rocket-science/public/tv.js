@@ -125,7 +125,7 @@
         <div class="goal">Relics needed to fly home<div class="pick">${[1, 2, 3, 4, 5, 6].map((r) => `<button data-r="${r}" class="${r === s.settings.relics ? 'on' : ''}">${r}</button>`).join('')}</div></div>
       </div><div>
         <div class="wall-head"><h2>Tap your favourite packs</h2><span>The six with the most hearts get played</span></div>
-        <div class="wall" style="--cols:${cols};--h:${Math.min(146, Math.floor(500 / rows) - 13)}px">${s.library.map((k) => `<div class="pack ${k.fans.length ? 'liked' : ''}"><div class="top"><img src="icons/${k.icon}.svg" alt="">${esc(k.title)}</div>
+        <div class="wall" style="--cols:${cols};--h:${Math.min(172, Math.floor(560 / rows) - 13)}px">${s.library.map((k) => `<div class="pack ${k.fans.length ? 'liked' : ''}"><div class="top"><img src="icons/${k.icon}.svg" alt="">${esc(k.title)}</div>
           <div class="fans">${k.fans.length ? `<span class="heart">♥ ${k.fans.length}</span>${k.fans.slice(0, 6).map(mini).join('')}` : ''}</div>
           <div class="seen"><i style="--p:${(100 * k.seen) / k.total}%"></i>${k.seen} of ${k.total} seen${k.seen ? `<button class="reset" data-k="${k.id}" title="Forget what this TV has asked">↺</button>` : ''}</div></div>`).join('')}</div>
         <div class="crew">${s.players.map((p) => `<div class="mate ${p.connected ? '' : 'off'}">${Art.ship(p.color, { flame: true })}${p.pid === s.vip ? '👑 ' : ''}${esc(p.name)}</div>`).join('')}
@@ -172,7 +172,7 @@
       let puffs = 0;
       Sound.play(kind === 'fly' ? 'puff' : 'whoosh');
       const frame = (now) => {
-        const t = now - t0;
+        const t = Math.max(0, now - t0); // the first frame's time can be a little before t0
         for (const p of s.players) {
           const m = movers.find((x) => x.pid === p.pid);
           const a = from[p.pid];
@@ -212,7 +212,7 @@
     let to = 'none';
     if ((s.step === 'lead' && s.q.planet) || s.step === 'relic') {
       const t = T[P(s.active).pos];
-      const k = 2.1;
+      const k = s.step === 'relic' ? 1.5 : 2.1;
       to = `translate(${800 - (475 + t.x * 0.909) * k}px, ${430 - (450 + t.y * 0.909) * k}px) scale(${k})`;
     }
     boardEl.style.transform = to;
@@ -323,7 +323,7 @@
       }
       case 'question': return question(false);
       case 'reveal': return question(true);
-      case 'relic': { const k = s.packs[s.info.slot]; return `<div class="card" style="--c:${Art.SLOTS[s.info.slot]};top:77%"><h2>${esc(k.relic.name)}</h2><p><b>${esc(a.name)}</b> bolts it on. ${a.relics.length} of ${s.settings.relics}.</p></div>`; }
+      case 'relic': { const k = s.packs[s.info.slot]; return `<div class="card bolting" style="--c:${Art.SLOTS[s.info.slot]}"><div class="art">${relicImg(s.info.slot)}${ship(s.active)}</div><h2>${esc(k.relic.name)}</h2><p><b>${esc(a.name)}</b> bolts it on. That's ${a.relics.length} of ${s.settings.relics}.</p></div>`; }
       case 'launchReady': return card(`<div class="art" style="height:260px">${ship(s.active, { flame: true })}</div><h2 style="color:var(--gold)">${esc(a.name)} is ready to launch!</h2><p>A launch pad opens in the middle of the board. <b>Stop them before they get there.</b></p>`, { c: 'var(--gold)' });
       case 'shop': return card(`<h2>The shop</h2><p><b>${esc(a.name)}</b> has ✦ ${a.dust} to spend</p><div class="art" style="height:96px;margin-top:20px">${Object.keys(powers).map(Art.power).join('')}</div>`, { c: 'var(--gold)' });
       case 'showdown': return showdown(false);

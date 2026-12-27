@@ -13,9 +13,12 @@ window.Formats = (() => {
     if (unit === 'year') return String(n);
     const s = Number(n).toLocaleString('en-CA', { maximumFractionDigits: 4 });
     if (/^[$£€¥]$/.test(unit)) return unit + s;
-    return !unit ? s : /^[%°]/.test(unit) ? s + unit : `${s} ${unit}`;
+    if (!unit || /^[%°]/.test(unit)) return s + unit;
+    return `${s} ${n === 1 && /[a-z]{3}s$/.test(unit) ? unit.slice(0, -1) : unit}`; // 1 minute, 2 minutes
   }
-  const tolerance = (v) => (v.within === undefined ? 'Closest wins' : v.within === 0 ? 'You need it exactly' : `Within ${number(v.within, v.unit === 'year' ? (v.within === 1 ? ' year' : ' years') : v.unit).replace(/ {2,}/, ' ')} counts`);
+  // Without the unit's word, for tight spots
+  const bare = (n, unit) => number(n, /^[a-z]{2,}/i.test(unit || '') && unit !== 'year' ? '' : unit);
+  const tolerance = (v) => (v.within === undefined ? 'Closest wins' : v.within === 0 ? 'You need it exactly' : `Within ${number(v.within, v.unit === 'year' ? 'years' : v.unit)} counts`);
   const pct = (v, n) => ((n - v.min) / (v.max - v.min)) * 100;
 
   const choice = {
@@ -84,12 +87,13 @@ window.Formats = (() => {
       const jump = v.step * (steps > 400 ? 50 : steps > 100 ? 10 : 5);
       el.innerHTML = `<div class="slide"><output></output><p class="tol">${esc(tolerance(v))}</p>
         <div class="track"><div class="fill"></div><div class="knob"></div></div>
-        <div class="ends"><span>${number(v.min, v.unit)}</span><span>${number(v.max, v.unit)}</span></div>
+        <div class="ends"><span>${bare(v.min, v.unit)}</span><span>${bare(v.max, v.unit)}</span></div>
         ${answer === undefined ? `<div class="nudge"><button data-d="${-jump}" aria-label="Down ${jump}">«</button><button data-d="${-v.step}" aria-label="Down ${v.step}">−</button><button data-d="${v.step}" aria-label="Up ${v.step}">+</button><button data-d="${jump}" aria-label="Up ${jump}">»</button></div><button class="go">Lock in</button>` : ''}</div>`;
       const track = el.querySelector('.track');
       const go = el.querySelector('.go');
       const draw = () => {
-        el.querySelector('output').textContent = number(value, v.unit);
+        const long = /^[a-z]{2,}/i.test(v.unit || '') && v.unit !== 'year';
+        el.querySelector('output').innerHTML = `${bare(value, v.unit)}${long ? `<small>${esc(v.unit)}</small>` : ''}`;
         el.querySelector('.knob').style.left = el.querySelector('.fill').style.width = `${pct(v, value)}%`;
         if (go) { go.disabled = !touched; go.textContent = touched ? 'Lock in' : 'Drag to answer'; }
       };
@@ -120,11 +124,11 @@ window.Formats = (() => {
         let row = rows.findIndex((last) => at - last > 9);
         if (row < 0) row = rows.length;
         rows[row] = at;
-        return `<div class="flag" style="left:${at}%;--row:${row};animation-delay:${0.15 * k}s">${r.who(x.pid)}<span>${number(x.answer, v.unit)}</span></div>`;
+        return `<div class="flag" style="left:${at}%;--row:${row};animation-delay:${0.15 * k}s">${r.who(x.pid)}<span>${bare(x.answer, v.unit)}</span></div>`;
       }).join('');
       const zone = r && v.within ? `<div class="zone" style="left:${Math.max(0, pct(v, r.solution - v.within))}%;right:${Math.max(0, 100 - pct(v, r.solution + v.within))}%"></div>` : '';
       return `<div class="tv-line ${r ? 'done' : ''}"><div class="bar">${ticks}${zone}${r ? `<div class="truth" style="left:${pct(v, r.solution)}%"><b>${number(r.solution, v.unit)}</b></div>` : ''}${flags}</div>
-        <div class="ends"><span>${number(v.min, v.unit)}</span><span>${number(v.max, v.unit)}</span></div><p class="tol">${esc(tolerance(v))}</p></div>`;
+        <div class="ends"><span>${bare(v.min, v.unit)}</span><span>${bare(v.max, v.unit)}</span></div><p class="tol">${esc(tolerance(v))}</p></div>`;
     },
   };
   // The right answer in words, for phones and the reveal

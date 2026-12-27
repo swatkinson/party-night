@@ -1,6 +1,59 @@
 # Rocket Science
 
-(Rules, scoring and controls: written with the game.)
+A trivia board game in space for 2–8 players, best at 4. You're lost in a tiny broken rocket. Fly to planets, answer hard questions to win their relics, bolt them onto your ship, get back to the hub and survive the launch home. The design is in `docs/specs/rocket-science.md`.
+
+## Before the game
+- Everyone joins on a phone, picks a rocket and hearts the question packs they like. The six packs with the most hearts are used. Ties go to someone who has no pack in yet, then to chance.
+- **Relics to collect:** 1–6, set by the VIP's phone or the TV. Six is the full game, about an hour with 4 players; three takes about half that. Choose fewer with 6 or more players.
+- The pack wall shows how much of each pack this TV has seen. The VIP can reset a pack's history.
+
+## A turn
+1. You get **90 seconds of oxygen** for the whole turn. It drains only while you have a question open.
+2. Use a power-up if you like, then roll and tap where to go. A planet or the hub needs no exact roll. You can fly through the hub or stop there. You can't visit a tile twice in one move.
+3. Answer the tile's question. **Right: go again. Wrong, or out of oxygen: your turn ends.**
+
+| Tile | Question |
+|---|---|
+| Colour | From that pack |
+| Rainbow | From any of the six packs |
+| Event | From any pack. If you're right, an event happens |
+| Hub | Visit the shop first, then a question from any pack |
+| Planet | A hard one. If you're right, you get its relic. Miss, and next turn you can try a new one without rolling |
+
+**Playing along:** everyone else answers the same question in secret. Each right answer on someone else's turn earns **1 stardust**. Nothing can take a relic from you.
+
+**Shop** (at the hub, hold up to three):
+
+| Power-up | Cost | What it does |
+|---|---|---|
+| Half-Life | 3 | Removes half the wrong possibilities |
+| Reroute | 4 | Swaps your question for another from the same pack |
+| Spare Tank | 4 | 20 more seconds of oxygen |
+| Double Burn | 5 | Roll two dice |
+| Black Hole | 5 | Placed up to 6 steps away. It stops the next other player to reach it |
+| Wormhole | 12 | Swap places with any player |
+
+**Showdowns:** land on someone's tile and you can challenge them. Both guess a number, the closest wins, and the winner throws the loser up to 6 steps.
+
+**Events:** Salvage (a free power-up), Lightning Round (three quick questions, 2 stardust each), Meteor Shower (miss and get knocked back 2 steps), Stardust Storm (playing along pays double for a lap), Space Junk (three black holes that catch anyone).
+
+## Winning
+With enough relics, get back to the hub to blast off. The launch has **ten lights and 60 seconds**: one true-or-false statement per light. Light all ten and you win on the spot. If not, the lit ones stay lit, and next turn you try only the rest. Final standings go by relics, then lights, then right answers.
+
+## Controls
+- **Phone:** everything. The VIP starts the game and changes settings.
+- **TV:** Space or Enter starts, skips explanations and plays again; 1–6 sets the relics; F is fullscreen; any click or key turns the sound on. Without sound on the TV, song questions aren't asked.
+- Nobody can freeze the game: an idle choice is made for you after 30 seconds, and a disconnected player's turn passes after 15. Late joiners watch until the next game.
+
+## For whoever changes this next
+- `lib/engine.js` is all the rules, with an injected clock and no sockets. Prices (`POWERS`), timings (`TIMING`) and the event bag are constants at the top.
+- `node games/rocket-science/tools/simulate.js [games] [players] [relics]` plays whole games between bots and reports length, stardust and how often the halfway leader wins. Run it after changing a price or a timing. How long bots think is a guess.
+- `lib/formats/` has one module per question format. Adding one means a module there and its controls in `public/formats.js`; the rules don't change.
+- **History** belongs to the TV: it keeps a random id in localStorage, and the server keeps what that id has been asked in `ctx.dataDir/history/`. Unseen questions come first, then missed ones, then the pack starts over.
+- **Songs** are Apple previews, fetched by the server and cached in `ctx.dataDir/audio/` (ADR 0009). If one can't be fetched, another question is asked.
+- `cover.svg` is generated from the game's own art by `tools/make-cover.js`.
+
+Fonts: Bagel Fat One and Figtree, both SIL Open Font License 1.1 (`public/fonts/BagelFatOne-OFL.txt`; the same licence text applies to Figtree). Art, sounds and music are original and made in code.
 
 ## How to write a pack
 

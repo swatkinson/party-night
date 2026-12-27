@@ -76,14 +76,14 @@ window.Art = (() => {
     const icon = (slot, s) => (packs?.[slot] ? `<image href="icons/${packs[slot].icon}.svg" x="${-s / 2}" y="${-s / 2}" width="${s}" height="${s}"/>` : '');
     const tile = (t) => {
       let inside = '';
-      if (t.type === 'color') inside = `<rect x="-21" y="-21" width="42" height="42" rx="11" fill="${SLOTS[t.slot]}" stroke="${INK}" stroke-width="3" transform="rotate(${t.angle})"/><g opacity=".92" class="tint">${icon(t.slot, 25)}</g>`;
-      else if (t.type === 'rainbow') inside = `<g transform="rotate(${t.angle})"><g clip-path="url(#tileclip)">${SLOTS.map((c, i) => `<rect x="${-24 + i * 8}" y="-24" width="8.5" height="48" fill="${c}"/>`).join('')}</g><rect x="-23" y="-23" width="46" height="46" rx="12" fill="none" stroke="#fff" stroke-width="3.5"/></g>`;
-      else if (t.type === 'event') inside = `<rect x="-23" y="-23" width="46" height="46" rx="12" fill="#2a2157" stroke="#ffcf3f" stroke-width="3.5" transform="rotate(${t.angle})"/><text y="11" text-anchor="middle" font-size="31" font-weight="900" fill="#ffcf3f" class="disp">?</text>`;
+      if (t.type === 'color') inside = `<rect x="-25" y="-25" width="50" height="50" rx="13" fill="${SLOTS[t.slot]}" stroke="${INK}" stroke-width="3" transform="rotate(${t.angle})"/><g opacity=".92" class="tint">${icon(t.slot, 31)}</g>`;
+      else if (t.type === 'rainbow') inside = `<g transform="rotate(${t.angle})"><g clip-path="url(#tileclip)">${SLOTS.map((c, i) => `<rect x="${-27 + i * 9}" y="-27" width="9.5" height="54" fill="${c}"/>`).join('')}</g><rect x="-26" y="-26" width="52" height="52" rx="14" fill="none" stroke="#fff" stroke-width="3.5"/></g>`;
+      else if (t.type === 'event') inside = `<rect x="-26" y="-26" width="52" height="52" rx="14" fill="#2a2157" stroke="#ffcf3f" stroke-width="3.5" transform="rotate(${t.angle})"/><text y="11" text-anchor="middle" font-size="31" font-weight="900" fill="#ffcf3f" class="disp">?</text>`;
       else if (t.type === 'planet') inside = `${planet(t.slot)}${icon(t.slot, 34)}`;
       else inside = (pad ? PAD : '') + HUB;
       return `<g class="tile ${t.type}" data-t="${t.id}" transform="translate(${t.x} ${t.y})">${inside}</g>`;
     };
-    return `<defs><clipPath id="tileclip"><rect x="-23" y="-23" width="46" height="46" rx="12"/></clipPath></defs>
+    return `<defs><clipPath id="tileclip"><rect x="-26" y="-26" width="52" height="52" rx="14"/></clipPath></defs>
       <g fill="none" stroke="#4a3f8c" stroke-width="13" stroke-linecap="round"><circle r="250"/>${lines}</g>
       <g fill="none" stroke="#8f82dd" stroke-opacity=".5" stroke-width="2.5" stroke-dasharray="3 11" stroke-linecap="round"><circle r="250"/>${lines}</g>
       ${T.map(tile).join('')}
