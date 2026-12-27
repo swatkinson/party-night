@@ -1,6 +1,6 @@
 # Rocket Science: game spec
 
-**Status:** design approved by Spencer, not built. **Slug:** `rocket-science`. **By:** Spencer.
+**Status:** built (December 2026). The game's README has the final rules; the lobby offers 1–6 relics instead of Full or Short. **Slug:** `rocket-science`. **By:** Spencer.
 **Players:** 2–8, best at 4. **Length:** about 45 minutes at 4 players (an estimate; check it in playtests).
 **Tagline:** You're lost in space. The only way home is trivia.
 
