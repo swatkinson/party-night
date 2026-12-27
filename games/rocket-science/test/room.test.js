@@ -65,7 +65,9 @@ test('a full round: join, start, roll, answer, reveal, and the question is remem
   const view = await others[0].next('state', (x) => x.step === 'question');
   assert.ok(!/"key"|solution|"results"|apple:/.test(JSON.stringify(view)), 'phones never get the answer early');
   assert.ok(!JSON.stringify(view).includes(me.id), "phones never see each other's secret ids");
-  for (const bad of [undefined, 'x', -1, 9, [0, 0, 0, 0], { a: 1 }, NaN]) assert.ok((await others[0].act('answer', { n: s.q.n, answer: bad })).error, String(bad));
+  const bads = [undefined, 'x', [0, 0, 0, 0], { a: 1 }, NaN];
+  if (s.q.format !== 'slider') bads.push(-1, 9); // a slider pulls any number into its range
+  for (const bad of bads) assert.ok((await others[0].act('answer', { n: s.q.n, answer: bad })).error, String(bad));
   assert.ok((await others[0].act('answer', { n: s.q.n + 1, answer: 0 })).error, 'not a different question');
   assert.ok((await others[0].act('answer', { n: s.q.n, answer: guess(s.q) })).ok);
   assert.ok((await me.act('answer', { n: s.q.n, answer: guess(s.q) })).ok);
