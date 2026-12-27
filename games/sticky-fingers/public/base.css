@@ -1,0 +1,10 @@
+/* Sticky Fingers: what the TV and the phones share */
+@font-face { font-family: Limelight; src: url(fonts/limelight.woff2) format('woff2'); font-display: swap; }
+@font-face { font-family: Figtree; src: url(fonts/figtree.woff2) format('woff2'); font-weight: 300 900; font-display: swap; }
+:root { --night: #0B1030; --deep: #151C4A; --panel: #1E2760; --line: #3A4690; --ink: #FFF6DF; --muted: #A9B3E3; --lamp: #FFC94D; --alarm: #FF3B5C; --good: #4CD98A; }
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: var(--night); color: var(--ink); font-family: Figtree, system-ui, sans-serif; -webkit-tap-highlight-color: transparent; }
+h1, h2, h3, p { margin: 0; }
+h1, h2, .show { font-family: Limelight, Georgia, serif; font-weight: 400; letter-spacing: .01em; }
+.ico { width: 1.25em; height: 1.25em; vertical-align: -.27em; }
+button { font: inherit; color: inherit; border: 0; cursor: pointer; }

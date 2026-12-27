@@ -1,0 +1,14 @@
+{
+  "title": "Sticky Fingers",
+  "by": "Spencer",
+  "tagline": "One burglar, a dark museum, and guards who can only see what they shine a light on.",
+  "description": "One of you is robbing the museum. Their phone shows everything; the TV shows only what the guards' flashlights touch. Cut the fuses, grab the art and run for an exit before you're tackled. Guards have to talk: the game never says what's been stolen. Everyone gets a turn as the burglar, and bots fill any gaps.",
+  "players": [1, 6],
+  "minutes": 20,
+  "accent": "#FFC94D",
+  "tags": ["action", "versus", "bluffing"],
+  "controllers": true,
+  "added": "2026-12-27",
+  "tv": "tv",
+  "phone": ""
+}
