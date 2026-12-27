@@ -1,0 +1,25 @@
+/* Shared by the TV and the phones. Fonts: Bagel Fat One and Figtree, both SIL OFL (see README). */
+@font-face { font-family: Bagel; src: url(fonts/BagelFatOne.woff2) format('woff2'); font-display: swap; }
+@font-face { font-family: Figtree; src: url(fonts/figtree.woff2) format('woff2'); font-weight: 300 900; font-display: swap; }
+:root {
+  --ink: #120c2e; --space: #150f36; --panel: #221a4f; --panel2: #30266b; --line: #4a3f8c;
+  --text: #f6f3ff; --muted: #b9b0e6; --gold: #ffcf3f; --good: #4fd67d; --bad: #ff5a67;
+}
+* { box-sizing: border-box; margin: 0; }
+html, body { height: 100%; }
+body { background: var(--space); color: var(--text); font-family: Figtree, system-ui, sans-serif; }
+button { font: inherit; color: inherit; border: 0; background: none; cursor: pointer; }
+.disp, h1, h2 { font-family: Bagel, Figtree, system-ui, sans-serif; font-weight: 400; }
+h1, h2 { line-height: 1.05; }
+.ship { overflow: visible; }
+.flame { animation: flame .13s infinite alternate; transform-origin: 0 42px; }
+@keyframes flame { from { transform: scaleY(.8); } to { transform: scaleY(1.12); } }
+.swirl { animation: spin 3s linear infinite; }
+.swirl.rev { animation-direction: reverse; animation-duration: 2s; }
+@keyframes spin { to { transform: rotate(360deg); } }
+.pad { animation: spin 14s linear infinite; }
+.socket { display: inline-grid; place-items: center; border-radius: 50%; background: color-mix(in srgb, var(--c) 22%, #120c2e); border: 2px solid color-mix(in srgb, var(--c) 60%, #120c2e); }
+.socket img { width: 56%; opacity: .55; }
+.socket.got { background: var(--c); border-color: #fff; }
+.socket.got img { width: 84%; opacity: 1; }
+.tile { transition: opacity .3s; }

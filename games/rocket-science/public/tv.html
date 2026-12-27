@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rocket Science — TV</title>
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="tv.css">
+</head>
+<body class="tv">
+<canvas id="stars"></canvas>
+<div class="stage" id="stage">
+  <div id="game" hidden>
+    <svg id="board" viewBox="-520 -495 1040 990"><g id="tiles"></g><g id="marks"></g><g id="trail"></g><g id="ships"></g></svg>
+    <aside id="side"></aside>
+  </div>
+  <div id="overlay"></div>
+  <div id="cheers"></div>
+  <div id="toasts"></div>
+</div>
+<button id="gate"><b>Click for sound</b><span>or press any key</span></button>
+<script src="../socket.io/socket.io.js"></script>
+<script src="party.js"></script>
+<script src="board.js"></script>
+<script src="art.js"></script>
+<script src="formats.js"></script>
+<script src="sound.js"></script>
+<script src="tv.js"></script>
+</body>
+</html>
