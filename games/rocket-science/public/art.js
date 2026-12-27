@@ -30,16 +30,16 @@ window.Art = (() => {
   // A rocket pointing up, about 100 × 120 around (0, 0). relics: file names; lit: launch lights that are on
   function rocket(color, { relics = [], flame = false, badge = true } = {}) {
     const r = ROCKETS[color] || ROCKETS[3];
-    return `<g stroke="${INK}" stroke-width="3.500" stroke-linejoin="round">
+    return `<g stroke="${INK}" stroke-width="3.5" stroke-linejoin="round">
       ${flame ? '<path class="flame" d="M-11 42C-15 58-4 62 0 78 4 62 15 58 11 42z" fill="#ffb02e"/><path class="flame" d="M-6 42C-8 52-2 54 0 64 2 54 8 52 6 42z" fill="#fff3b0" stroke="none"/>' : ''}
       <path d="${FINS[color] || FINS[3]}" fill="${r.d}"/>
       <path d="M-10 38h20l3 9h-26z" fill="#6d7391"/>
       <path d="M0-56C17-42 22-20 20 6 19 20 16 31 12 40h-24C-16 31-19 20-20 6-22-20-17-42 0-56z" fill="${r.c}"/>
       <path d="M0-56C8-49 13-41 16-31h-32C-13-41-8-49 0-56z" fill="${r.d}"/>
-      <circle cx="0" cy="-8" r="10.500" fill="#fff"/><circle cx="0" cy="-8" r="7" fill="#8fe0ff" stroke-width="2.500"/>
+      <circle cx="0" cy="-8" r="10.5" fill="#fff"/><circle cx="0" cy="-8" r="7" fill="#8fe0ff" stroke-width="2.5"/>
       <path d="M-13 0C-13 14-10 28-7 35" fill="none" stroke="#fff" stroke-opacity=".5" stroke-width="4" stroke-linecap="round"/>
       ${badge ? `<text x="1" y="29" font-size="19" text-anchor="middle" fill="${INK}" stroke="none" font-family="system-ui, sans-serif">${r.badge}</text>` : ''}
-      ${relics.map((f, i) => `<g class="bolted" transform="translate(${SPOTS[i][0]} ${SPOTS[i][1]}) rotate(${SPOTS[i][2]})"><image href="relics/${f}" x="-15" y="-15" width="30" height="30"/><circle cx="0" cy="13" r="2" fill="#d8dcec" stroke-width="1.500"/></g>`).join('')}
+      ${relics.map((f, i) => `<g class="bolted" transform="translate(${SPOTS[i][0]} ${SPOTS[i][1]}) rotate(${SPOTS[i][2]})"><image href="relics/${f}" x="-15" y="-15" width="30" height="30"/><circle cx="0" cy="13" r="2" fill="#d8dcec" stroke-width="1.5"/></g>`).join('')}
     </g>`;
   }
   const ship = (color, opts = {}) => `<svg class="ship" viewBox="-50 -64 100 ${opts.flame ? 146 : 124}" aria-hidden="true">${rocket(color, opts)}</svg>`;
@@ -77,15 +77,15 @@ window.Art = (() => {
     const tile = (t) => {
       let inside = '';
       if (t.type === 'color') inside = `<rect x="-21" y="-21" width="42" height="42" rx="11" fill="${SLOTS[t.slot]}" stroke="${INK}" stroke-width="3" transform="rotate(${t.angle})"/><g opacity=".92" class="tint">${icon(t.slot, 25)}</g>`;
-      else if (t.type === 'rainbow') inside = `<g transform="rotate(${t.angle})"><g clip-path="url(#tileclip)">${SLOTS.map((c, i) => `<rect x="${-24 + i * 8}" y="-24" width="8.500" height="48" fill="${c}"/>`).join('')}</g><rect x="-23" y="-23" width="46" height="46" rx="12" fill="none" stroke="#fff" stroke-width="3.500"/></g>`;
-      else if (t.type === 'event') inside = `<rect x="-23" y="-23" width="46" height="46" rx="12" fill="#2a2157" stroke="#ffcf3f" stroke-width="3.500" transform="rotate(${t.angle})"/><text y="11" text-anchor="middle" font-size="31" font-weight="900" fill="#ffcf3f" class="disp">?</text>`;
+      else if (t.type === 'rainbow') inside = `<g transform="rotate(${t.angle})"><g clip-path="url(#tileclip)">${SLOTS.map((c, i) => `<rect x="${-24 + i * 8}" y="-24" width="8.5" height="48" fill="${c}"/>`).join('')}</g><rect x="-23" y="-23" width="46" height="46" rx="12" fill="none" stroke="#fff" stroke-width="3.5"/></g>`;
+      else if (t.type === 'event') inside = `<rect x="-23" y="-23" width="46" height="46" rx="12" fill="#2a2157" stroke="#ffcf3f" stroke-width="3.5" transform="rotate(${t.angle})"/><text y="11" text-anchor="middle" font-size="31" font-weight="900" fill="#ffcf3f" class="disp">?</text>`;
       else if (t.type === 'planet') inside = `${planet(t.slot)}${icon(t.slot, 34)}`;
       else inside = (pad ? PAD : '') + HUB;
       return `<g class="tile ${t.type}" data-t="${t.id}" transform="translate(${t.x} ${t.y})">${inside}</g>`;
     };
     return `<defs><clipPath id="tileclip"><rect x="-23" y="-23" width="46" height="46" rx="12"/></clipPath></defs>
       <g fill="none" stroke="#4a3f8c" stroke-width="13" stroke-linecap="round"><circle r="250"/>${lines}</g>
-      <g fill="none" stroke="#8f82dd" stroke-opacity=".5" stroke-width="2.500" stroke-dasharray="3 11" stroke-linecap="round"><circle r="250"/>${lines}</g>
+      <g fill="none" stroke="#8f82dd" stroke-opacity=".5" stroke-width="2.5" stroke-dasharray="3 11" stroke-linecap="round"><circle r="250"/>${lines}</g>
       ${T.map(tile).join('')}
       <g class="holes">${holes.map((h) => `<g transform="translate(${T[h.tile].x} ${T[h.tile].y})">${HOLE}</g>`).join('')}</g>`;
   }
@@ -96,8 +96,18 @@ window.Art = (() => {
     const a = (i / n) * Math.PI * 2 - Math.PI / 2;
     return { x: Math.cos(a) * r, y: Math.sin(a) * r * 0.8 - 8 };
   }
+  // Power-ups, drawn on a 48 grid
+  const POWER = {
+    half: ['#8ee34a', '<circle cx="24" cy="24" r="15" fill="none" stroke-width="4"/><path d="M24 9a15 15 0 0 1 0 30z" fill="currentColor" stroke="none"/><path d="M15 24h5" stroke-width="4"/>'],
+    reroute: ['#45dbe8', '<path d="M8 16h9l14 17h8M8 33h9l4-5M27 21l4-5h8" stroke-width="4.5" fill="none"/><path d="M36 9l8 7-8 7zM36 26l8 7-8 7z" fill="currentColor" stroke="none"/>'],
+    tank: ['#7db8ff', '<rect x="14" y="14" width="20" height="28" rx="9" fill="currentColor" stroke="none"/><path d="M20 13V7h8v6M28 8h8" stroke-width="4" fill="none"/><path d="M19 28h10M24 23v10" stroke="#120c2e" stroke-width="3.5"/>'],
+    double: ['#ff9d4d', '<rect x="6" y="17" width="19" height="19" rx="5" fill="currentColor" stroke="none"/><rect x="24" y="8" width="18" height="18" rx="5" fill="none" stroke-width="3.5"/><g fill="#120c2e" stroke="none"><circle cx="12" cy="23" r="2.2"/><circle cx="19" cy="30" r="2.2"/></g><circle cx="33" cy="17" r="2.4" fill="currentColor" stroke="none"/><path d="M30 34q3 4 0 8M37 32q3 4 0 8" stroke-width="3" fill="none"/>'],
+    hole: ['#c58bff', '<circle cx="24" cy="24" r="8" fill="#000" stroke="none"/><path d="M24 7a17 17 0 0 1 17 17M24 41A17 17 0 0 1 7 24M24 13a11 11 0 0 0-11 11M24 35a11 11 0 0 0 11-11" stroke-width="4" fill="none"/>'],
+    wormhole: ['#ff6fb1', '<path d="M12 8q12 16 0 32M36 8q-12 16 0 32" stroke-width="4.5" fill="none"/><path d="M12 24h24M31 19l6 5-6 5M17 19l-6 5 6 5" stroke-width="3.5" fill="none"/>'],
+  };
+  const power = (k) => `<svg class="pw" viewBox="0 0 48 48" style="color:${POWER[k][0]}" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><rect x="1.5" y="1.5" width="45" height="45" rx="12" fill="#241b52" stroke-width="2.5"/>${POWER[k][1]}</svg>`;
   // The six relic sockets as a little row of icons
   const sockets = (packs, relics) => packs.map((k, s) => `<span class="socket ${relics.includes(s) ? 'got' : ''}" style="--c:${SLOTS[s]}"><img src="${relics.includes(s) ? `relics/${k.relic.art}` : `icons/${k.icon}.svg`}" alt="${relics.includes(s) ? k.relic.name : k.title}"></span>`).join('');
   const relicFiles = (packs, relics) => relics.map((s) => packs[s].relic.art);
-  return { SLOTS, SLOT_NAMES, ROCKETS, rocket, ship, planet, board, spread, sockets, relicFiles, shade };
+  return { SLOTS, SLOT_NAMES, ROCKETS, rocket, ship, planet, board, spread, sockets, power, relicFiles, shade };
 })();

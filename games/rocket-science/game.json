@@ -1,12 +1,12 @@
 {
   "title": "Rocket Science",
   "by": "Spencer",
-  "tagline": "One short line that sells the game.",
-  "description": "Two or three sentences: what players do on their phones, what the TV shows, and what makes it fun.",
-  "players": [3, 10],
-  "minutes": 15,
-  "accent": "#6C5CE7",
-  "tags": [],
+  "tagline": "You're lost in space. The only way home is trivia.",
+  "description": "A trivia board game in deep space. Roll, fly and answer on your phone, collect a relic from each planet, then survive the launch to get home. Everyone answers every question, and black holes, wormholes and showdowns keep the leader nervous.",
+  "players": [2, 8],
+  "minutes": 60,
+  "accent": "#8B6CFF",
+  "tags": ["trivia", "board game"],
   "added": "2026-12-27",
   "tv": "tv",
   "phone": ""

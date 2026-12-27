@@ -1,29 +1,25 @@
-/* Rocket Science — shared styles. Replace the look with the game's own theme. */
-:root { --bg: #1B1636; --panel: #2A2350; --ink: #F7F4FF; --muted: #B7AFD6; --accent: #6C5CE7; --good: #2ECC71; }
-* { box-sizing: border-box; }
-html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink); font-family: system-ui, -apple-system, 'Segoe UI', sans-serif; -webkit-tap-highlight-color: transparent; }
-button { font: inherit; border: 0; border-radius: 999px; padding: 14px 26px; font-weight: 700; background: var(--accent); color: #fff; cursor: pointer; }
-button:disabled { opacity: .5; }
-input { font: inherit; width: 100%; padding: 14px 16px; border-radius: 14px; border: 2px solid var(--panel); background: var(--panel); color: var(--ink); }
-.muted { color: var(--muted); }
-.err { color: #FF8A80; min-height: 1.4em; }
-
-/* TV: a fixed 1600×900 stage scaled to the window, so layouts look the same on every TV */
-body.tv { overflow: hidden; display: grid; place-items: center; }
-.stage { width: 1600px; height: 900px; flex: none; transform-origin: center; position: relative; padding: 60px 80px; display: flex; flex-direction: column; }
-.tv h1 { font-size: 84px; margin: 0; }
-.tv .lobby { display: flex; gap: 70px; align-items: center; flex: 1; }
-.tv .qr { background: #fff; padding: 18px; border-radius: 26px; width: 380px; }
-.tv .qr img { width: 100%; display: block; }
-.tv .code { font-size: 44px; margin-top: 18px; letter-spacing: .08em; }
-.tv .code b { color: var(--accent); }
-.tv .url { font-size: 24px; margin-top: 6px; }
-.tv .players { display: flex; flex-wrap: wrap; gap: 14px; margin-top: 30px; }
-.tv .player { background: var(--panel); border-radius: 999px; padding: 12px 24px; font-size: 30px; font-weight: 600; }
-.tv .player.off { opacity: .4; }
-.tv .big { font-size: 160px; font-weight: 800; text-align: center; margin: auto; }
-
-/* Phone: one column, big thumbs-friendly targets */
-body.phone main { max-width: 480px; margin: 0 auto; padding: 24px 20px calc(24px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 16px; min-height: 100%; }
-.phone h1 { font-size: 34px; margin: 8px 0 0; }
-.phone .tapbtn { margin: auto 0; height: 46vh; border-radius: 32px; font-size: 40px; }
+/* Shared by the TV and the phones. Fonts: Bagel Fat One and Figtree, both SIL OFL (see README). */
+@font-face { font-family: Bagel; src: url(fonts/BagelFatOne.woff2) format('woff2'); font-display: swap; }
+@font-face { font-family: Figtree; src: url(fonts/figtree.woff2) format('woff2'); font-weight: 300 900; font-display: swap; }
+:root {
+  --ink: #120c2e; --space: #150f36; --panel: #221a4f; --panel2: #30266b; --line: #4a3f8c;
+  --text: #f6f3ff; --muted: #b9b0e6; --gold: #ffcf3f; --good: #4fd67d; --bad: #ff5a67;
+}
+* { box-sizing: border-box; margin: 0; }
+html, body { height: 100%; }
+body { background: var(--space); color: var(--text); font-family: Figtree, system-ui, sans-serif; }
+button { font: inherit; color: inherit; border: 0; background: none; cursor: pointer; }
+.disp, h1, h2 { font-family: Bagel, Figtree, system-ui, sans-serif; font-weight: 400; }
+h1, h2 { line-height: 1.05; }
+.ship { overflow: visible; }
+.flame { animation: flame .13s infinite alternate; transform-origin: 0 42px; }
+@keyframes flame { from { transform: scaleY(.8); } to { transform: scaleY(1.12); } }
+.swirl { animation: spin 3s linear infinite; }
+.swirl.rev { animation-direction: reverse; animation-duration: 2s; }
+@keyframes spin { to { transform: rotate(360deg); } }
+.pad { animation: spin 14s linear infinite; }
+.socket { display: inline-grid; place-items: center; border-radius: 50%; background: color-mix(in srgb, var(--c) 22%, #120c2e); border: 2px solid color-mix(in srgb, var(--c) 60%, #120c2e); }
+.socket img { width: 56%; opacity: .55; }
+.socket.got { background: var(--c); border-color: #fff; }
+.socket.got img { width: 84%; opacity: 1; }
+.tile { transition: opacity .3s; }
