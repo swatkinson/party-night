@@ -1,0 +1,65 @@
+/* Forgery's phone: portrait first, big targets */
+html:has(body.phone) { background: var(--wall-deep); }
+body.phone { background: none; overscroll-behavior: none; }
+body.phone::before { content: ''; position: fixed; inset: 0; z-index: -1; background: radial-gradient(ellipse at 50% 0, #2a5140, var(--wall-deep) 70%); }
+#bar { display: flex; align-items: center; gap: 10px; max-width: 520px; margin: 0 auto; padding: calc(8px + env(safe-area-inset-top)) 16px 4px; font-size: 20px; }
+#bar:empty { display: none; }
+#bar .face { width: 38px; border-width: 3px; }
+#bar b { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#bar .pts { font: 800 20px Cinzel, serif; color: var(--gold-hi); }
+#bar button { background: none; min-width: 44px; min-height: 44px; font-size: 26px; line-height: 1; }
+main { max-width: 520px; margin: 0 auto; padding: 8px 18px calc(24px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 14px; min-height: calc(100dvh - 62px); font-size: 20px; line-height: 1.3; }
+.mid { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 14px; }
+h1 { font: 800 30px/1.15 Cinzel, serif; color: var(--gold-hi); text-wrap: balance; }
+h2 { font: 800 21px/1.2 Cinzel, serif; color: var(--gold-hi); }
+.logo { font-size: 50px; letter-spacing: .06em; font-weight: 900; }
+.muted { color: var(--muted); } .err { color: #ffb3a6; min-height: 1.3em; font-size: 18px; }
+.btn { min-height: 56px; padding: 12px 20px; border-radius: 6px; width: 100%; background: var(--brass); color: #2f1f07; font-size: 22px; font-weight: 800; box-shadow: inset 0 0 0 2px rgba(80,50,8,.4), 0 4px 0 #5f3f10; touch-action: manipulation; }
+.btn:active { transform: translateY(3px); box-shadow: inset 0 0 0 2px rgba(80,50,8,.4), 0 1px 0 #5f3f10; }
+.btn:disabled { opacity: .5; }
+.btn.plain { background: rgba(0,0,0,.28); color: var(--cream); box-shadow: inset 0 0 0 2px var(--gold-lo); font-weight: 600; }
+.btns { display: flex; gap: 12px; }
+input, textarea { font: inherit; font-size: 22px; width: 100%; padding: 14px; border-radius: 5px; border: 3px solid var(--gold-lo); background: var(--paper); color: var(--ink); resize: none; }
+input:focus, textarea:focus, button:focus-visible, select:focus { outline: 3px solid var(--gold-hi); outline-offset: 1px; }
+textarea.hand { font-family: Hand, cursive; font-size: 27px; line-height: 1.25; text-align: center; min-height: 128px; }
+.face.big { width: 120px; border-width: 7px; }
+.plate { background: var(--brass); color: #2f1f07; border-radius: 5px; padding: 12px 18px; text-align: center; box-shadow: inset 0 0 0 2px rgba(80,50,8,.45), 0 5px 10px rgba(0,0,0,.35); }
+.plate small { display: block; font: 800 14px Cinzel, serif; text-transform: uppercase; letter-spacing: .05em; }
+.plate b { font-size: 24px; line-height: 1.12; display: block; text-wrap: balance; }
+.role { text-align: center; font-size: 19px; } .role b { color: var(--gold-hi); }
+.time { font: 800 24px Cinzel, serif; text-align: center; font-variant-numeric: tabular-nums; } .time.low { color: #ff9a86; }
+.count { text-align: right; font-size: 16px; color: var(--muted); margin-top: -8px; }
+.card { background: rgba(0,0,0,.25); border: 2px solid rgba(216,171,69,.35); border-radius: 8px; padding: 14px 16px; display: flex; flex-direction: column; gap: 10px; }
+.who { display: flex; flex-wrap: wrap; gap: 8px 14px; justify-content: center; } .who span.p { display: flex; align-items: center; gap: 6px; font-size: 18px; } .who .face { width: 32px; border-width: 2px; }
+
+/* Drawing */
+.pad { position: relative; width: 100%; aspect-ratio: 5/4; background: var(--paper); border: 9px solid; border-image: linear-gradient(135deg, #ffeeb0, #8a5f1c 35%, #e8c465 55%, #8a5f1c) 1; }
+.pad canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; }
+.tools { display: flex; gap: 7px; justify-content: space-between; }
+.tools button { flex: 1; min-width: 0; height: 50px; border-radius: 6px; background: rgba(0,0,0,.3); border: 3px solid transparent; font-size: 18px; display: grid; place-items: center; touch-action: manipulation; }
+.tools button[aria-pressed=true] { border-color: var(--gold-hi); }
+.tools i { display: block; border-radius: 50%; background: var(--cream); }
+
+/* Choosing a frame */
+.wallist { display: grid; gap: 11px; } .wallist.arts { grid-template-columns: 1fr 1fr; }
+.pick { display: flex; align-items: center; gap: 12px; text-align: left; background: var(--paper); color: var(--ink); border: 5px solid var(--gold); border-radius: 4px; padding: 9px 12px; min-height: 62px; width: 100%; touch-action: manipulation; }
+.pick .l { flex: none; font: 800 18px Cinzel, serif; background: var(--brass); padding: 3px 9px; border-radius: 3px; }
+.pick .hand { font-size: 21px; line-height: 1.2; flex: 1; min-width: 0; }
+.pick em { font-size: 16px; color: #6d5a3d; flex: none; }
+.pick.sel { border-color: #ffe9a4; box-shadow: 0 0 0 4px var(--red); }
+.pick:disabled { opacity: .5; } .pick.sel:disabled { opacity: 1; }
+.arts .pick { flex-direction: column; gap: 5px; padding: 6px; } .arts .pick canvas { width: 100%; aspect-ratio: 5/4; }
+.pick .face { width: 38px; border-width: 3px; }
+.sticky { position: sticky; bottom: 0; padding: 10px 0 calc(6px + env(safe-area-inset-bottom)); background: linear-gradient(transparent, var(--wall-deep) 22%); display: grid; gap: 10px; }
+.faces { display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); gap: 3px; background: #20140c; border: 2px solid var(--gold-lo); border-radius: 8px; padding: 6px 4px; }
+.faces button { background: none; border-radius: 6px; padding: 4px 0; font-size: 13px; line-height: 1.1; min-width: 0; min-height: 66px; touch-action: manipulation; } .faces .face { width: 100%; max-width: 42px; border-width: 3px; display: block; margin: 0 auto 3px; } .faces span:last-child { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.faces button.used { opacity: .45; }
+.clockrow { display: flex; align-items: center; justify-content: center; gap: 18px; min-height: 44px; } .btn.small { width: auto; min-height: 44px; padding: 6px 14px; font-size: 17px; }
+.reacts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 9px; width: 100%; } .reacts button { min-height: 50px; background: var(--paper); color: var(--red); font: 800 18px Cinzel, serif; border-radius: 4px; touch-action: manipulation; } .reacts button:active { transform: scale(.94); }
+.pts-list { width: 100%; } .pts-list div { display: flex; justify-content: space-between; padding: 5px 0; border-bottom: 1px solid rgba(216,171,69,.3); } .pts-list b { color: var(--gold-hi); }
+.seg { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; } .seg button { min-height: 48px; border-radius: 6px; background: rgba(0,0,0,.3); border: 2px solid var(--gold-lo); font-size: 18px; } .seg button[aria-pressed=true] { background: var(--gold); color: #2f1f07; font-weight: 800; }
+.qs { list-style: none; margin: 0; padding: 0; font-size: 18px; } .qs li { display: flex; gap: 10px; align-items: center; justify-content: space-between; padding: 6px 0; border-top: 1px solid rgba(216,171,69,.3); } .qs span { overflow-wrap: anywhere; } .qs button { min-height: 44px; padding: 0 12px; background: var(--velvet); border-radius: 5px; font-size: 16px; }
+.item { background: var(--paper); color: var(--ink); padding: 12px 14px; border-radius: 3px; } .item p { font-weight: 600; font-size: 18px; line-height: 1.15; } .item .hand { font-size: 23px; line-height: 1.25; } .item canvas { width: 100%; aspect-ratio: 5/4; } .item b { color: var(--red); font: 800 15px Cinzel, serif; }
+#toast { position: fixed; left: 50%; bottom: 90px; transform: translateX(-50%); background: var(--velvet); border: 2px solid var(--gold); border-radius: 8px; padding: 10px 18px; font-size: 19px; opacity: 0; transition: opacity .2s; pointer-events: none; z-index: 20; width: max-content; max-width: 88vw; text-align: center; } #toast.on { opacity: 1; }
+.menu { position: fixed; inset: 0; background: rgba(4,9,7,.8); z-index: 15; display: grid; align-content: center; gap: 12px; padding: 30px; }
+.menu > * { max-width: 420px; width: 100%; margin: 0 auto; }
