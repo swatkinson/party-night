@@ -272,7 +272,7 @@
     if (!reveal) bottom = `<span id="locked"></span>${q.halved ? `<span>· ${name(s.active)} used Half-Life</span>` : ''}`;
     else {
       const verdict = turn ? `<span class="verdict ${q.right ? 'yes' : 'no'}">${q.right ? 'Right!' : 'Wrong'}</span>` : `<span class="verdict ${q.right ? 'yes' : 'no'}">${q.results.filter((x) => x.right).length} of ${q.results.length} right</span>`;
-      bottom = `${verdict}${q.fact ? `<span class="fact">${esc(q.fact)}</span>` : ''}${winners.length ? `<span class="gain">${winners.map((x) => `<span>${mini(x.pid)}+${x.dust}✦</span>`).join('')}</span>` : ''}`;
+      bottom = `${verdict}${q.fact ? `<span class="fact">${esc(q.fact)}</span>` : ''}${winners.length ? `<span class="gain"><span>${winners.map((x) => mini(x.pid)).join('')}</span><span>+${winners[0].dust}✦</span></span>` : ''}`;
     }
     return `<div class="shade ${q.planet ? 'planet' : ''}" style="--c:${c};animation:none"></div><div class="q" style="--c:${c}">
       <div class="head"><span class="chip"><img src="icons/${k.icon}.svg" alt="">${esc(k.title)}</span>${q.planet ? '<span class="chip hard">Hard, for the relic</span>' : ''}${label}${reveal ? '' : turn ? air() : '<div class="air" data-time><div class="tube"><i></i></div><b></b></div>'}</div>
@@ -351,12 +351,13 @@
     // Songs
     const url = s.q?.audio && `audio/${s.q.audio.slice(6)}`;
     if (url && s.step === 'question') { songOn = url; Sound.song(url); } else if (url && s.step === 'reveal') { /* keep playing */ } else if (songOn) { songOn = null; Sound.stopSong(); }
-    // Power-ups as they're used
+    // Power-ups as they're used (Half-Life is written on the question)
+    $('toasts').classList.toggle('high', ['question', 'reveal', 'lead'].includes(s.step)); // clear of the answers
     if (prev?.phase === 'playing') for (const p of s.players) {
       const was = P2(prev, p.pid);
       if (was && p.powers.length < was.powers.length) {
         const k = was.powers.find((x) => was.powers.filter((y) => y === x).length > p.powers.filter((y) => y === x).length);
-        toast(`${Art.power(k)} ${esc(p.name)} used ${esc(powers[k]?.name || '')}`, `use${s.seq}${k}${p.dust}`);
+        if (k !== 'half') toast(`${Art.power(k)} ${esc(p.name)} used ${esc(powers[k]?.name || '')}`, `use${s.seq}${k}${p.dust}`);
         Sound.play(k === 'hole' ? 'hole' : 'event');
       }
     }
@@ -409,7 +410,7 @@
         ${losers.map((p, i) => Art.ship(p.color, { relics: junk(p) }).replace('class="ship"', `class="ship drift" style="left:${46 + i * 7}%;top:${62 + (i % 3) * 11}%;rotate:${i * 47}deg"`)).join('')}<h1>${esc(w.name)} made it home!<small>On a ship made of junk. Everyone else is waving.</small></h1></div>` : ''}
       <div class="results ${w ? '' : 'now2'}"><div><h2>${w ? 'Final standings' : 'Mission aborted'}</h2>${s.standings.map((r, i) => `<div class="rank"><span>${i + 1}</span>${mini(r.pid)}<span>${name(r.pid)}</span><small>${r.relics} relic${r.relics === 1 ? '' : 's'}${r.lights ? ` · ${r.lights} lights` : ''} · ${r.right} right</small></div>`).join('')}</div>
       <div><h2>Awards</h2>${s.awards.map((a) => `<div class="award">${mini(a.pid)}<div><b>${esc(a.title)}: ${name(a.pid)}</b><span>${esc(a.text)} (${esc(a.line)})</span></div></div>`).join('')}
-        <h2 style="font-size:34px;margin:18px 0 4px">How the packs went</h2>${s.packStats.map((k, i) => `<div class="pstat"><img src="icons/${s.packs[i].icon}.svg" alt=""><span>${esc(s.packs[i].title)}</span><span>${k.right} of ${k.asked}</span><i style="background:linear-gradient(90deg, ${Art.SLOTS[i]} ${k.asked ? (100 * k.right) / k.asked : 0}%, #120c2e 0)"></i></div>`).join('')}</div></div>
+        <h2 style="font-size:34px;margin:18px 0 4px">How the packs went</h2>${s.packStats.map((k, i) => !k.asked ? '' : `<div class="pstat"><img src="icons/${s.packs[i].icon}.svg" alt=""><span>${esc(s.packs[i].title)}</span><span>${k.right} of ${k.asked}</span><i style="background:linear-gradient(90deg, ${Art.SLOTS[i]} ${k.asked ? (100 * k.right) / k.asked : 0}%, #120c2e 0)"></i></div>`).join('')}</div></div>
       ${foot('Space on the TV, or the VIP\'s phone, to play again')}</div>`);
   }
 })();

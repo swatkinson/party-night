@@ -117,17 +117,21 @@ window.Formats = (() => {
     },
     tv(v, r) {
       const ticks = Array.from({ length: 11 }, (_, i) => `<i style="left:${i * 10}%" class="${i % 5 ? '' : 'big'}"></i>`).join('');
-      // Guesses that would overlap are stacked
+      // The same guess is one flag with several ships; flags that would overlap are stacked
       const rows = [];
-      const flags = !r ? '' : r.results.filter((x) => typeof x.answer === 'number').sort((a, b) => a.answer - b.answer).map((x, k) => {
-        const at = Math.max(0, Math.min(100, pct(v, x.answer)));
-        let row = rows.findIndex((last) => at - last > 9);
+      const groups = new Map();
+      for (const x of r ? r.results : []) if (typeof x.answer === 'number') groups.set(x.answer, [...(groups.get(x.answer) || []), x.pid]);
+      const flags = [...groups].sort((a, b) => a[0] - b[0]).map(([answer, pids], k) => {
+        const at = Math.max(0, Math.min(100, pct(v, answer)));
+        const half = Math.max(4.5, 1.4 * pids.length); // half its width, in %
+        let row = rows.findIndex((edge) => at - half > edge);
         if (row < 0) row = rows.length;
-        rows[row] = at;
-        return `<div class="flag" style="left:${at}%;--row:${row};animation-delay:${0.15 * k}s">${r.who(x.pid)}<span>${bare(x.answer, v.unit)}</span></div>`;
+        rows[row] = at + half;
+        return `<div class="flag" style="left:${at}%;--row:${row};animation-delay:${0.15 * k}s"><div>${pids.map(r.who).join('')}</div><span>${bare(answer, v.unit)}</span></div>`;
       }).join('');
       const zone = r && v.within ? `<div class="zone" style="left:${Math.max(0, pct(v, r.solution - v.within))}%;right:${Math.max(0, 100 - pct(v, r.solution + v.within))}%"></div>` : '';
-      return `<div class="tv-line ${r ? 'done' : ''}"><div class="bar">${ticks}${zone}${r ? `<div class="truth" style="left:${pct(v, r.solution)}%"><b>${number(r.solution, v.unit)}</b></div>` : ''}${flags}</div>
+      // With many close together, squeeze the stack so it stays below the question
+      return `<div class="tv-line ${r ? 'done' : ''}"><div class="bar" style="--rise:${Math.min(78, 156 / Math.max(1, rows.length - 1))}px">${ticks}${zone}${r ? `<div class="truth" style="left:${pct(v, r.solution)}%"><b>${number(r.solution, v.unit)}</b></div>` : ''}${flags}</div>
         <div class="ends"><span>${bare(v.min, v.unit)}</span><span>${bare(v.max, v.unit)}</span></div><p class="tol">${esc(tolerance(v))}</p></div>`;
     },
   };

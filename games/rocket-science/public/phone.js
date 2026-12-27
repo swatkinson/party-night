@@ -17,7 +17,7 @@
   const store = { get: () => { try { return localStorage.getItem(KEY); } catch { return null; } }, set: (v) => { try { localStorage.setItem(KEY, v); } catch { /* private window */ } } };
   let token = store.get();
 
-  fetch('powers.json').then((r) => r.json()).then((p) => { info = p; render(true); });
+  fetch('powers.json').then((r) => r.json()).then((p) => { info = p; if (s || !token) render(true); });
 
   function oops(m) { $('err').textContent = m || ''; clearTimeout(errTimer); if (m) errTimer = setTimeout(() => { $('err').textContent = ''; }, 2600); }
   const act = (type, data) => socket.emit('act', { type, ...data }, (r) => oops(r?.error));
@@ -95,7 +95,7 @@
   });
 
   function render(force) {
-    if (force) shown = '';
+    if (force && (s || shown !== 'join')) shown = ''; // never wipe a half-typed name
     top();
     if (!s) return join();
     if (s.phase === 'lobby') return lobby();
